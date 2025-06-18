@@ -119,7 +119,7 @@ class RAVDESSDataset(Dataset):
 
 if __name__ == "__main__":
     # Define transforms
-    video_transform = transforms.Compose([
+    transform = transforms.Compose([
         transforms.Resize((512, 512)),
         transforms.ToTensor(),
         transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
@@ -127,7 +127,7 @@ if __name__ == "__main__":
     dataset = RAVDESSDataset(
         root_dir="/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS",
         window_size=50,
-        transform=video_transform,
+        transform=transform,
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,

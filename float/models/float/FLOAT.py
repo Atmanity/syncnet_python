@@ -191,8 +191,6 @@ class FLOAT(BaseModel):
         return data_out
 
 
-
-
 ################ Condition Encoders ################
 class AudioEncoder(BaseModel):
     def __init__(self, opt):
@@ -245,7 +243,6 @@ class AudioEncoder(BaseModel):
             a = F.pad(a, (0, int(seq_len * self.opt.sampling_rate / self.opt.fps) - a.shape[1]), mode = 'replicate')
         a = self.get_wav2vec2_feature(a, seq_len=seq_len)
         return self.audio_projection(a)
-
 
 
 class Audio2Emotion(nn.Module):
