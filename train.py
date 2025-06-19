@@ -9,6 +9,33 @@ from torchvision import transforms
 import torch
 from loguru import logger
 import wandb
+import math
+
+class WarmupCosineScheduler:
+    def __init__(self, optimizer, warmup_steps, total_steps, min_lr=1e-6):
+        self.optimizer = optimizer
+        self.total_steps = total_steps
+        self.warmup_steps = warmup_steps
+        self.min_lr = min_lr
+        self.base_lr = optimizer.param_groups[0]['lr']
+        self.current_step = 0
+        
+    def step(self):
+        self.current_step += 1
+        
+        if self.current_step <= self.warmup_steps:
+            # Warmup phase: linear increase
+            lr = self.base_lr * (self.current_step / self.warmup_steps)
+        else:
+            # Cosine annealing phase
+            progress = (self.current_step - self.warmup_steps) / (self.total_steps - self.warmup_steps)
+            lr = self.min_lr + (self.base_lr - self.min_lr) * 0.5 * (1 + math.cos(math.pi * progress))
+        
+        for param_group in self.optimizer.param_groups:
+            param_group['lr'] = lr
+            
+    def get_last_lr(self):
+        return [self.optimizer.param_groups[0]['lr']]
 
 def main():
     opt = TrainOptions().parse()
@@ -18,6 +45,7 @@ def main():
     ###
     opt.epochs = 2
     opt.batch_size = 2
+    opt.exp_name = "lr_scheduler"
     ###
     logger.info(f"opt: {opt}")
 
@@ -71,6 +99,15 @@ def main():
     else:
         raise ValueError(f"Invalid optimizer: {opt.optimizer}")
 
+    # Learning rate scheduler with warmup
+    total_steps = len(dataloader) * opt.epochs
+    warmup_steps = int(0.1 * total_steps)  # 10% of total steps for warmup
+    scheduler = WarmupCosineScheduler(optimizer, warmup_steps, total_steps, min_lr=opt.lr / 10.)
+    
+    logger.info(f"Total training steps: {total_steps}")
+    logger.info(f"Warmup steps: {warmup_steps}")
+    logger.info(f"Initial learning rate: {opt.lr}")
+
     # Initialize training state
     start_epoch = 0
     global_step = 0
@@ -89,6 +126,12 @@ def main():
         optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
         start_epoch = checkpoint['epoch'] + 1
         global_step = checkpoint['global_step']
+        
+        # Restore scheduler state
+        if 'scheduler_state' in checkpoint:
+            scheduler.current_step = checkpoint['scheduler_state']['current_step']
+            logger.info(f"Restored scheduler state: step {scheduler.current_step}")
+        
         logger.info(f"Resuming from epoch {start_epoch}, global step {global_step}")
 
     for epoch in range(start_epoch, opt.epochs):
@@ -117,21 +160,21 @@ def main():
             optimizer.step()
             backward_time = time.time() - backward_start
             
+            # Update learning rate
+            scheduler.step()
+            current_lr = scheduler.get_last_lr()[0]
+            
             total_batch_time = time.time() - batch_start_time
             
             # Log timing information every 10 batches
             if batch_idx % 10 == 0:
-                logger.info(f"Batch {batch_idx}: data_load={data_load_time:.3f}s, forward={forward_time:.3f}s, backward={backward_time:.3f}s, total={total_batch_time:.3f}s")
+                logger.info(f"Batch {batch_idx}: data_load={data_load_time:.3f}s, forward={forward_time:.3f}s, backward={backward_time:.3f}s, total={total_batch_time:.3f}s, lr={current_lr:.6f}")
                 wandb.log({
-                    "step": global_step,
-                    "data_load_time": data_load_time,
-                    "forward_time": forward_time,
-                    "backward_time": backward_time,
-                    "total_batch_time": total_batch_time
+                    "global_step": global_step,
+                    "lr": current_lr,
                 })
 
             # Log step-level metrics
-            wandb.log({"step": global_step})
             global_step += 1
 
         epoch_time = time.time() - epoch_start_time
@@ -144,8 +187,12 @@ def main():
         checkpoint_path = f"{checkpoint_dir}/{epoch+1:03d}.pth"
         checkpoint = {
             'epoch': epoch,
+            'global_step': global_step,
             'model_state_dict': model.state_dict(),
             'optimizer_state_dict': optimizer.state_dict(),
+            'scheduler_state': {
+                'current_step': scheduler.current_step
+            },
             'opt': opt,
             'loss': loss.item() if 'loss' in locals() else None
         }
