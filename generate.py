@@ -12,8 +12,8 @@ from tqdm import tqdm
 from pathlib import Path
 from transformers import Wav2Vec2FeatureExtractor
 
-from models.float.FLOAT import FLOAT
-from options.base_options import BaseOptions
+from float.models.FLOAT import FLOAT
+from float.options.base_options import BaseOptions
 
 
 class DataProcessor:

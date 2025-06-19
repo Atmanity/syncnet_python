@@ -56,7 +56,7 @@ class RAVDESSDataset(Dataset):
         max_frame_num = num_frame - self.window_size
         
         # Randomly select start frame number
-        start_frame_num = random.randint(0, max_frame_num)
+        start_frame_num = random.randint(1, max_frame_num)
         
         # Load frames
         frames = []
@@ -86,7 +86,7 @@ class RAVDESSDataset(Dataset):
         # Extract audio segment corresponding to the video window
         start_sample = int(start_frame_num / self.fps * sr)
         end_sample = start_sample + int((self.window_size / self.fps) * sr)
-        audio = audio[:, start_sample:end_sample]
+        audio = audio[:, start_sample:end_sample].squeeze(0)
         
         if self.audio_transform:
             audio = self.audio_transform(audio)
@@ -106,7 +106,7 @@ class RAVDESSDataset(Dataset):
         
         return {
             'frames': frames,  # [T, C, H, W]
-            'audio': audio,    # [1, T*sr/25]
+            'audio': audio,    # [T*sr/25]
             'metadata': {
                 'emotion': int(metadata[2]),
                 'intensity': int(metadata[3]),
@@ -114,6 +114,7 @@ class RAVDESSDataset(Dataset):
                 'repetition': int(metadata[5]),
                 'actor': int(metadata[6]),
                 'start_frame_num': start_frame_num,
+                'num_frame': num_frame,
             }
         }
 
@@ -126,7 +127,7 @@ if __name__ == "__main__":
     ])
     dataset = RAVDESSDataset(
         root_dir="/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS",
-        window_size=50,
+        window_size=60,
         transform=transform,
         audio_transform=None,
         audio_sample_rate=16000,

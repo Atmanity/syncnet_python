@@ -1,18 +1,20 @@
 import torch, math
 import torch.nn as nn
 import torch.nn.functional as F
-
+import wandb
 import time as time_
+import random
+from torch.nn.modules import loss
 from torchdiffeq import odeint
 from transformers import Wav2Vec2Config
 from transformers.modeling_outputs import BaseModelOutput
 
-from models.wav2vec2 import Wav2VecModel
-from models.wav2vec2_ser import Wav2Vec2ForSpeechClassification
+from float.models.wav2vec2 import Wav2VecModel
+from float.models.wav2vec2_ser import Wav2Vec2ForSpeechClassification
 
-from models import BaseModel
-from models.float.generator import Generator
-from models.float.FMT import FlowMatchingTransformer
+from float.models import BaseModel
+from float.models.generator import Generator
+from float.models.FMT import FlowMatchingTransformer
 
 ######## Main Phase 2 model ########
 class FLOAT(BaseModel):
@@ -44,12 +46,26 @@ class FLOAT(BaseModel):
     ######## Motion Encoder - Decoder ########
     @torch.no_grad()
     def encode_image_into_latent(self, x: torch.Tensor) -> list:
+        """
+        Args:
+            x: (B, 3, H, W) : input image
+        Returns:
+            x_r: (B, 512) : appearance latent
+            x_r_lambda: (B, 20) : motion latent
+            x_r_feats: list of tensors
+        """
         x_r, _, x_r_feats = self.motion_autoencoder.enc(x, input_target=None)
         x_r_lambda = self.motion_autoencoder.enc.fc(x_r)
         return x_r, x_r_lambda, x_r_feats
 
     @torch.no_grad()
     def encode_identity_into_motion(self, x_r: torch.Tensor) -> torch.Tensor:
+        """
+        Args:
+            x_r: (B, 20) : motion latent
+        Returns:
+            r_x: (B, 512) : motion latent
+        """
         x_r_lambda = self.motion_autoencoder.enc.fc(x_r)
         r_x = self.motion_autoencoder.dec.direction(x_r_lambda)
         return r_x
@@ -65,6 +81,102 @@ class FLOAT(BaseModel):
         d_hat = torch.stack(d_hat, dim=1).squeeze()
         return {'d_hat': d_hat}
 
+    def forward(
+        self,
+        frames: torch.Tensor,
+        audio: torch.Tensor,
+        # metadata: dict,
+    ) -> torch.Tensor:
+
+        assert self.fmt.training
+        assert self.audio_encoder.training
+        assert self.emotion_encoder.training
+        B = audio.shape[0]
+        num_frame_orig = frames.shape[1]
+        assert num_frame_orig >= self.num_frames_for_clip
+
+        # 1. Randomly select start frame number
+        if random.random() < self.opt.start_from_beginning_ratio or num_frame_orig < self.num_frames_for_clip + self.num_prev_frames:
+            # If random.random() < start_from_beginning_ratio, then start from the beginning (by default, 0.2)
+            start_frame_num = 0
+        else:
+            # If random.random() >= start_from_beginning_ratio, then start from a random frame
+            start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames) + self.num_prev_frames
+            prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
+            prev_audio = audio[:, int((start_frame_num - self.num_prev_frames) / self.opt.fps * self.opt.sampling_rate) : int(start_frame_num / self.opt.fps * self.opt.sampling_rate)]
+
+        # frames: (B, L, 3, 512, 512)
+        # audio: (B, L / 25 * 16000)
+        frames = frames[:, start_frame_num:start_frame_num + self.num_frames_for_clip]
+        audio = audio[:, int(start_frame_num / self.opt.fps * self.opt.sampling_rate) : int((start_frame_num + self.num_frames_for_clip) / self.opt.fps * self.opt.sampling_rate)]
+
+        # frames: (B, L or L' + L, 3, 512, 512)
+        # audio: (B, L or L' + L / 25 * 16000)
+        if start_frame_num != 0:
+            frames = torch.cat([prev_frames, frames], dim=1)
+            audio = torch.cat([prev_audio, audio], dim=1)
+
+        # 2. Encode frames
+        # s_r: (B, L or L' + L, 512) appearance latent
+        # r_s: (B, L or L' + L, 512) motion latent
+        # s_r_feats: list of tensors
+        s_r, r_s_lambda, s_r_feats = self.encode_image_into_latent(frames.view(-1, 3, 512, 512))
+        r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
+        s_r = s_r.view(B, -1, self.opt.dim_w)
+        r_s = r_s.view(B, -1, self.opt.dim_w)
+
+        # 3. Encode audio
+        # audio: (B, audio_len, 512) whole audio before window selection
+        # wa: (B, L or L' + L, 512)
+        # we: (B, 1, 7)
+        T = math.ceil(audio.shape[-1] * self.opt.fps / self.opt.sampling_rate)
+        wa = self.audio_encoder.inference(audio, seq_len=T)
+        we = self.emotion_encoder.predict_emotion(audio).unsqueeze(1)
+
+        if start_frame_num == 0:
+            prev_x = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
+            prev_wa = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
+        else:
+            prev_x = s_r[:, :self.num_prev_frames, :]
+            prev_wa = wa[:, :self.num_prev_frames]
+        wa_t = wa[:, -self.num_frames_for_clip:]            # (B, L, 512)
+
+        # 4. Compute loss
+        t = torch.rand(B, device = self.opt.rank)
+        x0 = torch.randn(B, self.num_frames_for_clip, self.opt.dim_w, device = self.opt.rank)
+        x1_target = s_r[:, -self.num_frames_for_clip:, :]     # (B, L, 512)
+
+        # print(f"t: {t}, {t.shape}")
+        # print(f"x0: {x0.shape}, x1_target: {x1_target.shape}")
+        x_t = (1- t.unsqueeze(-1).unsqueeze(-1)) * x0 + t.unsqueeze(-1).unsqueeze(-1) * x1_target
+        dx_t = x1_target - x0
+
+		# 	t: (B,) tensor of diffusion timesteps [0, 1]
+		# 	x: (B, L, 512) : tensor of sequence of motion latent
+		# 	wa:  (B, L, 512)  / tensor sequence of wa latent 
+		# 	wr:  (B, 512)     / tensor of reference motion latent (i.e., r -> s)
+		# 	we:  (B, 1, 7)    / tensor of emotion latent
+		# 	prev_x:  (B, L', 512) / previous x for auto-regressive generation
+		# 	prev_wa: (B, L', 512) / previous audio for auto-regressive generation
+
+        # print(f"x_t: {x_t.shape}, wa_t: {wa_t.shape}, r_s: {r_s.shape}, we: {we.shape}, prev_x: {prev_x.shape}, prev_wa: {prev_wa.shape}")
+        # dx1_pred: (B, L, 512)
+        dx1_pred = self.fmt.forward(
+            t, x_t, wa_t, r_s[:, 0, :], we, prev_x=prev_x, prev_wa=prev_wa, train=True
+        )
+
+        # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
+        loss_ot = nn.MSELoss()(dx_t, dx1_pred[:, -self.num_frames_for_clip:, :]) # TODO: include -L': frames
+        loss_vel = nn.MSELoss()(dx1_pred[:, :-1, :], dx1_pred[:, 1:, :])
+        loss = loss_ot + self.opt.vel_loss_weight * loss_vel
+
+        wandb.log({
+            "loss_ot": loss_ot.item(),
+            "loss_vel": loss_vel.item(),
+            "loss": loss.item(),
+        })
+
+        return loss
 
     ######## Motion Sampling and Inference ########
     @torch.no_grad()
@@ -89,6 +201,7 @@ class FLOAT(BaseModel):
         a = a.to(self.opt.rank)
         T = math.ceil(a.shape[-1] * self.opt.fps / self.opt.sampling_rate)
         wa = self.audio_encoder.inference(a, seq_len=T)
+        # wa: (B, T, 512)
 
         # encoding emotion first
         emo_idx = self.emotion_encoder.label2id.get(str(emo).lower(), None)
@@ -96,6 +209,7 @@ class FLOAT(BaseModel):
             we = self.emotion_encoder.predict_emotion(a).unsqueeze(1)
         else:
             we = F.one_hot(torch.tensor(emo_idx, device = a.device), num_classes = self.opt.dim_e).unsqueeze(0).unsqueeze(0)
+        # we: (B, 1, 7)
 
         sample = []
         print(f"T: {T}. self.num_frames_for_clip: {self.num_frames_for_clip}")
@@ -166,10 +280,15 @@ class FLOAT(BaseModel):
         start_time = time_.time()
         s, a = data['s'], data['a']
         s_r, r_s_lambda, s_r_feats = self.encode_image_into_latent(s.to(self.opt.rank))
+        # print(f"s_r: {s_r.shape}, r_s_lambda: {r_s_lambda.shape}, s_r_feats: {type(s_r_feats)}")
+        # s_r: (B, 512)
+        # r_s_lambda: (B, 20)
+        # s_r_feats: list of tensors
         if 's_r' in data:
             r_s = self.encode_identity_into_motion(s_r)
         else:
             r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
+            # r_s: (B, 512)
         data['r_s'] = r_s
         torch.cuda.synchronize()
         print(f"encoding time: {time_.time() - start_time}")

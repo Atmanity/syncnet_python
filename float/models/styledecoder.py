@@ -372,6 +372,7 @@ class ToRGB(nn.Module):
         self.bias = nn.Parameter(torch.zeros(1, 3, 1, 1))
 
     def forward(self, input, skip=None):
+        # output: B x 3 x H x W
         out = self.conv(input)
         out = out + self.bias
 
@@ -393,8 +394,20 @@ class ToFlow(nn.Module):
         self.bias = nn.Parameter(torch.zeros(1, 3, 1, 1))
 
     def forward(self, input, style, feat, skip=None):
+        """
+        Args:
+            input: (B, C, H, W)
+            style: (B, style_dim)
+            feat: (B, C, H, W)
+            skip: (B, 3, H, W) ??
+        Returns:
+            feat_warp: (B, C, H, W)
+            feat_warp + input * (1.0 - mask): (B, C, H, W)
+            out: (B, 3, H, W)
+            flow: (B, H, W, 2)
+        """
         out = self.conv(input, style)
-        out = out + self.bias
+        out = out + self.bias   # B x 3 x H x W
 
         # warping
         xs = np.linspace(-1, 1, input.size(2))
@@ -402,15 +415,16 @@ class ToFlow(nn.Module):
         xs = np.stack(xs, 2)
 
         xs = torch.tensor(xs, requires_grad=False).float().unsqueeze(0).repeat(input.size(0), 1, 1, 1).cuda()
+        # B x H x W x 2
 
         if skip is not None:
             skip = self.upsample(skip)
             out = out + skip
 
-        sampler = torch.tanh(out[:, 0:2, :, :])
-        mask = torch.sigmoid(out[:, 2:3, :, :])
-        flow = sampler.permute(0, 2, 3, 1) + xs     # B x h x w 2 
-        feat_warp = F.grid_sample(feat, flow, align_corners=False) * mask
+        sampler = torch.tanh(out[:, 0:2, :, :])     # B x 2 x H x W
+        mask = torch.sigmoid(out[:, 2:3, :, :])     # B x 1 x H x W
+        flow = sampler.permute(0, 2, 3, 1) + xs     # B x H x W x 2 
+        feat_warp = F.grid_sample(feat, flow, align_corners=False) * mask     # B x C x H x W
 
         return feat_warp, feat_warp + input * (1.0 - mask), out, flow
 
@@ -422,6 +436,8 @@ class Direction(nn.Module):
         self.weight = nn.Parameter(torch.randn(512, motion_dim))
 
     def forward(self, input):
+        # input: (B, dim_motion, H, W) = (B, 20, H, W)
+        # output: (B, 512, H, W)
         weight = self.weight + 1e-8
         Q, R = torch.linalg.qr(weight)  # get eignvector, orthogonal [n1, n2, n3, n4]
 
@@ -485,6 +501,16 @@ class Synthesis(nn.Module):
         self.n_latent = self.log_size * 2 - 2
 
     def forward(self, wa, alpha, feats):
+        """
+        Args:
+            wa: (B, 512)
+            alpha: (B, 20) -> None at inference
+            feats: (B, C, H, W)
+        Returns:
+            img: (B, 3, H, W) = (B, 3, 512, 512)
+            flow: (B, h, w, 2) = (B, 64, 64, 2)
+        """
+
         bs = wa.shape[0]
 
         if alpha is not None:
@@ -522,46 +548,7 @@ class Synthesis(nn.Module):
             i += 2
 
         img = skip
-
-        return img, flow
-
-    def synthesis(self, wa, feats):
-        bs = wa.shape[0]
-
-        if alpha is not None:
-            if len(alpha) > 1:
-                directions_target = self.direction(alpha[0])  # target
-                directions_source = self.direction(alpha[1])  # source
-                directions_start = self.direction(alpha[2])  # start
-                latent = wa + (directions_target - directions_start) + directions_source
-            else:
-                directions = self.direction(alpha[0])
-                latent = wa + directions  # wa + directions
-        else:
-            latent = wa
-
-        inject_index = self.n_latent
-        latent = latent.unsqueeze(1).repeat(1, inject_index, 1)
-
-        out = self.input(latent)
-        out = self.conv1(out, latent[:, 0])
-
-        i = 1
-        for conv1, conv2, to_rgb, to_flow, feat in zip(self.convs[::2], self.convs[1::2], self.to_rgbs,
-                                                       self.to_flows, feats):
-            out = conv1(out, latent[:, i])
-            out = conv2(out, latent[:, i + 1])
-            if out.size(2) == 8:
-                out_warp, out, skip_flow, _ = to_flow(out, latent[:, i + 2], feat)
-                skip = to_rgb(out_warp)
-            elif out.size(2) == 64:
-                out_warp, out, skip_flow, flow = to_flow(out, latent[:, i + 2], feat, skip_flow)
-                skip = to_rgb(out_warp, skip)                
-            else:
-                out_warp, out, skip_flow, _ = to_flow(out, latent[:, i + 2], feat, skip_flow)
-                skip = to_rgb(out_warp, skip)
-            i += 2
-
-        img = skip
+        print(f"In Synthesis: wa: {wa.shape}")
+        # print(f"In Synthesis: img.shape: {img.shape}, flow.shape: {skip_flow.shape}")
 
         return img, flow

@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from torchdiffeq import odeint
-from models import BaseModel
+from float.models import BaseModel
 
 from timm.layers import use_fused_attn
 from timm.models.vision_transformer import Mlp
@@ -269,16 +269,20 @@ class FlowMatchingTransformer(BaseModel):
 		"""
 		Forward pass of ConditionalFlowMatchingTransformer.
 
-		t: (B,) tensor of diffusion timesteps [0, 1]
-		x: (B, L, 512) : tensor of sequence of motion latent
+		Args:
 
-		wa:  (B, L, 512)  / tensor sequence of wa latent 
-		wp:  (B, L, 6)    / tensor sequence of wp latent
-		wr:  (B, 512)     / tensor of reference motion latent (i.e., r -> s)
-		we:  (B, 1, 7)    / tensor of emotion latent
+			t: (B,) tensor of diffusion timesteps [0, 1]
+			x: (B, L, 512) : tensor of sequence of motion latent
 
-		prev_x:  (B, L', 512) / previous x for auto-regressive generation
-		prev_wa: (B, L', 512) / previous audio for auto-regressive generation
+			wa:  (B, L, 512)  / tensor sequence of wa latent 
+			wr:  (B, 512)     / tensor of reference motion latent (i.e., r -> s)
+			we:  (B, 1, 7)    / tensor of emotion latent
+
+			prev_x:  (B, L', 512) / previous x for auto-regressive generation
+			prev_wa: (B, L', 512) / previous audio for auto-regressive generation
+
+		Returns:
+			velocity: (B, L, 512) / tensor of velocity of motion latent
 		"""
 		
 		# time encoding
@@ -334,4 +338,3 @@ class FlowMatchingTransformer(BaseModel):
 			return uncond + a_cfg_scale * (audio_uncond_emotion - uncond) + e_cfg_scale * (all_cond - audio_uncond_emotion)
 		else:
 			return self.forward(t, x, wa, wr, we, prev_x, prev_wa, train = False)
-

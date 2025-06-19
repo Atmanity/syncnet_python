@@ -226,6 +226,13 @@ class EncoderApp(nn.Module):
 		self.convs.append(EqualConv2d(in_channel, self.w_dim, 4, padding=0, bias=False))
 
 	def forward(self, x):
+		"""
+		Args:
+			x: (B, 3, H, W) : input image
+		Returns:
+			h: (B, 512) : motion latent
+			feats: list of tensors
+		"""
 
 		res = []
 		h = x
@@ -265,16 +272,26 @@ class Encoder(nn.Module):
 		return h_motion
 
 	def forward(self, input_source, input_target, h_start=None):
+		"""
+		Args:
+			input_source: (B, 3, H, W) : source image
+			input_target: (B, 3, H, W) : target image
+			h_start: (B, dim_motion) = (B, 20) : start motion latent
+		Returns:
+			h_source: (B, 512) : appearance latent
+			h_motion: list of motion latents in (B, dim_motion) = (B, 20)
+			feats: list of tensors
+		"""
 
 		if input_target is not None:
 
-			h_source, feats = self.net_app(input_source)
-			h_target, _ = self.net_app(input_target)
+			h_source, feats = self.net_app(input_source) # h_source: (B, 512)
+			h_target, _ = self.net_app(input_target) # h_target: (B, 512)
 
-			h_motion_target = self.fc(h_target)
+			h_motion_target = self.fc(h_target) # h_motion_target: (B, dim_motion) = (B, 20)
 
 			if h_start is not None:
-				h_motion_source = self.fc(h_source)
+				h_motion_source = self.fc(h_source) # h_motion_source: (B, dim_motion) = (B, 20)
 				h_motion = [h_motion_target, h_motion_source, h_start]
 			else:
 				h_motion = [h_motion_target]
