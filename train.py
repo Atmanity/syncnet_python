@@ -19,10 +19,10 @@ class WarmupCosineScheduler:
         self.min_lr = min_lr
         self.base_lr = optimizer.param_groups[0]['lr']
         self.current_step = 0
-        
+
     def step(self):
         self.current_step += 1
-        
+
         if self.current_step <= self.warmup_steps:
             # Warmup phase: linear increase
             lr = self.base_lr * (self.current_step / self.warmup_steps)
@@ -30,10 +30,10 @@ class WarmupCosineScheduler:
             # Cosine annealing phase
             progress = (self.current_step - self.warmup_steps) / (self.total_steps - self.warmup_steps)
             lr = self.min_lr + (self.base_lr - self.min_lr) * 0.5 * (1 + math.cos(math.pi * progress))
-        
+
         for param_group in self.optimizer.param_groups:
             param_group['lr'] = lr
-            
+
     def get_last_lr(self):
         return [self.optimizer.param_groups[0]['lr']]
 
@@ -45,7 +45,7 @@ def main():
     ###
     opt.epochs = 2
     opt.batch_size = 2
-    opt.exp_name = "lr_scheduler"
+    opt.exp_name = "split2"
     ###
     logger.info(f"opt: {opt}")
 
@@ -53,9 +53,12 @@ def main():
     checkpoint_dir = f"checkpoints/{opt.exp_name}"
     os.makedirs(checkpoint_dir, exist_ok=True)
 
-    # Wandb
-    wandb.init(project="float", name=f"float_{opt.exp_name}")
-    # wandb.init(project="debug", name=f"float_{opt.exp_name}")
+    # Setup logging to both console and file
+    log_file = f"{checkpoint_dir}/training.log"
+    logger.remove()  # Remove default handler
+    logger.add(log_file, rotation="10 MB", retention="7 days", level="INFO")  # File handler
+    logger.add(lambda msg: print(msg, end=""), level="INFO")  # Console handler
+    logger.info(f"Logging to file: {log_file}")
 
     # Data
     transform = transforms.Compose([
@@ -64,16 +67,28 @@ def main():
         transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
     ])
     logger.info(f"window_size: {int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames)}")
-    dataset = RAVDESSDataset(
+    dataset_train = RAVDESSDataset(
         root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/',
         window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
         transform=transform,
+        split='train',
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
     )
-    dataloader = DataLoader(dataset, batch_size=opt.batch_size, shuffle=True)
-    logger.info(f"len(dataset): {len(dataset)}")
+    dataloader_train = DataLoader(dataset_train, batch_size=opt.batch_size, shuffle=True)
+    dataset_val = RAVDESSDataset(
+        root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/',
+        window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
+        transform=transform,
+        split='val',
+        audio_transform=None,
+        audio_sample_rate=16000,
+        fps=25,
+    )
+    dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=True)
+    logger.info(f"len(dataset_train): {len(dataset_train)}")
+    logger.info(f"len(dataset_val): {len(dataset_val)}")
 
     # Model
     model = FLOAT(opt)
@@ -100,10 +115,10 @@ def main():
         raise ValueError(f"Invalid optimizer: {opt.optimizer}")
 
     # Learning rate scheduler with warmup
-    total_steps = len(dataloader) * opt.epochs
+    total_steps = len(dataloader_train) * opt.epochs
     warmup_steps = int(0.1 * total_steps)  # 10% of total steps for warmup
     scheduler = WarmupCosineScheduler(optimizer, warmup_steps, total_steps, min_lr=opt.lr / 10.)
-    
+
     logger.info(f"Total training steps: {total_steps}")
     logger.info(f"Warmup steps: {warmup_steps}")
     logger.info(f"Initial learning rate: {opt.lr}")
@@ -111,78 +126,108 @@ def main():
     # Initialize training state
     start_epoch = 0
     global_step = 0
-    
+
+    # Define helper function for extracting epoch numbers from checkpoint filenames
+    def extract_epoch(filename):
+        try:
+            # Extract epoch number from filename like "001.pth" -> 1
+            basename = os.path.basename(filename)
+            epoch_str = basename.split('.')[0]  # Remove .pth extension
+            return int(epoch_str)
+        except (ValueError, IndexError):
+            # If filename doesn't follow expected pattern, return -1 to put it at the beginning
+            logger.warning(f"Could not extract epoch number from filename: {filename}")
+            return -1
+
     # Try to load existing checkpoint for resuming
     latest_checkpoint = None
     checkpoint_files = glob.glob(f"{checkpoint_dir}/*.pth")
+    # Filter out files in subdirectories and only keep files directly in checkpoint_dir
+    checkpoint_files = [f for f in checkpoint_files if os.path.dirname(f) == checkpoint_dir]
     if checkpoint_files:
-        checkpoint_files.sort(key=lambda x: int(x.split('_')[-1].split('.')[0]))
+        checkpoint_files.sort(key=extract_epoch)
         latest_checkpoint = checkpoint_files[-1]
         logger.info(f"Found existing checkpoint: {latest_checkpoint}")
-        
+
         # Load checkpoint
         checkpoint = torch.load(latest_checkpoint, map_location=opt.device)
         model.load_state_dict(checkpoint['model_state_dict'])
         optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
         start_epoch = checkpoint['epoch'] + 1
         global_step = checkpoint['global_step']
-        
+
         # Restore scheduler state
         if 'scheduler_state' in checkpoint:
-            scheduler.current_step = checkpoint['scheduler_state']['current_step']
-            logger.info(f"Restored scheduler state: step {scheduler.current_step}")
-        
+            # Calculate the correct scheduler position based on training progress
+            # If we've completed `start_epoch` epochs out of `opt.epochs` total epochs,
+            # the scheduler should be at the corresponding position in the total schedule
+            completed_steps = start_epoch * len(dataloader_train)
+            scheduler.current_step = completed_steps
+            logger.info(f"Set scheduler current_step to {completed_steps} based on {start_epoch} completed epochs")
+
         logger.info(f"Resuming from epoch {start_epoch}, global step {global_step}")
+
+    # Initialize wandb after we know if we're resuming
+    run_name = f"float_{opt.exp_name}"
+    if start_epoch > 0:
+        run_name += f"_resume_epoch_{start_epoch}"
+    wandb.init(project="float", name=run_name)
+    # wandb.init(project="debug", name=run_name)
 
     for epoch in range(start_epoch, opt.epochs):
         logger.info(f"Epoch {epoch+1}/{opt.epochs}")
         epoch_start_time = time.time()
-        
-        for batch_idx, batch in enumerate(dataloader):
+
+        for batch_idx, batch in enumerate(dataloader_train):
             batch_start_time = time.time()
-            
+
             # Time data loading and transfer
             data_load_start = time.time()
             frames, audio, metadata = batch['frames'], batch['audio'], batch['metadata']
             frames = frames.to(opt.device)
             audio = audio.to(opt.device)
             data_load_time = time.time() - data_load_start
-            
+
             # Time forward pass
             forward_start = time.time()
-            loss = model(frames, audio)
+            loss_dict = model(frames, audio)
+            loss = loss_dict['loss']
+            loss_ot = loss_dict['loss_ot']
+            loss_vel = loss_dict['loss_vel']
             forward_time = time.time() - forward_start
-            
+
             # Time backward pass
             backward_start = time.time()
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
             backward_time = time.time() - backward_start
-            
+
             # Update learning rate
             scheduler.step()
             current_lr = scheduler.get_last_lr()[0]
-            
+
             total_batch_time = time.time() - batch_start_time
-            
+            # Log step-level metrics
+            global_step += 1
             # Log timing information every 10 batches
             if batch_idx % 10 == 0:
                 logger.info(f"Batch {batch_idx}: data_load={data_load_time:.3f}s, forward={forward_time:.3f}s, backward={backward_time:.3f}s, total={total_batch_time:.3f}s, lr={current_lr:.6f}")
                 wandb.log({
-                    "global_step": global_step,
+                    "train_loss": loss.item(),
+                    "train_loss_ot": loss_ot.item(),
+                    "train_loss_vel": loss_vel.item(),
                     "lr": current_lr,
-                })
-
-            # Log step-level metrics
-            global_step += 1
+                }, step=global_step)
 
         epoch_time = time.time() - epoch_start_time
         logger.info(f"Epoch {epoch+1} completed in {epoch_time:.2f}s")
-        
+
         # Log epoch-level metrics
-        wandb.log({"epoch": epoch + 1, "epoch_time": epoch_time})
-        
+        wandb.log({
+            "epoch_time": epoch_time
+        }, step=global_step)
+
         # Save checkpoint with all necessary information for resuming
         checkpoint_path = f"{checkpoint_dir}/{epoch+1:03d}.pth"
         checkpoint = {
@@ -198,11 +243,15 @@ def main():
         }
         torch.save(checkpoint, checkpoint_path)
         logger.info(f"Saved checkpoint: {checkpoint_path}")
-        
+
         # Keep only the last 5 checkpoints
         checkpoint_files = glob.glob(f"{checkpoint_dir}/*.pth")
-        checkpoint_files.sort(key=lambda x: int(x.split('_')[-1].split('.')[0]))
-        
+        # Filter out files in subdirectories and only keep files directly in checkpoint_dir
+        checkpoint_files = [f for f in checkpoint_files if os.path.dirname(f) == checkpoint_dir]
+
+        # Sort by epoch number, with error handling for malformed filenames
+        checkpoint_files.sort(key=extract_epoch)
+
         # Remove older checkpoints if we have more than 5
         if len(checkpoint_files) > 5:
             files_to_remove = checkpoint_files[:-5]
@@ -212,6 +261,35 @@ def main():
                     logger.info(f"Removed old checkpoint: {file_path}")
                 except OSError as e:
                     logger.info(f"Error removing {file_path}: {e}")
+
+        # Validation
+        model.eval()
+        val_losses = []
+        val_losses_ot = []
+        val_losses_vel = []
+        with torch.no_grad():
+            for batch_idx, batch in enumerate(dataloader_val):
+                frames, audio, metadata = batch['frames'], batch['audio'], batch['metadata']
+                frames = frames.to(opt.device)
+                audio = audio.to(opt.device)
+
+                loss_dict = model(frames, audio)
+                val_losses.append(loss_dict['loss'].item())
+                val_losses_ot.append(loss_dict['loss_ot'].item())
+                val_losses_vel.append(loss_dict['loss_vel'].item())
+
+        # Log average validation losses
+        avg_val_loss = sum(val_losses) / len(val_losses)
+        avg_val_loss_ot = sum(val_losses_ot) / len(val_losses_ot)
+        avg_val_loss_vel = sum(val_losses_vel) / len(val_losses_vel)
+        wandb.log({
+            "val_loss": avg_val_loss,
+            "val_loss_ot": avg_val_loss_ot,
+            "val_loss_vel": avg_val_loss_vel,\
+        }, step=global_step)
+        logger.info(f"Validation loss: {avg_val_loss:.4f}, loss_ot: {avg_val_loss_ot:.4f}, loss_vel: {avg_val_loss_vel:.4f}")
+
+        model.train()
 
 if __name__ == "__main__":
     main()

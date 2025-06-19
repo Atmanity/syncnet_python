@@ -1,7 +1,6 @@
 import torch, math
 import torch.nn as nn
 import torch.nn.functional as F
-import wandb
 import time as time_
 import random
 from torch.nn.modules import loss
@@ -86,11 +85,12 @@ class FLOAT(BaseModel):
         frames: torch.Tensor,
         audio: torch.Tensor,
         # metadata: dict,
-    ) -> torch.Tensor:
+    ) -> dict:
 
-        assert self.fmt.training
-        assert self.audio_encoder.training
-        assert self.emotion_encoder.training
+        ### Comment out for validation
+        # assert self.fmt.training
+        # assert self.audio_encoder.training
+        # assert self.emotion_encoder.training
         B = audio.shape[0]
         num_frame_orig = frames.shape[1]
         assert num_frame_orig >= self.num_frames_for_clip
@@ -170,13 +170,11 @@ class FLOAT(BaseModel):
         loss_vel = nn.MSELoss()(dx1_pred[:, :-1, :], dx1_pred[:, 1:, :])
         loss = loss_ot + self.opt.vel_loss_weight * loss_vel
 
-        wandb.log({
-            "loss_ot": loss_ot.item(),
-            "loss_vel": loss_vel.item(),
-            "loss": loss.item(),
-        })
-
-        return loss
+        return {
+            'loss': loss,
+            'loss_ot': loss_ot,
+            'loss_vel': loss_vel
+        }
 
     ######## Motion Sampling and Inference ########
     @torch.no_grad()
