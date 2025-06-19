@@ -7,12 +7,13 @@ import torchaudio
 import random
 from pathlib import Path
 from torchvision import transforms
+from tqdm import tqdm
 
 class RAVDESSDataset(Dataset):
     def __init__(
         self,
         root_dir,
-        window_size=50,
+        window_size=60,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -42,8 +43,11 @@ class RAVDESSDataset(Dataset):
         # for actor_dir in [self.root_dir / "cropped" / "Actor_01"]:
             for subdir in sorted(actor_dir.iterdir()):
                 if subdir.is_dir():
+                    num_frame = len(list(subdir.glob('*.jpg')))
+                    if num_frame < window_size:
+                        continue
                     self.subdirectories.append(subdir)
-                    self.num_frames[subdir] = len(list(subdir.glob('*.jpg')))
+                    self.num_frames[subdir] = num_frame
     
     def __len__(self):
         return len(self.subdirectories)
@@ -53,7 +57,7 @@ class RAVDESSDataset(Dataset):
         num_frame = self.num_frames[subdir]
         
         # Calculate maximum frame number for the window
-        max_frame_num = num_frame - self.window_size
+        max_frame_num = num_frame - self.window_size - 1
         
         # Randomly select start frame number
         start_frame_num = random.randint(1, max_frame_num)
@@ -87,6 +91,7 @@ class RAVDESSDataset(Dataset):
         start_sample = int(start_frame_num / self.fps * sr)
         end_sample = start_sample + int((self.window_size / self.fps) * sr)
         audio = audio[:, start_sample:end_sample].squeeze(0)
+        assert audio.shape[0] == int(self.window_size / self.fps * self.audio_sample_rate), f"subdir: {subdir}, audio.shape: {audio.shape}, sr: {sr}, start_sample: {start_sample}, end_sample: {end_sample}"
         
         if self.audio_transform:
             audio = self.audio_transform(audio)
@@ -137,3 +142,5 @@ if __name__ == "__main__":
     print(dataset[0]['frames'].shape)
     print(dataset[0]['audio'].shape)
     print(dataset[0]['metadata'])
+    for d in tqdm(dataset):
+        pass

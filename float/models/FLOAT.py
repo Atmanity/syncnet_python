@@ -120,7 +120,7 @@ class FLOAT(BaseModel):
         # s_r: (B, L or L' + L, 512) appearance latent
         # r_s: (B, L or L' + L, 512) motion latent
         # s_r_feats: list of tensors
-        s_r, r_s_lambda, s_r_feats = self.encode_image_into_latent(frames.view(-1, 3, 512, 512))
+        s_r, r_s_lambda, s_r_feats = self.encode_image_into_latent(frames.reshape(-1, 3, 512, 512))
         r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
         s_r = s_r.view(B, -1, self.opt.dim_w)
         r_s = r_s.view(B, -1, self.opt.dim_w)

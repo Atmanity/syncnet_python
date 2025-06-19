@@ -27,11 +27,23 @@ def main():
         transforms.ToTensor(),
         transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
     ])
-    dataset = RAVDESSDataset(root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/', window_size=50, transform=transform)
+    print(f"window_size: {int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames)}")
+    dataset = RAVDESSDataset(
+        root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/',
+        window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
+        transform=transform,
+        audio_transform=None,
+        audio_sample_rate=16000,
+        fps=25,
+    )
     dataloader = DataLoader(dataset, batch_size=opt.batch_size, shuffle=True)
+    print(f"len(dataset): {len(dataset)}")
 
     # Model
     model = FLOAT(opt)
+    state_dict = torch.load("checkpoints/float.pth")
+    state_dict = {k.replace("motion_autoencoder.",""): v for k, v in state_dict.items() if "motion_autoencoder." in k}
+    model.motion_autoencoder.load_state_dict(state_dict)
     model.fmt.train()
     model.audio_encoder.train()
     model.emotion_encoder.train()
@@ -43,7 +55,7 @@ def main():
     # Optimizer
     # Combine FMT parameters and audio projection parameters
     optimizer_params = list(model.fmt.parameters()) + list(model.audio_encoder.audio_projection.parameters())
-    
+
     if opt.optimizer == "AdamW":
         optimizer = torch.optim.AdamW(optimizer_params, lr=opt.lr, weight_decay=opt.weight_decay)
     elif opt.optimizer == "Adam":
@@ -60,7 +72,7 @@ def main():
             audio = audio.to(opt.device)
 
             loss = model(frames, audio)
-            
+
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
