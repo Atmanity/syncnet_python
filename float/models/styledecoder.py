@@ -548,7 +548,5 @@ class Synthesis(nn.Module):
             i += 2
 
         img = skip
-        print(f"In Synthesis: wa: {wa.shape}")
-        # print(f"In Synthesis: img.shape: {img.shape}, flow.shape: {skip_flow.shape}")
-
+        
         return img, flow

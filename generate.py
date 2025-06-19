@@ -94,7 +94,15 @@ class InferenceAgent:
         self.G = FLOAT(self.opt)
 
     def load_weight(self, checkpoint_path: str, rank: int) -> None:
-        state_dict = torch.load(checkpoint_path, map_location='cpu', weights_only=True)
+        # checkpoint = torch.load(checkpoint_path, map_location='cpu', weights_only=True)
+        checkpoint = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
+        
+        # Handle different checkpoint formats
+        if 'model_state_dict' in checkpoint:
+            state_dict = checkpoint['model_state_dict']
+        else:
+            state_dict = checkpoint
+            
         with torch.no_grad():
             for model_name, model_param in self.G.named_parameters():
                 if model_name in state_dict:
@@ -103,7 +111,7 @@ class InferenceAgent:
                 else:
                     print(f"! Warning; {model_name} not found in state_dict.")
 
-        del state_dict
+        del checkpoint, state_dict
 
     def save_video(self, vid_target_recon: torch.Tensor, video_path: str, audio_path: str) -> str:
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:

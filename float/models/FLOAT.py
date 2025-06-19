@@ -166,8 +166,8 @@ class FLOAT(BaseModel):
         )
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
-        loss_ot = nn.MSELoss()(dx_t, dx1_pred[:, -self.num_frames_for_clip:, :]) # TODO: include -L': frames
-        loss_vel = nn.MSELoss()(dx1_pred[:, :-1, :], dx1_pred[:, 1:, :])
+        loss_ot = nn.L1Loss()(dx_t, dx1_pred[:, -self.num_frames_for_clip:, :]) # TODO: include -L': frames
+        loss_vel = nn.L1Loss()(dx_t[:, :-1, :] - dx_t[:, 1:, :], dx1_pred[:, -self.num_frames_for_clip:-1, :] - dx1_pred[:, -self.num_frames_for_clip+1:, :])
         loss = loss_ot + self.opt.vel_loss_weight * loss_vel
 
         return {

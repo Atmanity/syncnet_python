@@ -41,12 +41,6 @@ def main():
     opt = TrainOptions().parse()
     opt.rank, opt.ngpus  = 0, 1
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-
-    ###
-    opt.epochs = 2
-    opt.batch_size = 2
-    opt.exp_name = "split2"
-    ###
     logger.info(f"opt: {opt}")
 
     # Create checkpoint directory
