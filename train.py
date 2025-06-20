@@ -2,7 +2,7 @@ import os
 import glob
 import time
 from float.models.FLOAT import FLOAT
-from float.data.dataset import RAVDESSDataset
+from float.data import RAVDESSDataset
 from float.options.train_options import TrainOptions
 from torch.utils.data import DataLoader
 from torchvision import transforms

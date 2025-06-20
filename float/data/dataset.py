@@ -1,16 +1,11 @@
-import os
-import torch
-import numpy as np
 from torch.utils.data import Dataset
-from PIL import Image
+from pathlib import Path
+import torch
 import torchaudio
 import random
-from pathlib import Path
-from torchvision import transforms
-from tqdm import tqdm
-from loguru import logger
+from PIL import Image
 
-class RAVDESSDataset(Dataset):
+class BaseDataset(Dataset):
     def __init__(
         self,
         root_dir,
@@ -45,51 +40,16 @@ class RAVDESSDataset(Dataset):
         self.train_ratio = train_ratio
         self.random_seed = random_seed
 
-        # Get all subdirectories
-        all_subdirectories = []
-        self.num_frames = {}
-
-        # Group subdirectories by actor
-        actor_groups = {}
-
-        for actor_dir in sorted((self.root_dir / "cropped").glob('Actor_*')):
-        # for actor_dir in [self.root_dir / "cropped" / "Actor_01"]:
-            actor_name = actor_dir.name
-            actor_groups[actor_name] = []
-
-            for subdir in sorted(actor_dir.iterdir()):
-                if subdir.is_dir():
-                    num_frame = len(list(subdir.glob('*.jpg')))
-                    if num_frame < window_size:
-                        continue
-                    all_subdirectories.append(subdir)
-                    actor_groups[actor_name].append(subdir)
-                    self.num_frames[subdir] = num_frame
-
-        # Create reproducible train/val split by actors
-        random.seed(self.random_seed)
-        actor_names = sorted(actor_groups.keys())
-        random.shuffle(actor_names)
-
-        split_idx = int(len(actor_names) * self.train_ratio)
-        train_actors = actor_names[:split_idx]
-        val_actors = actor_names[split_idx:]
-
-        # Assign subdirectories based on actor split
-        if self.split == 'train':
-            self.subdirectories = [subdir for actor in train_actors for subdir in actor_groups[actor]]
-        elif self.split == 'val':
-            self.subdirectories = [subdir for actor in val_actors for subdir in actor_groups[actor]]
-        else:
-            raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
-
-        logger.info(f"Created {self.split} split with {len(self.subdirectories)} samples from {len(train_actors if self.split == 'train' else val_actors)} actors "
-              f"(total actors: {len(actor_names)}, train actors: {len(train_actors)}, val actors: {len(val_actors)})")
-        logger.info(f"Train actors: {train_actors}")
-        logger.info(f"Val actors: {val_actors}")
+        self.index_dataset()
 
     def __len__(self):
         return len(self.subdirectories)
+
+    def index_dataset(self):
+        pass
+
+    def get_metadata(self, subdir):
+        pass
 
     def __getitem__(self, idx):
         subdir = self.subdirectories[idx]
@@ -145,88 +105,17 @@ class RAVDESSDataset(Dataset):
         # statement: 1="Kids are talking by the door", 2="Dogs are sitting by the door"
         # repetition: 1=first repetition, 2=second repetition
         # actor: 1-24, representing different actors
-        filename = subdir.name
-        metadata = filename.split('-')
 
-        return {
+        item = {
             'frames': frames,  # [T, C, H, W]
             'audio': audio,    # [T*sr/25]
             'metadata': {
-                'emotion': int(metadata[2]),
-                'intensity': int(metadata[3]),
-                'statement': int(metadata[4]),
-                'repetition': int(metadata[5]),
-                'actor': int(metadata[6]),
                 'start_frame_num': start_frame_num,
                 'num_frame': num_frame,
             }
         }
 
-if __name__ == "__main__":
-    # Define transforms
-    transform = transforms.Compose([
-        transforms.Resize((512, 512)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
-    ])
+        metadata = self.get_metadata(subdir)
+        item['metadata'].update(metadata)
 
-    # Create train and validation datasets
-    train_dataset = RAVDESSDataset(
-        root_dir="/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS",
-        window_size=60,
-        transform=transform,
-        audio_transform=None,
-        audio_sample_rate=16000,
-        fps=25,
-        split='train',
-        train_ratio=0.9,
-        random_seed=42,
-    )
-
-    val_dataset = RAVDESSDataset(
-        root_dir="/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS",
-        window_size=60,
-        transform=transform,
-        audio_transform=None,
-        audio_sample_rate=16000,
-        fps=25,
-        split='val',
-        train_ratio=0.9,
-        random_seed=42,
-    )
-
-    print(f"Train dataset size: {len(train_dataset)}")
-    print(f"Validation dataset size: {len(val_dataset)}")
-    print(f"Train sample - frames shape: {train_dataset[0]['frames'].shape}")
-    print(f"Train sample - audio shape: {train_dataset[0]['audio'].shape}")
-    print(f"Train sample - metadata: {train_dataset[0]['metadata']}")
-
-    # Test that splits are different
-    print(f"First train sample path: {train_dataset.subdirectories[0]}")
-    print(f"First val sample path: {val_dataset.subdirectories[0]}")
-
-    # Verify no overlap between train and val splits
-    train_paths = set(train_dataset.subdirectories)
-    val_paths = set(val_dataset.subdirectories)
-    overlap = train_paths.intersection(val_paths)
-    print(f"Overlap between train and val splits: {len(overlap)}")
-    assert len(overlap) == 0, "Train and validation splits should not overlap!"
-
-    # Verify actor-based splitting: all videos from same actor should be in same split
-    train_actors = set()
-    val_actors = set()
-
-    for subdir in train_dataset.subdirectories:
-        actor_name = subdir.parent.name
-        train_actors.add(actor_name)
-
-    for subdir in val_dataset.subdirectories:
-        actor_name = subdir.parent.name
-        val_actors.add(actor_name)
-
-    actor_overlap = train_actors.intersection(val_actors)
-    print(f"Actor overlap between train and val splits: {len(actor_overlap)}")
-    assert len(actor_overlap) == 0, "Actors should not appear in both train and validation splits!"
-
-    print(f"Train actors: {sorted(train_actors)}")
-    print(f"Val actors: {sorted(val_actors)}")
+        return item
