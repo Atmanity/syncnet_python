@@ -1,9 +1,9 @@
 #!/bin/bash
 
 # Extract frames from video files while preserving the original directory structure
-# Usage: ./extract_frames.sh <video_dir> <output_dir>
+# Usage: bash ./extract_frames.sh <video_dir> <output_dir>
 
-# Example: ./extract_frames.sh /mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments /mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_frames
+# Example: bash ./scripts/extract_frames_HDTF.sh /mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped /mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted_new
 
 # Input directory structure:
 # root_dir/
@@ -77,16 +77,16 @@ echo "----------------------------------------"
 for video_file in "${video_files[@]}"; do
     # Get relative path from VIDEO_DIR
     rel_path="${video_file#$VIDEO_DIR/}"
-    
+
     # Get directory and filename without extension
     video_dir=$(dirname "$rel_path")
     video_name=$(basename "$rel_path" .mp4)
-    
+
     # Create corresponding paths in output directory
     output_subdir="$OUTPUT_DIR/$video_dir"
     frame_output_dir="$output_subdir/$video_name"
     audio_output_path="$output_subdir/${video_name}.wav"
-    
+
     echo "Processing: $rel_path"
     echo "Full video_file path: '$video_file'"
     echo "VIDEO_DIR: '$VIDEO_DIR'"
@@ -97,18 +97,18 @@ for video_file in "${video_files[@]}"; do
     echo "frame_output_dir: '$frame_output_dir'"
     echo "audio_output_path: '$audio_output_path'"
     echo "----------------------------------------"
-    
+
     # Check if file actually exists
     if [ ! -f "$video_file" ]; then
         echo "ERROR: Video file does not exist: '$video_file'"
         failed_videos=$((failed_videos + 1))
         continue
     fi
-    
+
     # Create output directories
     mkdir -p "$frame_output_dir"
     mkdir -p "$output_subdir"
-    
+
     # Check if frames already exist (skip if already processed)
     if [ -d "$frame_output_dir" ] && [ "$(ls -A "$frame_output_dir" 2>/dev/null | wc -l)" -gt 0 ]; then
         echo "  Frames already exist, skipping frame extraction..."
@@ -117,7 +117,7 @@ for video_file in "${video_files[@]}"; do
         # Extract frames at specified fps with 5-digit zero-padded naming
         # -r: set frame rate, -q:v 1: highest quality JPEG (1-31 scale, 1 is best)
         # No scaling applied to preserve original resolution
-        if ffmpeg -i "${video_file}" -r "${FPS}" -q:v 1 "${frame_output_dir}/%05d.jpg" -loglevel error -y; then
+        if ffmpeg -i "${video_file}" -vf fps="${FPS}" -vsync 0 -q:v 1 "${frame_output_dir}/%05d.jpg" -loglevel error -y; then
             frame_count=$(ls -1 "$frame_output_dir"/*.jpg 2>/dev/null | wc -l)
             echo "    Extracted $frame_count frames"
         else
@@ -126,7 +126,7 @@ for video_file in "${video_files[@]}"; do
             continue
         fi
     fi
-    
+
     # Check if audio already exists (skip if already processed)
     if [ -f "$audio_output_path" ]; then
         echo "  Audio already exists, skipping audio extraction..."
@@ -142,11 +142,11 @@ for video_file in "${video_files[@]}"; do
             continue
         fi
     fi
-    
+
     processed_videos=$((processed_videos + 1))
     echo "  Completed ($processed_videos/$total_videos)"
     echo ""
-    
+
 done
 
 echo "----------------------------------------"
