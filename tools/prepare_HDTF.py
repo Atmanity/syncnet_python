@@ -1,16 +1,22 @@
 """
-This file downloads almost all the videos from the HDTF dataset. Some videos are discarded for the following reasons:
-- they do not contain cropping information because they are somewhat noisy (hand moving, background changing, etc.)
-- they are not available on youtube anymore (at all or in the specified format)
+This script processes and crops video clips from the HDTF dataset. It takes pre-downloaded & clippedvideo clips
+and applies the appropriate cropping based on metadata files to extract around face regions.
 
-The discarded videos constitute a small portion of the dataset, so you can try to re-download them manually on your own.
+The script processes clips from three subsets: RD (Read), WDA (Weak Head Pose), and WRA (Wide Range of Head Pose).
+Some clips may be discarded for the following reasons:
+- they do not contain valid cropping information in the metadata
+- the video resolution doesn't match the expected format
+- cropping operations fail due to file corruption or format issues
 
 Usage:
 ```
-$ python download.py --output_dir /tmp/data/hdtf --num_workers 8
+$ python prepare_HDTF.py --metadata_dir HDTF_dataset --clip_dir HDTF_dataset/clips --output_dir /tmp/data/hdtf_processed --num_workers 8
 ```
 
-You need tqdm and youtube-dl libraries to be installed for this script to work.
+Requirements:
+- ffmpeg and ffprobe must be installed and available in PATH
+- tqdm library for progress tracking
+- Input video clips should already be downloaded and organized in the clip_dir
 """
 
 
