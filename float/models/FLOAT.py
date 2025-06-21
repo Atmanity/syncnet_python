@@ -137,7 +137,7 @@ class FLOAT(BaseModel):
             prev_x = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
             prev_wa = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
         else:
-            prev_x = s_r[:, :self.num_prev_frames, :]
+            prev_x = r_s[:, :self.num_prev_frames, :]
             prev_wa = wa[:, :self.num_prev_frames]
         wa_t = wa[:, -self.num_frames_for_clip:]            # (B, L, 512)
 
