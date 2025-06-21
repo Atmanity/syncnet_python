@@ -3,6 +3,7 @@ import glob
 import time
 from float.models.FLOAT import FLOAT
 from float.data import RAVDESSDataset, HDTFDataset
+# from float.data import build_dataset
 from float.options.train_options import TrainOptions
 from torch.utils.data import DataLoader
 from torchvision import transforms
@@ -90,7 +91,28 @@ def main():
         audio_sample_rate=16000,
         fps=25,
     )
-    dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=True)
+    dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=False)
+
+    # dataset_train = build_dataset(
+    #     dataset_weights=opt.dataset_weights,
+    #     transform=transform,
+    #     window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
+    #     split='train',
+    #     audio_transform=None,
+    #     audio_sample_rate=16000,
+    #     fps=25,
+    # )
+    # dataloader_train = DataLoader(dataset_train, batch_size=opt.batch_size, shuffle=True)
+    # dataset_val = build_dataset(
+    #     dataset_weights=opt.dataset_weights,
+    #     transform=transform,
+    #     window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
+    #     split='val',
+    #     audio_transform=None,
+    #     audio_sample_rate=16000,
+    #     fps=25,
+    # )
+    # dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=False)
     logger.info(f"len(dataset_train): {len(dataset_train)}")
     logger.info(f"len(dataset_val): {len(dataset_val)}")
 

@@ -4,118 +4,62 @@ import torch
 import torchaudio
 import random
 from PIL import Image
+from typing import Dict
+from .base import BaseDataset
+from .RAVDESS import RAVDESSDataset
+from .HDTF import HDTFDataset
 
-class BaseDataset(Dataset):
-    def __init__(
-        self,
-        root_dir,
-        window_size=60,
-        transform=None,
-        audio_transform=None,
-        audio_sample_rate=16000,
-        fps=25,
-        split='train',  # 'train' or 'val'
-        train_ratio=0.9,  # Ratio for train split
-        random_seed=42,  # For reproducible splits
-    ):
-        """
-        Args:
-            root_dir (str): Root directory of the dataset
-            window_size (int): Number of frames to sample in each window
-            transform (callable, optional): Optional transform to be applied on video frames
-            audio_transform (callable, optional): Optional transform to be applied on audio
-            audio_sample_rate (int): Sample rate for audio
-            fps (int): Frames per second of the video
-            split (str): 'train' or 'val' to specify which split to use
-            train_ratio (float): Ratio of data to use for training (default: 0.9)
-            random_seed (int): Random seed for reproducible splits (default: 42)
-        """
-        self.root_dir = Path(root_dir)
-        self.window_size = window_size
-        self.transform = transform
-        self.audio_transform = audio_transform
-        self.audio_sample_rate = audio_sample_rate
-        self.fps = fps
-        self.split = split
-        self.train_ratio = train_ratio
-        self.random_seed = random_seed
-
-        self.index_dataset()
+class CombinedDataset(BaseDataset):
+    def __init__(self, datasets, weights):
+        self.datasets = datasets
+        self.weights = weights
 
     def __len__(self):
-        return len(self.subdirectories)
-
-    def index_dataset(self):
-        pass
-
-    def get_metadata(self, subdir):
-        pass
-
+        return sum(len(dataset) for dataset in self.datasets)
+    
     def __getitem__(self, idx):
-        subdir = self.subdirectories[idx]
-        num_frame = self.num_frames[subdir]
+        # Use weighted sampling to select which dataset to sample from
+        dataset_idx = random.choices(range(len(self.datasets)), weights=self.weights)[0]
+        
+        # Randomly select an item from the chosen dataset
+        idx_in_dataset = random.randint(0, len(self.datasets[dataset_idx]) - 1)
+        
+        return self.datasets[dataset_idx][idx_in_dataset]
 
-        # Calculate maximum frame number for the window
-        max_frame_num = num_frame - self.window_size - 1
+def build_dataset(
+    dataset_weights: Dict[str, float],
+    transform,
+    window_size=50,
+    split='train',
+    audio_transform=None,
+    audio_sample_rate=16000,
+    fps=25,
+):
+    """
+    Build a combined dataset from multiple datasets with weighted sampling.
 
-        # Randomly select start frame number
-        start_frame_num = random.randint(1, max_frame_num)
+    Args:
+        dataset_weights (Dict[str, float]): Dictionary mapping dataset names to their weights
+        transform (callable): Transform to apply to video frames
+        window_size (int): Number of frames to sample in each window
+        split (str): 'train' or 'val' to specify which split to use
+        audio_transform (callable): Transform to apply to audio
+        audio_sample_rate (int): Sample rate for audio
+        fps (int): Frames per second of the video
+    """
+    # Normalize weights
+    total_weight = sum(dataset_weights.values())
+    assert total_weight > 0, "Total weight must be greater than 0"
+    dataset_weights = {k: v / total_weight for k, v in dataset_weights.items()}
 
-        # Load frames
-        frames = []
-        for i in range(self.window_size):
-            # Frames were extracted using ffmpeg with fps=25
-            # Frame filenames are padded with zeros: %05d.jpg (e.g., 00001.jpg, 00002.jpg, etc.)
-            frame_path = subdir / f"{start_frame_num + i:05d}.jpg"
-
-            if not frame_path.exists():
-                raise FileNotFoundError(f"Frame not found: {frame_path}")
-
-            frame = Image.open(frame_path)
-            if self.transform:
-                frame = self.transform(frame)
-            frames.append(frame)
-
-        frames = torch.stack(frames)  # Shape: [T, C, H, W]
-
-        # Load audio
-        # Audio files are in the original Actor directory, not in the cropped directory
-        audio_path = self.root_dir / subdir.parent.name / f"{subdir.name}.wav"
-        if not audio_path.exists():
-            raise FileNotFoundError(f"Audio not found: {audio_path}")
-
-        audio, sr = torchaudio.load(audio_path)
-
-        # Extract audio segment corresponding to the video window
-        start_sample = int(start_frame_num / self.fps * sr)
-        end_sample = start_sample + int((self.window_size / self.fps) * sr)
-        audio = audio[:, start_sample:end_sample].squeeze(0)
-        assert audio.shape[0] == int(self.window_size / self.fps * self.audio_sample_rate), f"subdir: {subdir}, audio.shape: {audio.shape}, sr: {sr}, start_sample: {start_sample}, end_sample: {end_sample}"
-
-        if self.audio_transform:
-            audio = self.audio_transform(audio)
-
-        # Get metadata from filename
-        # Format: XX-XX-XX-XX-XX-XX-XX.mp4
-        # Where: modality-vocal_channel-emotion-intensity-statement-repetition-actor
-        # modality: 1=audio-video, 2=video-only, 3=audio-only
-        # vocal_channel: 1=speech, 2=song
-        # emotion: 1=neutral, 2=calm, 3=happy, 4=sad, 5=angry, 6=fearful, 7=disgust, 8=surprised
-        # intensity: 1=normal, 2=strong
-        # statement: 1="Kids are talking by the door", 2="Dogs are sitting by the door"
-        # repetition: 1=first repetition, 2=second repetition
-        # actor: 1-24, representing different actors
-
-        item = {
-            'frames': frames,  # [T, C, H, W]
-            'audio': audio,    # [T*sr/25]
-            'metadata': {
-                'start_frame_num': start_frame_num,
-                'num_frame': num_frame,
-            }
-        }
-
-        metadata = self.get_metadata(subdir)
-        item['metadata'].update(metadata)
-
-        return item
+    datasets = []
+    weights = []
+    for dataset_name, weight in dataset_weights.items():
+        if dataset_name == "RAVDESS":
+            datasets.append(RAVDESSDataset(root_dir="/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS", transform=transform, window_size=window_size, split=split))
+        elif dataset_name == "HDTF":
+            datasets.append(HDTFDataset(root_dir="/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted/", transform=transform, window_size=window_size, split=split))
+        else:
+            raise ValueError(f"Invalid dataset: {dataset_name}")
+        weights.append(weight)
+    return CombinedDataset(datasets, weights)

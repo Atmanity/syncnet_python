@@ -1,7 +1,7 @@
 import os
 import torch
 import numpy as np
-from .dataset import BaseDataset
+from .base import BaseDataset
 from PIL import Image
 import torchaudio
 import random

@@ -41,6 +41,10 @@ def test_ravdess():
         print("✓ RAVDESS dataset initialization successful")
         print(f"train_dataset length: {len(train_dataset)}")
         print(f"train_dataset[0]: {train_dataset[0]}")
+        print(f"audio_max: {train_dataset[0]['audio'].max()}")
+        print(f"audio_min: {train_dataset[0]['audio'].min()}")
+        print(f"audio_mean: {train_dataset[0]['audio'].mean()}")
+        print(f"audio_std: {train_dataset[0]['audio'].std()}")
 
     except FileNotFoundError:
         print("✓ RAVDESS dataset initialization successful (expected FileNotFoundError for dummy path)")
@@ -73,6 +77,10 @@ def test_hdtf():
         print("✓ HDTF dataset initialization successful")
         print(f"train_dataset length: {len(train_dataset)}")
         print(f"train_dataset[0]: {train_dataset[0]}")
+        print(f"audio_max: {train_dataset[0]['audio'].max()}")
+        print(f"audio_min: {train_dataset[0]['audio'].min()}")
+        print(f"audio_mean: {train_dataset[0]['audio'].mean()}")
+        print(f"audio_std: {train_dataset[0]['audio'].std()}")
 
     except FileNotFoundError:
         print("✓ HDTF dataset initialization successful (expected FileNotFoundError for dummy path)")
