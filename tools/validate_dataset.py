@@ -3,24 +3,25 @@ import torchaudio
 import numpy as np
 from pathlib import Path
 from torchvision import transforms
-from float.data.dataset import RAVDESSDataset
+from float.data import RAVDESSDataset, HDTFDataset
 import cv2
 import tempfile
 import subprocess
 import os
 import random
+import argparse
 
 def save_video_from_dataset(dataset, output_path, fps=25):
     """
     Save a video using frames and audio from a dataset sample
     
     Args:
-        dataset: RAVDESSDataset instance
+        dataset: Dataset instance (RAVDESSDataset or HDTFDataset)
         output_path: Path to save the output video
         fps: Frames per second for the video
     """
-    # Get the first sample from the dataset
-    idx = random.randint(0, len(dataset))
+    # Get a random sample from the dataset
+    idx = random.randint(0, len(dataset) - 1)
     sample = dataset[idx]
     
     print(f"Sample metadata: {sample['metadata']}")
@@ -61,7 +62,7 @@ def save_video_from_dataset(dataset, output_path, fps=25):
         video_writer.release()
         
         # Save audio
-        audio = sample['audio'].cpu()
+        audio = sample['audio'].cpu().unsqueeze(0)
         torchaudio.save(temp_audio_path, audio, dataset.audio_sample_rate)
         
         # Combine video and audio using ffmpeg
@@ -93,6 +94,28 @@ def save_video_from_dataset(dataset, output_path, fps=25):
             os.unlink(temp_audio_path)
 
 def main():
+    parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
+    parser.add_argument('dataset', type=str, choices=['RAVDESS', 'HDTF'], 
+                       help='Dataset name (RAVDESS or HDTF)')
+    parser.add_argument('--window_size', type=int, default=50,
+                       help='Number of frames in each sample (default: 50)')
+    parser.add_argument('--split', type=str, choices=['train', 'val'], default='train',
+                       help='Dataset split to use (default: train)')
+    parser.add_argument('--output', type=str, default=None,
+                       help='Output video path (default: dataset_validation_sample.mp4)')
+    
+    args = parser.parse_args()
+    
+    # Set default output path if not provided
+    if args.output is None:
+        args.output = f"{args.dataset.lower()}_validation_sample.mp4"
+    
+    print(f"Validating {args.dataset} dataset...")
+    print(f"Window size: {args.window_size}")
+    print(f"Split: {args.split}")
+    print(f"Output: {args.output}")
+    print("-" * 50)
+    
     # Define transforms
     transform = transforms.Compose([
         transforms.Resize((512, 512)),
@@ -100,20 +123,30 @@ def main():
         transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
     ])
     
+    if args.dataset == "RAVDESS":
+        Dataset = RAVDESSDataset
+        root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/'
+    elif args.dataset == "HDTF":
+        Dataset = HDTFDataset
+        root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted/'
+    else:
+        raise ValueError(f"Invalid dataset: {args.dataset}")
+
     # Create dataset
-    dataset = RAVDESSDataset(
-        root_dir="/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS",
-        window_size=50,
+    dataset = Dataset(
+        root_dir=root_dir,
+        window_size=args.window_size,
         transform=transform,
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
+        split=args.split,
     )
     
     print(f"Dataset size: {len(dataset)}")
     
     # Save video from first sample
-    output_path = "dataset_validation_sample.mp4"
+    output_path = args.output
     save_video_from_dataset(dataset, output_path)
     
     print(f"Validation complete! Check {output_path} to verify the dataset is working correctly.")
