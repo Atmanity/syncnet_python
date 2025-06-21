@@ -1,6 +1,10 @@
 #!/bin/bash
 
+# exp_name="epoch16"
+exp_name="epoch8_hdtf"
+
 python train.py \
-    --epochs 2 \
+    --epochs 16 \
     --batch_size 2 \
-    --exp_name "test"
+    --dataset "HDTF" \
+    --exp_name $exp_name

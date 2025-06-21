@@ -11,4 +11,5 @@ class TrainOptions(BaseOptions):
         parser.add_argument('--start_from_beginning_ratio', type=float, default=0.2, help='ratio of starting from the beginning')
         parser.add_argument('--vel_loss_weight', type=float, default=1.0, help='weight of velocity loss')
         parser.add_argument('--exp_name', type=str, default="test", help='name of the experiment')
+        parser.add_argument('--dataset', type=str, default="RAVDESS", help='dataset to use')
         return parser

@@ -2,7 +2,7 @@ import os
 import glob
 import time
 from float.models.FLOAT import FLOAT
-from float.data import RAVDESSDataset
+from float.data import RAVDESSDataset, HDTFDataset
 from float.options.train_options import TrainOptions
 from torch.utils.data import DataLoader
 from torchvision import transforms
@@ -61,8 +61,18 @@ def main():
         transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
     ])
     logger.info(f"window_size: {int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames)}")
-    dataset_train = RAVDESSDataset(
-        root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/',
+
+    if opt.dataset == "RAVDESS":
+        Dataset = RAVDESSDataset
+        root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/'
+    elif opt.dataset == "HDTF":
+        Dataset = HDTFDataset
+        root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted/'
+    else:
+        raise ValueError(f"Invalid dataset: {opt.dataset}")
+
+    dataset_train = Dataset(
+        root_dir=root_dir,
         window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
         transform=transform,
         split='train',
@@ -71,8 +81,8 @@ def main():
         fps=25,
     )
     dataloader_train = DataLoader(dataset_train, batch_size=opt.batch_size, shuffle=True)
-    dataset_val = RAVDESSDataset(
-        root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/',
+    dataset_val = Dataset(
+        root_dir=root_dir,
         window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
         transform=transform,
         split='val',
