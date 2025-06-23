@@ -162,7 +162,7 @@ class FLOAT(BaseModel):
 
 		# 	t: (B,) tensor of diffusion timesteps [0, 1]
 		# 	x: (B, L, 512) : tensor of sequence of motion latent
-		# 	wa:  (B, L, 512)  / tensor sequence of wa latent 
+		# 	wa:  (B, L, 512)  / tensor sequence of wa latent
 		# 	wr:  (B, 512)     / tensor of reference motion latent (i.e., r -> s)
 		# 	we:  (B, 1, 7)    / tensor of emotion latent
 		# 	prev_x:  (B, L', 512) / previous x for auto-regressive generation
@@ -182,7 +182,7 @@ class FLOAT(BaseModel):
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
         loss_ot = nn.L1Loss()(dx_t, dx1_pred_combined) # TODO: include -L': frames
-        loss_vel = nn.L1Loss()(dx_t[:, :-1, :] - dx_t[:, 1:, :], dx1_pred[:, -self.num_frames_for_clip:-1, :] - dx1_pred[:, -self.num_frames_for_clip+1:, :])
+        loss_vel = nn.L1Loss()(dx_t[:, :-1, :] - dx_t[:, 1:, :], dx1_pred_combined[:, -self.num_frames_for_clip:-1, :] - dx1_pred_combined[:, -self.num_frames_for_clip+1:, :])
         loss = loss_ot + self.opt.vel_loss_weight * loss_vel
 
         # Log frame selection ratio periodically
