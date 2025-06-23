@@ -89,13 +89,15 @@ class BaseDataset(Dataset):
 
         audio, sr = torchaudio.load(audio_path)
 
+        # Normalize before extracting audio segment
+        audio = self.wav2vec_preprocessor(audio, sampling_rate=self.audio_sample_rate, return_tensors='pt').input_values[0]
+
         # Extract audio segment corresponding to the video window
         start_sample = int(start_frame_num / self.fps * sr)
         end_sample = start_sample + int((self.window_size / self.fps) * sr)
         audio = audio[:, start_sample:end_sample].squeeze(0)
         assert audio.shape[0] == int(self.window_size / self.fps * self.audio_sample_rate), f"subdir: {subdir}, audio.shape: {audio.shape}, sr: {sr}, start_sample: {start_sample}, end_sample: {end_sample}"
 
-        audio = self.wav2vec_preprocessor(audio, sampling_rate=self.audio_sample_rate, return_tensors='pt').input_values[0]
 
         if self.audio_transform:
             audio = self.audio_transform(audio)
