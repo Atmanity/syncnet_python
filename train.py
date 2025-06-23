@@ -119,13 +119,19 @@ def main():
     # Model
     model = FLOAT(opt)
     state_dict = torch.load("checkpoints/float.pth")
-    state_dict = {k.replace("motion_autoencoder.",""): v for k, v in state_dict.items() if "motion_autoencoder." in k}
-    model.motion_autoencoder.load_state_dict(state_dict)
+    motion_autoencoder_state_dict = {k.replace("motion_autoencoder.",""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
+    model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
+    ### Uncomment for debugging
+    # fmt_state_dict = {k.replace("fmt.",""): v for k, v in state_dict.items() if k.startswith("fmt.")}
+    # audio_encoder_state_dict = {k.replace("audio_encoder.",""): v for k, v in state_dict.items() if k.startswith("audio_encoder.")}
+    # model.fmt.load_state_dict(fmt_state_dict, strict=True)
+    # model.audio_encoder.load_state_dict(audio_encoder_state_dict, strict=False)
+    # model.audio_encoder.requires_grad_(False)
+    ###
     model.fmt.train()
-    model.audio_encoder.train()
-    model.emotion_encoder.train()
+    model.audio_encoder.train() ### comment out for debugging
     model.to(opt.device)
-    model.fmt.initialize_weights()
+    model.fmt.initialize_weights() ### comment out for debugging
     model.motion_autoencoder.requires_grad_(False)
     model.emotion_encoder.requires_grad_(False)
 
