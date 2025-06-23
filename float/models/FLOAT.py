@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import time as time_
 import random
-from torch.nn.modules import loss
+from loguru import logger
 from torchdiffeq import odeint
 from transformers import Wav2Vec2Config
 from transformers.modeling_outputs import BaseModelOutput
@@ -41,6 +41,11 @@ class FLOAT(BaseModel):
             'rtol': self.opt.ode_rtol,
             'method': self.opt.torchdiffeq_ode_method
         }
+
+        # Logging counters for frame selection ratio
+        self.start_from_beginning_count = 0
+        self.random_start_count = 0
+        self.log_interval = getattr(opt, 'frame_selection_log_interval', 100)  # Log every 100 forward passes
 
     ######## Motion Encoder - Decoder ########
     @torch.no_grad()
@@ -99,11 +104,13 @@ class FLOAT(BaseModel):
         if random.random() < self.opt.start_from_beginning_ratio or num_frame_orig < self.num_frames_for_clip + self.num_prev_frames:
             # If random.random() < start_from_beginning_ratio, then start from the beginning (by default, 0.2)
             start_frame_num = 0
+            self.start_from_beginning_count += 1
         else:
             # If random.random() >= start_from_beginning_ratio, then start from a random frame
             start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames) + self.num_prev_frames
             prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
             prev_audio = audio[:, int((start_frame_num - self.num_prev_frames) / self.opt.fps * self.opt.sampling_rate) : int(start_frame_num / self.opt.fps * self.opt.sampling_rate)]
+            self.random_start_count += 1
 
         # frames: (B, L, 3, 512, 512)
         # audio: (B, L / 25 * 16000)
@@ -140,6 +147,8 @@ class FLOAT(BaseModel):
             prev_x = r_s[:, :self.num_prev_frames, :]
             prev_wa = wa[:, :self.num_prev_frames]
         wa_t = wa[:, -self.num_frames_for_clip:]            # (B, L, 512)
+        null_wa = torch.zeros_like(wa_t)
+        null_we = torch.zeros_like(we)
 
         # 4. Compute loss
         t = torch.rand(B, device = self.opt.rank)
@@ -165,10 +174,26 @@ class FLOAT(BaseModel):
             t, x_t, wa_t, r_s[:, 0, :], we, prev_x=prev_x, prev_wa=prev_wa, train=True
         )
 
+        dx1_pred_cfv = self.fmt.forward(
+            t, x_t, null_wa, r_s[:, 0, :], null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
+        )
+
+        dx1_pred_combined = 0.9 * dx1_pred[:, -self.num_frames_for_clip:, :] + 0.1 * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]
+
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
-        loss_ot = nn.L1Loss()(dx_t, dx1_pred[:, -self.num_frames_for_clip:, :]) # TODO: include -L': frames
+        loss_ot = nn.L1Loss()(dx_t, dx1_pred_combined) # TODO: include -L': frames
         loss_vel = nn.L1Loss()(dx_t[:, :-1, :] - dx_t[:, 1:, :], dx1_pred[:, -self.num_frames_for_clip:-1, :] - dx1_pred[:, -self.num_frames_for_clip+1:, :])
         loss = loss_ot + self.opt.vel_loss_weight * loss_vel
+
+        # Log frame selection ratio periodically
+        total_selections = self.start_from_beginning_count + self.random_start_count
+        if total_selections > 0 and total_selections % self.log_interval == 0:
+            beginning_ratio = self.start_from_beginning_count / total_selections
+            random_ratio = self.random_start_count / total_selections
+            logger.info(f"Frame Selection Stats (after {total_selections} selections):")
+            logger.info(f"  Start from beginning: {self.start_from_beginning_count} ({beginning_ratio:.3f})")
+            logger.info(f"  Random start: {self.random_start_count} ({random_ratio:.3f})")
+            logger.info(f"  Expected beginning ratio: {self.opt.start_from_beginning_ratio:.3f}")
 
         return {
             'loss': loss,
