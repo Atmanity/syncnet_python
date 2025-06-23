@@ -153,7 +153,7 @@ class FLOAT(BaseModel):
         # 4. Compute loss
         t = torch.rand(B, device = self.opt.rank)
         x0 = torch.randn(B, self.num_frames_for_clip, self.opt.dim_w, device = self.opt.rank)
-        x1_target = s_r[:, -self.num_frames_for_clip:, :]     # (B, L, 512)
+        x1_target = r_s[:, -self.num_frames_for_clip:, :]     # (B, L, 512)
 
         # print(f"t: {t}, {t.shape}")
         # print(f"x0: {x0.shape}, x1_target: {x1_target.shape}")
