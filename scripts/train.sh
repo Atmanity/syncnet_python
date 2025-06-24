@@ -1,14 +1,18 @@
 #!/bin/bash
 
-epoch=8
+epoch=1000
+batch_size=128
 dataset="RAVDESS"
+lr=8e-4
 # dataset="HDTF"
-exp_name="epoch_${exp_name}_${dataset}_audiofixed"
+# exp_name="epoch_${epoch}_${dataset}_cfv_debug-start_from_pretrained_rsbugfixed"
+exp_name="epoch_${epoch}_lr_${lr}_bs_${batch_size}_${dataset}"
 
 python train.py \
     --epochs $epoch \
-    --batch_size 2 \
+    --batch_size $batch_size \
     --dataset $dataset \
+    --lr $lr \
     --exp_name $exp_name
 
 
