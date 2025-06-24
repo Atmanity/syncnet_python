@@ -116,19 +116,12 @@ class FLOAT(BaseModel):
         assert num_frame_orig >= self.num_frames_for_clip
 
         # 1. Randomly select start frame number
-        if random.random() < self.opt.start_from_beginning_ratio or num_frame_orig < self.num_frames_for_clip + self.num_prev_frames:
-            # If random.random() < start_from_beginning_ratio, then start from the beginning (by default, 0.2)
-            start_frame_num = 0
-            self.start_from_beginning_count += 1
+        start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames) + self.num_prev_frames
+        prev_audio = audio[:, int((start_frame_num - self.num_prev_frames) / self.opt.fps * self.opt.sampling_rate) : int(start_frame_num / self.opt.fps * self.opt.sampling_rate)]
+        if self.motion_autoencoder is not None:
+            prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
         else:
-            # If random.random() >= start_from_beginning_ratio, then start from a random frame
-            start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames) + self.num_prev_frames
-            prev_audio = audio[:, int((start_frame_num - self.num_prev_frames) / self.opt.fps * self.opt.sampling_rate) : int(start_frame_num / self.opt.fps * self.opt.sampling_rate)]
-            if self.motion_autoencoder is not None:
-                prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
-            else:
-                prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
-            self.random_start_count += 1
+            prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
 
         # frames: (B, L, 3, 512, 512)
         # audio: (B, L / 25 * 16000)
@@ -207,22 +200,12 @@ class FLOAT(BaseModel):
             t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
         )
 
-        dx1_pred_combined = opt.gamma * dx1_pred[:, -self.num_frames_for_clip:, :] + (1 - opt.gamma) * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]
+        dx1_pred_combined = self.opt.gamma * dx1_pred[:, -self.num_frames_for_clip:, :] + (1 - self.opt.gamma) * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
         loss_ot = nn.L1Loss()(dx_t, dx1_pred_combined) # TODO: include -L': frames
         loss_vel = nn.L1Loss()(dx_t[:, :-1, :] - dx_t[:, 1:, :], dx1_pred_combined[:, -self.num_frames_for_clip:-1, :] - dx1_pred_combined[:, -self.num_frames_for_clip+1:, :])
         loss = loss_ot + self.opt.vel_loss_weight * loss_vel
-
-        # Log frame selection ratio periodically
-        total_selections = self.start_from_beginning_count + self.random_start_count
-        if total_selections > 0 and total_selections % self.log_interval == 0:
-            beginning_ratio = self.start_from_beginning_count / total_selections
-            random_ratio = self.random_start_count / total_selections
-            logger.info(f"Frame Selection Stats (after {total_selections} selections):")
-            logger.info(f"  Start from beginning: {self.start_from_beginning_count} ({beginning_ratio:.3f})")
-            logger.info(f"  Random start: {self.random_start_count} ({random_ratio:.3f})")
-            logger.info(f"  Expected beginning ratio: {self.opt.start_from_beginning_ratio:.3f}")
 
         return {
             'loss': loss,
