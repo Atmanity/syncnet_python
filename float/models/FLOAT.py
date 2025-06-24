@@ -165,12 +165,16 @@ class FLOAT(BaseModel):
         wa = self.audio_encoder.inference(audio, seq_len=T)
         we = self.emotion_encoder.predict_emotion(audio).unsqueeze(1)
 
-        if start_frame_num == 0:
-            prev_x = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
-            prev_wa = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
-        else:
-            prev_x = r_s[:, :self.num_prev_frames, :]
-            prev_wa = wa[:, :self.num_prev_frames]
+        assert start_frame_num >= self.num_prev_frames, f"start_frame_num: {start_frame_num}, self.num_prev_frames: {self.num_prev_frames}"
+        # if start_frame_num == 0:
+        #     prev_x = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
+        #     prev_wa = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
+        # else:
+        #     prev_x = r_s[:, :self.num_prev_frames, :]
+        #     prev_wa = wa[:, :self.num_prev_frames]
+        prev_x = r_s[:, :self.num_prev_frames, :]
+        prev_wa = wa[:, :self.num_prev_frames]
+        
         wa_t = wa[:, -self.num_frames_for_clip:]            # (B, L, 512)
         null_wa = torch.zeros_like(wa_t)
         null_we = torch.zeros_like(we)
