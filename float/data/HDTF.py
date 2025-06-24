@@ -13,7 +13,8 @@ class HDTFDataset(BaseDataset):
         fps=25,
         split='train',
         train_ratio=0.9,
-        random_seed=42
+        random_seed=42,
+        return_raw_frames=False,
     ):
         """
         Args:
@@ -37,6 +38,7 @@ class HDTFDataset(BaseDataset):
             split,
             train_ratio,
             random_seed,
+            return_raw_frames,
         )
 
     def index_dataset(self):

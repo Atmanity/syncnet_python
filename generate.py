@@ -15,6 +15,10 @@ from transformers import Wav2Vec2FeatureExtractor
 from float.models.FLOAT import FLOAT
 from float.options.base_options import BaseOptions
 
+### Debug
+from float.data import RAVDESSDataset
+from torch.utils.data import DataLoader
+from torchvision import transforms
 
 class DataProcessor:
     def __init__(self, opt):
@@ -72,6 +76,12 @@ class DataProcessor:
             s = self.process_img(s)
         s = self.transform(image=s)['image'].unsqueeze(0)
         a = self.default_aud_loader(audio_path).unsqueeze(0)
+
+        print(f"s.shape: {s.shape}, a.shape: {a.shape}")
+        print(f"s.min(): {s.min()}, s.max(): {s.max()}")
+        print(f"a.min(): {a.min()}, a.max(): {a.max()}")
+        print(f"s.mean(): {s.mean()}, s.std(): {s.std()}")
+        print(f"a.mean(): {a.mean()}, a.std(): {a.std()}")
         return {'s': s, 'a': a, 'p': None, 'e': None}
 
 
@@ -96,13 +106,17 @@ class InferenceAgent:
     def load_weight(self, checkpoint_path: str, rank: int) -> None:
         # checkpoint = torch.load(checkpoint_path, map_location='cpu', weights_only=True)
         checkpoint = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
-        
+
         # Handle different checkpoint formats
         if 'model_state_dict' in checkpoint:
+            state_dict_orig = torch.load("checkpoints/float.pth")
             state_dict = checkpoint['model_state_dict']
+            # print(f"state_dict - state_dict_orig: {set(state_dict.keys()) - set(state_dict_orig.keys())}")
+            # print(f"state_dict_orig - state_dict: {set(state_dict_orig.keys()) - set(state_dict.keys())}")
+            state_dict.update({k: v for k, v in state_dict_orig.items() if k.startswith("motion_autoencoder.")})
         else:
             state_dict = checkpoint
-            
+
         with torch.no_grad():
             for model_name, model_param in self.G.named_parameters():
                 if model_name in state_dict:
@@ -225,3 +239,33 @@ if __name__ == '__main__':
         seed         = opt.seed
         )
 
+    ### For debugging
+    # transform = transforms.Compose([
+    #     transforms.Resize((512, 512)),
+    #     transforms.ToTensor(),
+    #     transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
+    # ])
+    # dataset = RAVDESSDataset(
+    #     root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/',
+    #     window_size=int(2 * 25 + 10),
+    #     transform=transform,
+    #     split='train',
+    #     audio_transform=None,
+    #     audio_sample_rate=16000,
+    #     fps=25,
+    # )
+    # dataloader = DataLoader(dataset, batch_size=2, shuffle=False)
+
+    # opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    # opt.vel_loss_weight = 1.0
+    # for idx_batch, batch in enumerate(dataloader):
+    #     if idx_batch > 10:
+    #         break
+    #     frames, audio, metadata = batch['frames'], batch['audio'], batch['metadata']
+    #     frames = frames.to(opt.device)
+    #     audio = audio.to(opt.device)
+    #     loss_dict = agent.G(frames, audio)
+    #     loss = loss_dict['loss']
+    #     loss_ot = loss_dict['loss_ot']
+    #     loss_vel = loss_dict['loss_vel']
+    #     print(f"[idx_batch: {idx_batch}] loss: {loss}, loss_ot: {loss_ot}, loss_vel: {loss_vel}")

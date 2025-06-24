@@ -22,6 +22,7 @@ class RAVDESSDataset(BaseDataset):
         split='train',  # 'train' or 'val'
         train_ratio=0.9,  # Ratio for train split
         random_seed=42,  # For reproducible splits
+        return_raw_frames=False,
     ):
         """
         Args:
@@ -35,6 +36,7 @@ class RAVDESSDataset(BaseDataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
         """
+        self.h5_file_path = 'ravdess_preprocessed_optimized.h5'
         super().__init__(
             root_dir,
             window_size,
@@ -45,8 +47,13 @@ class RAVDESSDataset(BaseDataset):
             split,
             train_ratio,
             random_seed,
+            return_raw_frames,
         )
 
+    def get_sample_id(self, subdir: Path):
+        sample_id = f"{subdir.parent.name}_{subdir.name}"
+        return sample_id
+    
     def index_dataset(self):
         # Get all subdirectories
         self.num_frames = {}

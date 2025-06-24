@@ -10,6 +10,8 @@ from typing import Dict
 from transformers import Wav2Vec2FeatureExtractor
 from torchvision import transforms
 from float.models.generator import Generator
+from float.models.FLOAT import AudioEncoder
+from float.options.base_options import BaseOptions
 import torchvision
 import tempfile
 import os
@@ -135,12 +137,20 @@ def save_preprocessed_data_hdf5(dataset, output_file='ravdess_preprocessed.h5'):
     Save all preprocessed data to a single HDF5 file with half precision and compression
     """
     
-    motion_autoencoder = Generator(size=512, style_dim=512, motion_dim=20)
     state_dict = torch.load("checkpoints/float.pth")
-    state_dict = {k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
-    motion_autoencoder.load_state_dict(state_dict)
+
+    motion_autoencoder = Generator(size=512, style_dim=512, motion_dim=20)
+    motion_autoencoder_state_dict = {k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
+    motion_autoencoder.load_state_dict(motion_autoencoder_state_dict)
     motion_autoencoder.cuda()
     motion_autoencoder.eval()
+
+    opt = BaseOptions().parse()
+    audio_encoder = AudioEncoder(opt=opt)
+    audio_encoder_state_dict = {k.replace("audio_encoder.", ""): v for k, v in state_dict.items() if k.startswith("audio_encoder.")}
+    audio_encoder.load_state_dict(audio_encoder_state_dict)
+    audio_encoder.cuda()
+    audio_encoder.eval()
 
     with h5py.File(output_file, 'w') as f:
         # Create groups for different data types
@@ -168,7 +178,9 @@ def save_preprocessed_data_hdf5(dataset, output_file='ravdess_preprocessed.h5'):
                     r_s = motion_autoencoder.dec.direction(r_s_lambda)
                 
                 # Save to HDF5 with half precision and compression
-                sample_id = f'sample_{idx:06d}'
+                # sample_id = f'sample_{idx:06d}'
+                subdir = dataset.subdirectories[idx]
+                sample_id = f"{subdir.parent.name}_{subdir.name}"
                 
                 # Convert to half precision (50% storage reduction)
                 s_r_group.create_dataset(
@@ -217,11 +229,9 @@ def save_preprocessed_data_hdf5(dataset, output_file='ravdess_preprocessed.h5'):
         print(f"Successfully processed {total_samples} samples!")
         print(f"Saved to: {output_file}")
 
-def load_sample_from_hdf5(hdf5_file, sample_idx):
+def load_sample_from_hdf5(hdf5_file, sample_id):
     """Load a single sample from HDF5 file"""
     with h5py.File(hdf5_file, 'r') as f:
-        sample_id = f'sample_{sample_idx:06d}'
-        
         # Load basic data and convert back to float32
         s_r = torch.from_numpy(f['s_r'][sample_id][:]).float()
         r_s_lambda = torch.from_numpy(f['r_s_lambda'][sample_id][:]).float()
@@ -248,7 +258,7 @@ def load_sample_from_hdf5(hdf5_file, sample_idx):
             'num_frame': num_frame
         }
 
-def test_reconstruction(hdf5_file, sample_idx=0, output_video='test_reconstruction.mp4'):
+def test_reconstruction(hdf5_file, sample_id, output_video='test_reconstruction.mp4'):
     """Test reconstruction from compressed data"""
     
     # Load the motion autoencoder
@@ -260,14 +270,14 @@ def test_reconstruction(hdf5_file, sample_idx=0, output_video='test_reconstructi
     motion_autoencoder.eval()
     
     # Load sample from HDF5
-    sample = load_sample_from_hdf5(hdf5_file, sample_idx)
+    sample = load_sample_from_hdf5(hdf5_file, sample_id)
     
     s_r_load = sample['s_r'].cuda()
     r_s_load = sample['r_s'].cuda()
     s_r_feats_load = [feat.unsqueeze(0).cuda() for feat in sample['s_r_feats']]
     audio_path_load = sample['audio_path']
     
-    print(f"Loaded sample {sample_idx}:")
+    print(f"Loaded sample {sample_id}:")
     print(f"s_r: {s_r_load.shape}")
     print(f"r_s: {r_s_load.shape}")
     print(f"s_r_feats: {len(s_r_feats_load)} feature maps")
@@ -311,13 +321,13 @@ def get_file_size_info(hdf5_file):
 
 if __name__ == "__main__":
     # Create dataset
-    dataset = RAVDESSDatasetPreprocess(root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/')
-    print(f"Dataset size: {len(dataset)}")
+    # dataset = RAVDESSDatasetPreprocess(root_dir='/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/')
+    # print(f"Dataset size: {len(dataset)}")
     
     # Save all data to HDF5 file with optimizations
     output_file = 'ravdess_preprocessed_optimized.h5'
     print(f"\nSaving all data to {output_file}...")
-    save_preprocessed_data_hdf5(dataset, output_file)
+    # save_preprocessed_data_hdf5(dataset, output_file)
     
     # Get file size information
     print(f"\n=== Storage Information ===")
@@ -325,9 +335,10 @@ if __name__ == "__main__":
     
     # Test loading and reconstruction
     print(f"\n=== Testing Reconstruction ===")
-    test_reconstruction(output_file, sample_idx=0, output_video='reconstruction_test.mp4')
+    sample_id = "Actor_01_01-01-01-01-01-01-01"
+    test_reconstruction(output_file, sample_id=sample_id, output_video='reconstruction_test.mp4')
     
     print(f"\n=== Usage Instructions ===")
     print(f"To load a sample:")
     print(f"from tools.prepare_RAVDESS_optimized import load_sample_from_hdf5")
-    print(f"sample = load_sample_from_hdf5('{output_file}', sample_idx=0)") 
+    print(f"sample = load_sample_from_hdf5('{output_file}', sample_id={sample_id})") 

@@ -80,6 +80,7 @@ def main():
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
+        return_raw_frames=opt.load_pretrained_motion_autoencoder,
     )
     dataloader_train = DataLoader(dataset_train, batch_size=opt.batch_size, shuffle=True)
     dataset_val = Dataset(
@@ -90,6 +91,7 @@ def main():
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
+        return_raw_frames=opt.load_pretrained_motion_autoencoder,
     )
     dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=False)
 
@@ -119,8 +121,12 @@ def main():
     # Model
     model = FLOAT(opt)
     state_dict = torch.load("checkpoints/float.pth")
-    motion_autoencoder_state_dict = {k.replace("motion_autoencoder.",""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
-    model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
+
+    if opt.load_pretrained_motion_autoencoder:
+        motion_autoencoder_state_dict = {k.replace("motion_autoencoder.",""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
+        model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
+        model.motion_autoencoder.requires_grad_(False)
+
     ### Uncomment for debugging
     # fmt_state_dict = {k.replace("fmt.",""): v for k, v in state_dict.items() if k.startswith("fmt.")}
     # audio_encoder_state_dict = {k.replace("audio_encoder.",""): v for k, v in state_dict.items() if k.startswith("audio_encoder.")}
@@ -132,7 +138,6 @@ def main():
     model.audio_encoder.train() ### comment out for debugging
     model.to(opt.device)
     model.fmt.initialize_weights() ### comment out for debugging
-    model.motion_autoencoder.requires_grad_(False)
     model.emotion_encoder.requires_grad_(False)
 
     # Optimizer
@@ -215,14 +220,19 @@ def main():
 
             # Time data loading and transfer
             data_load_start = time.time()
-            frames, audio, metadata = batch['frames'], batch['audio'], batch['metadata']
-            frames = frames.to(opt.device)
+            r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
+            if opt.load_pretrained_motion_autoencoder:
+                frames = batch['frames']
+                frames = frames.to(opt.device)
+            else:
+                frames = None
+            r_s = r_s.to(opt.device)
             audio = audio.to(opt.device)
             data_load_time = time.time() - data_load_start
 
             # Time forward pass
             forward_start = time.time()
-            loss_dict = model(frames, audio)
+            loss_dict = model(r_s, audio, frames=frames)
             loss = loss_dict['loss']
             loss_ot = loss_dict['loss_ot']
             loss_vel = loss_dict['loss_vel']
@@ -260,21 +270,22 @@ def main():
             "epoch_time": epoch_time
         }, step=global_step)
 
-        # Save checkpoint with all necessary information for resuming
-        checkpoint_path = f"{checkpoint_dir}/{epoch+1:03d}.pth"
-        checkpoint = {
-            'epoch': epoch,
-            'global_step': global_step,
-            'model_state_dict': model.state_dict(),
-            'optimizer_state_dict': optimizer.state_dict(),
-            'scheduler_state': {
-                'current_step': scheduler.current_step
-            },
-            'opt': opt,
-            'loss': loss.item() if 'loss' in locals() else None
-        }
-        torch.save(checkpoint, checkpoint_path)
-        logger.info(f"Saved checkpoint: {checkpoint_path}")
+        if epoch % 10 == 0 or epoch == opt.epochs - 1:
+            # Save checkpoint with all necessary information for resuming
+            checkpoint_path = f"{checkpoint_dir}/{epoch+1:03d}.pth"
+            checkpoint = {
+                'epoch': epoch,
+                'global_step': global_step,
+                'model_state_dict': model.state_dict(),
+                'optimizer_state_dict': optimizer.state_dict(),
+                'scheduler_state': {
+                    'current_step': scheduler.current_step
+                },
+                'opt': opt,
+                'loss': loss.item() if 'loss' in locals() else None
+            }
+            torch.save(checkpoint, checkpoint_path)
+            logger.info(f"Saved checkpoint: {checkpoint_path}")
 
         # Keep only the last 5 checkpoints
         checkpoint_files = glob.glob(f"{checkpoint_dir}/*.pth")
@@ -301,11 +312,16 @@ def main():
         val_losses_vel = []
         with torch.no_grad():
             for batch_idx, batch in enumerate(dataloader_val):
-                frames, audio, metadata = batch['frames'], batch['audio'], batch['metadata']
-                frames = frames.to(opt.device)
+                r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
+                r_s = r_s.to(opt.device)
                 audio = audio.to(opt.device)
+                if opt.load_pretrained_motion_autoencoder:
+                    frames = batch['frames']
+                    frames = frames.to(opt.device)
+                else:
+                    frames = None
 
-                loss_dict = model(frames, audio)
+                loss_dict = model(r_s=r_s, audio=audio, frames=frames)
                 val_losses.append(loss_dict['loss'].item())
                 val_losses_ot.append(loss_dict['loss_ot'].item())
                 val_losses_vel.append(loss_dict['loss_vel'].item())

@@ -25,8 +25,11 @@ class FLOAT(BaseModel):
         self.num_prev_frames = int(self.opt.num_prev_frames)
 
         # motion latent auto-encoder
-        self.motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
-        self.motion_autoencoder.requires_grad_(False)
+        if not hasattr(opt, 'load_pretrained_motion_autoencoder') or opt.load_pretrained_motion_autoencoder:
+            self.motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
+            self.motion_autoencoder.requires_grad_(False)
+        else:
+            self.motion_autoencoder = None
 
         # condition encoders
         self.audio_encoder         = AudioEncoder(opt)
@@ -87,17 +90,29 @@ class FLOAT(BaseModel):
 
     def forward(
         self,
-        frames: torch.Tensor,
+        r_s: torch.Tensor,
         audio: torch.Tensor,
+        frames: torch.Tensor,
         # metadata: dict,
     ) -> dict:
+        """
+        Args:
+            r_s: (B, T, 512) : motion latent
+            audio: (B, T * 16000) : audio
+            frames: (B, T, 3, 512, 512) : frames or None
+        Returns:
+            dict:
+                'loss': loss
+                'loss_ot': loss of total variation
+                'loss_vel': loss of velocity
+        """
 
         ### Comment out for validation
         # assert self.fmt.training
         # assert self.audio_encoder.training
         # assert self.emotion_encoder.training
         B = audio.shape[0]
-        num_frame_orig = frames.shape[1]
+        num_frame_orig = r_s.shape[1]
         assert num_frame_orig >= self.num_frames_for_clip
 
         # 1. Randomly select start frame number
@@ -108,29 +123,39 @@ class FLOAT(BaseModel):
         else:
             # If random.random() >= start_from_beginning_ratio, then start from a random frame
             start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames) + self.num_prev_frames
-            prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
             prev_audio = audio[:, int((start_frame_num - self.num_prev_frames) / self.opt.fps * self.opt.sampling_rate) : int(start_frame_num / self.opt.fps * self.opt.sampling_rate)]
+            if self.motion_autoencoder is not None:
+                prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
+            else:
+                prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
             self.random_start_count += 1
 
         # frames: (B, L, 3, 512, 512)
         # audio: (B, L / 25 * 16000)
-        frames = frames[:, start_frame_num:start_frame_num + self.num_frames_for_clip]
+        if self.motion_autoencoder is not None:
+            frames = frames[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
+        else:
+            r_s = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
+            r_s_0 = r_s[:, 0, :]
         audio = audio[:, int(start_frame_num / self.opt.fps * self.opt.sampling_rate) : int((start_frame_num + self.num_frames_for_clip) / self.opt.fps * self.opt.sampling_rate)]
 
         # frames: (B, L or L' + L, 3, 512, 512)
         # audio: (B, L or L' + L / 25 * 16000)
         if start_frame_num != 0:
-            frames = torch.cat([prev_frames, frames], dim=1)
+            if self.motion_autoencoder is not None:
+                frames = torch.cat([prev_frames, frames], dim=1)
+            else:
+                r_s = torch.cat([prev_r_s, r_s], dim=1)
             audio = torch.cat([prev_audio, audio], dim=1)
 
         # 2. Encode frames
-        # s_r: (B, L or L' + L, 512) appearance latent
         # r_s: (B, L or L' + L, 512) motion latent
-        # s_r_feats: list of tensors
-        s_r, r_s_lambda, s_r_feats = self.encode_image_into_latent(frames.reshape(-1, 3, 512, 512))
-        r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
-        s_r = s_r.view(B, -1, self.opt.dim_w)
-        r_s = r_s.view(B, -1, self.opt.dim_w)
+
+        if self.motion_autoencoder is not None:
+            _, r_s_lambda, _ = self.encode_image_into_latent(frames.reshape(-1, 3, 512, 512))
+            r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
+            r_s = r_s.view(B, -1, self.opt.dim_w)
+            r_s_0 = r_s[:, 0, :] if start_frame_num == 0 else r_s[:, self.num_prev_frames, :]
 
         # 3. Encode audio
         # audio: (B, audio_len, 512) whole audio before window selection
@@ -171,11 +196,11 @@ class FLOAT(BaseModel):
         # print(f"x_t: {x_t.shape}, wa_t: {wa_t.shape}, r_s: {r_s.shape}, we: {we.shape}, prev_x: {prev_x.shape}, prev_wa: {prev_wa.shape}")
         # dx1_pred: (B, L, 512)
         dx1_pred = self.fmt.forward(
-            t, x_t, wa_t, r_s[:, 0, :], we, prev_x=prev_x, prev_wa=prev_wa, train=True
+            t, x_t, wa_t, r_s_0, we, prev_x=prev_x, prev_wa=prev_wa, train=True
         )
 
         dx1_pred_cfv = self.fmt.forward(
-            t, x_t, null_wa, r_s[:, 0, :], null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
+            t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
         )
 
         dx1_pred_combined = 0.9 * dx1_pred[:, -self.num_frames_for_clip:, :] + 0.1 * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]

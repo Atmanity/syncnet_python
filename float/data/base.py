@@ -4,8 +4,10 @@ import torch
 import torchaudio
 import random
 from PIL import Image
-from typing import Dict
+from typing import Dict, Any
 from transformers import Wav2Vec2FeatureExtractor
+from collections import OrderedDict
+import h5py
 
 class BaseDataset(Dataset):
     def __init__(
@@ -19,6 +21,7 @@ class BaseDataset(Dataset):
         split='train',  # 'train' or 'val'
         train_ratio=0.9,  # Ratio for train split
         random_seed=42,  # For reproducible splits
+        return_raw_frames=False,
     ):
         """
         Args:
@@ -42,6 +45,7 @@ class BaseDataset(Dataset):
         self.train_ratio = train_ratio
         self.random_seed = random_seed
         self.wav2vec_preprocessor = Wav2Vec2FeatureExtractor.from_pretrained("checkpoints/wav2vec2-base-960h/", local_files_only=True)
+        self.return_raw_frames = return_raw_frames
 
         self.index_dataset()
 
@@ -54,6 +58,74 @@ class BaseDataset(Dataset):
     def get_metadata(self, subdir):
         pass
 
+    def get_frames(self, subdir, start_frame_num):
+        frames = []
+        for i in range(self.window_size):
+            frame_path = subdir / f"{start_frame_num + i:05d}.jpg"
+            if not frame_path.exists():
+                raise FileNotFoundError(f"Frame not found: {frame_path}")
+            frame = Image.open(frame_path)
+            if self.transform:
+                frame = self.transform(frame)
+            frames.append(frame)
+        frames = torch.stack(frames)  # Shape: [T, C, H, W]
+        return frames
+
+    def get_frame_feats(self, subdir: Path, start_frame_num: int, return_s_r_feat: bool = False, return_r_s_lambda: bool = False):
+        """
+        Load saved frame features from H5 file
+        
+        Args:
+            subdir: Subdirectory path
+            start_frame_num: Starting frame number
+            return_s_r_feat: Whether to load and return s_r_feats (default: False)
+        """
+        
+        # Load features from H5 file
+        with h5py.File(self.h5_file_path, 'r') as f:
+            sample_id = self.get_sample_id(subdir)
+            
+            # Load basic data and convert back to float32
+            s_r_data = f['s_r'][sample_id][()]  # type: ignore
+            r_s_data = f['r_s'][sample_id][()]  # type: ignore
+            
+            s_r = torch.from_numpy(s_r_data).float()
+            r_s = torch.from_numpy(r_s_data).float()
+            
+            r_s_lambda = None
+            if return_r_s_lambda:
+                r_s_lambda_data = f['r_s_lambda'][sample_id][()]  # type: ignore
+                r_s_lambda = torch.from_numpy(r_s_lambda_data).float()
+            
+            # Only load s_r_feats if requested
+            s_r_feats = None
+            if return_s_r_feat:
+                s_r_feats = []
+                feat_group = f['s_r_feats'][sample_id]
+                for feat_idx in range(len(feat_group.keys())):
+                    feat_data = feat_group[f'feat_{feat_idx}'][()]  # type: ignore
+                    feat = torch.from_numpy(feat_data).float()
+                    s_r_feats.append(feat.unsqueeze(0))  # Add batch dimension
+        
+        # Extract the relevant portion for the requested frame window
+        # Since r_s contains motion for all frames, we need to slice it
+        end_frame_num = start_frame_num + self.window_size
+        r_s_window = r_s[start_frame_num-1:end_frame_num-1]  # -1 for 0-based indexing
+        if return_r_s_lambda:
+            r_s_lambda_window = r_s_lambda[start_frame_num-1:end_frame_num-1]  # -1 for 0-based indexing
+        
+        result = {
+            's_r': s_r,
+            'r_s': r_s_window
+        }
+        
+        if return_s_r_feat:
+            result['s_r_feats'] = s_r_feats
+        if return_r_s_lambda:
+            result['r_s_lambda'] = r_s_lambda_window
+            
+        return result
+
     def __getitem__(self, idx):
         subdir = self.subdirectories[idx]
         num_frame = self.num_frames[subdir]
@@ -65,21 +137,11 @@ class BaseDataset(Dataset):
         start_frame_num = random.randint(1, max_frame_num)
 
         # Load frames
-        frames = []
-        for i in range(self.window_size):
-            # Frames were extracted using ffmpeg with fps=25
-            # Frame filenames are padded with zeros: %05d.jpg (e.g., 00001.jpg, 00002.jpg, etc.)
-            frame_path = subdir / f"{start_frame_num + i:05d}.jpg"
-
-            if not frame_path.exists():
-                raise FileNotFoundError(f"Frame not found: {frame_path}")
-
-            frame = Image.open(frame_path)
-            if self.transform:
-                frame = self.transform(frame)
-            frames.append(frame)
-
-        frames = torch.stack(frames)  # Shape: [T, C, H, W]
+        if self.return_raw_frames:
+            frames = self.get_frames(subdir, start_frame_num)
+        
+        assert hasattr(self, 'h5_file_path'), f"h5_file_path is not set for {self.__class__.__name__}"
+        frame_feats = self.get_frame_feats(subdir, start_frame_num, return_s_r_feat=False, return_r_s_lambda=False)
 
         # Load audio
         # Audio files are in the original Actor directory, not in the cropped directory
@@ -114,13 +176,17 @@ class BaseDataset(Dataset):
         # actor: 1-24, representing different actors
 
         item = {
-            'frames': frames,  # [T, C, H, W]
+            # 's_r': frame_feats['s_r'], # [512,]
+            'r_s': frame_feats['r_s'], # [T, 512]
             'audio': audio,    # [T*sr/25]
             'metadata': {
                 'start_frame_num': start_frame_num,
                 'num_frame': num_frame,
             }
         }
+
+        if self.return_raw_frames:
+            item['frames'] = frames
 
         metadata = self.get_metadata(subdir)
         item['metadata'].update(metadata)
