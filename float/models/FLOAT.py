@@ -174,7 +174,7 @@ class FLOAT(BaseModel):
         #     prev_wa = wa[:, :self.num_prev_frames]
         prev_x = r_s[:, :self.num_prev_frames, :]
         prev_wa = wa[:, :self.num_prev_frames]
-        
+
         wa_t = wa[:, -self.num_frames_for_clip:]            # (B, L, 512)
         null_wa = torch.zeros_like(wa_t)
         null_we = torch.zeros_like(we)
@@ -207,7 +207,7 @@ class FLOAT(BaseModel):
             t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
         )
 
-        dx1_pred_combined = 0.9 * dx1_pred[:, -self.num_frames_for_clip:, :] + 0.1 * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]
+        dx1_pred_combined = opt.gamma * dx1_pred[:, -self.num_frames_for_clip:, :] + (1 - opt.gamma) * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
         loss_ot = nn.L1Loss()(dx_t, dx1_pred_combined) # TODO: include -L': frames
