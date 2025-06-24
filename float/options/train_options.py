@@ -14,4 +14,5 @@ class TrainOptions(BaseOptions):
         parser.add_argument('--dataset', type=str, default="RAVDESS", help='dataset to use')
         # parser.add_argument('--dataset_weights', type=dict, default={"RAVDESS": 1.0, "HDTF": 30.0}, help='dataset to use')
         parser.add_argument('--load_pretrained_motion_autoencoder', action='store_true', help='load pretrained motion autoencoder')
+        parser.add_argument('--save_every_n_epochs', type=int, default=100, help='save every n epochs')
         return parser

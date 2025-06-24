@@ -270,7 +270,7 @@ def main():
             "epoch_time": epoch_time
         }, step=global_step)
 
-        if epoch % 10 == 0 or epoch == opt.epochs - 1:
+        if epoch % opt.save_every_n_epochs == 0 or epoch == opt.epochs - 1:
             # Save checkpoint with all necessary information for resuming
             checkpoint_path = f"{checkpoint_dir}/{epoch+1:03d}.pth"
             checkpoint = {
