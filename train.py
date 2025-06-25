@@ -6,12 +6,32 @@ from float.data import RAVDESSDataset, HDTFDataset
 # from float.data import build_dataset
 from float.options.train_options import TrainOptions
 from torch.utils.data import DataLoader
+import torchvision
 from torchvision import transforms
 import torch
 from torch.nn.utils.clip_grad import clip_grad_norm_
 from loguru import logger
 import wandb
 import math
+import tempfile
+import subprocess
+
+def save_video(vid_target_recon: torch.Tensor, video_path: str, audio_path: str, fps: int = 25) -> str:
+    with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
+        temp_filename = temp_video.name
+        vid = vid_target_recon.permute(0, 2, 3, 1)
+        vid = vid.detach().clamp(-1, 1).cpu()
+        vid = ((vid + 1) / 2 * 255).type('torch.ByteTensor')
+        torchvision.io.write_video(temp_filename, vid, fps=fps)
+        if audio_path is not None:
+            with open(os.devnull, 'wb') as f:
+                command =  "ffmpeg -i {} -i {} -c:v copy -c:a aac {} -y".format(temp_filename, audio_path, video_path)
+                subprocess.call(command, shell=True, stdout=f, stderr=f)
+            if os.path.exists(video_path):
+                os.remove(temp_filename)
+        else:
+            os.rename(temp_filename, video_path)
+        return video_path
 
 class WarmupCosineScheduler:
     def __init__(self, optimizer, warmup_steps, total_steps, min_lr=1e-6):
@@ -96,6 +116,13 @@ def main():
     )
     dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=False)
 
+    # Inference sample
+    if os.path.isfile("data_inference.pth"):
+        data_inference = torch.load("data_inference.pth", map_location=opt.device)
+    else:
+        data_inference = None
+        logger.info("No inference sample found. Run tools/prepare_inference_sample.py to create it.")
+
     # dataset_train = build_dataset(
     #     dataset_weights=opt.dataset_weights,
     #     transform=transform,
@@ -123,7 +150,7 @@ def main():
     model = FLOAT(opt)
     state_dict = torch.load("checkpoints/float.pth")
 
-    if opt.load_pretrained_motion_autoencoder:
+    if True: #opt.load_pretrained_motion_autoencoder:
         motion_autoencoder_state_dict = {k.replace("motion_autoencoder.",""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
         model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
         model.motion_autoencoder.requires_grad_(False)
@@ -245,11 +272,14 @@ def main():
             loss.backward()
             
             # Compute gradient magnitude before clipping
-            grad_norm = clip_grad_norm_(optimizer_params, max_norm=float('inf'))
+            grad_norm_before = clip_grad_norm_(optimizer_params, max_norm=float('inf'))
             
             # Clip gradients to prevent explosion
             max_grad_norm = opt.gc  # You can adjust this value
             clip_grad_norm_(optimizer_params, max_norm=max_grad_norm)
+            
+            # Compute gradient magnitude after clipping
+            grad_norm_after = clip_grad_norm_(optimizer_params, max_norm=float('inf'))
             
             optimizer.step()
             backward_time = time.time() - backward_start
@@ -263,13 +293,14 @@ def main():
             global_step += 1
             # Log timing information every 10 batches
             if batch_idx % 10 == 0:
-                logger.info(f"Batch {batch_idx}: data_load={data_load_time:.3f}s, forward={forward_time:.3f}s, backward={backward_time:.3f}s, total={total_batch_time:.3f}s, lr={current_lr:.6f}, grad_norm={grad_norm:.3f}")
+                logger.info(f"Batch {batch_idx}: data_load={data_load_time:.3f}s, forward={forward_time:.3f}s, backward={backward_time:.3f}s, total={total_batch_time:.3f}s, lr={current_lr:.6f}, grad_norm_before={grad_norm_before:.3f}, grad_norm_after={grad_norm_after:.3f}")
                 wandb.log({
                     "train_loss": loss.item(),
                     "train_loss_ot": loss_ot.item(),
                     "train_loss_vel": loss_vel.item(),
                     "lr": current_lr,
-                    "grad_norm": grad_norm.item() if isinstance(grad_norm, torch.Tensor) else grad_norm,
+                    "grad_norm_before": grad_norm_before.item() if isinstance(grad_norm_before, torch.Tensor) else grad_norm_before,
+                    "grad_norm_after": grad_norm_after.item() if isinstance(grad_norm_after, torch.Tensor) else grad_norm_after,
                 }, step=global_step)
 
         epoch_time = time.time() - epoch_start_time
@@ -296,6 +327,17 @@ def main():
             }
             torch.save(checkpoint, checkpoint_path)
             logger.info(f"Saved checkpoint: {checkpoint_path}")
+
+            # Save inference result
+            if data_inference is not None:
+                model.eval()
+                os.makedirs(f"{checkpoint_dir}/results", exist_ok=True)
+                inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
+                inference_video = model.inference_from_latent(data_inference)['d_hat']
+                save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
+                logger.info(f"Saved inference video: {inference_video_path}")
+                model.fmt.train()
+                model.audio_encoder.train()
 
         # Keep only the last n checkpoints
         checkpoint_files = glob.glob(f"{checkpoint_dir}/*.pth")

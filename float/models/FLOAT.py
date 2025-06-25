@@ -23,9 +23,10 @@ class FLOAT(BaseModel):
 
         self.num_frames_for_clip = int(self.opt.wav2vec_sec * self.opt.fps)
         self.num_prev_frames = int(self.opt.num_prev_frames)
+        self.load_pretrained_motion_autoencoder = not hasattr(opt, 'load_pretrained_motion_autoencoder') or opt.load_pretrained_motion_autoencoder
 
         # motion latent auto-encoder
-        if not hasattr(opt, 'load_pretrained_motion_autoencoder') or opt.load_pretrained_motion_autoencoder:
+        if True: # self.load_pretrained_motion_autoencoder:
             self.motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
             self.motion_autoencoder.requires_grad_(False)
         else:
@@ -118,14 +119,14 @@ class FLOAT(BaseModel):
         # 1. Randomly select start frame number
         start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames) + self.num_prev_frames
         prev_audio = audio[:, int((start_frame_num - self.num_prev_frames) / self.opt.fps * self.opt.sampling_rate) : int(start_frame_num / self.opt.fps * self.opt.sampling_rate)]
-        if self.motion_autoencoder is not None:
+        if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
             prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
         else:
             prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
 
         # frames: (B, L, 3, 512, 512)
         # audio: (B, L / 25 * 16000)
-        if self.motion_autoencoder is not None:
+        if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
             frames = frames[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
         else:
             r_s = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
@@ -135,7 +136,7 @@ class FLOAT(BaseModel):
         # frames: (B, L or L' + L, 3, 512, 512)
         # audio: (B, L or L' + L / 25 * 16000)
         if start_frame_num != 0:
-            if self.motion_autoencoder is not None:
+            if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
                 frames = torch.cat([prev_frames, frames], dim=1)
             else:
                 r_s = torch.cat([prev_r_s, r_s], dim=1)
@@ -144,7 +145,7 @@ class FLOAT(BaseModel):
         # 2. Encode frames
         # r_s: (B, L or L' + L, 512) motion latent
 
-        if self.motion_autoencoder is not None:
+        if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
             _, r_s_lambda, _ = self.encode_image_into_latent(frames.reshape(-1, 3, 512, 512))
             r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
             r_s = r_s.view(B, -1, self.opt.dim_w)
@@ -344,6 +345,44 @@ class FLOAT(BaseModel):
         start_time = time_.time()
         return data_out
 
+    @torch.no_grad()
+    def inference_from_latent(
+        self,
+        data: dict,
+        a_cfg_scale = None,
+        r_cfg_scale = None,
+        e_cfg_scale = None,
+        emo = None,
+        nfe = 10,
+        seed = None
+    ) -> dict:
+        """
+        Args:
+            data: dict
+                s_r: (1, 512)
+                s_r_feats: list of tensors
+                r_s: (1, 512)
+                a: (1, 16000)
+        """
+
+        s_r, s_r_feats, r_s = data['s_r'], data['s_r_feats'], data['r_s']
+
+        # set conditions
+        if a_cfg_scale is None: a_cfg_scale = self.opt.a_cfg_scale
+        if r_cfg_scale is None: r_cfg_scale = self.opt.r_cfg_scale
+        if e_cfg_scale is None: e_cfg_scale = self.opt.e_cfg_scale
+
+        sample = self.sample(
+            data = data,
+            a_cfg_scale = a_cfg_scale,
+            r_cfg_scale = r_cfg_scale,
+            e_cfg_scale = e_cfg_scale,
+            emo = emo,
+            nfe = nfe,
+            seed = seed
+        )
+        data_out = self.decode_latent_into_image(s_r = s_r, s_r_feats = s_r_feats, r_d = sample)
+        return data_out
 
 ################ Condition Encoders ################
 class AudioEncoder(BaseModel):
