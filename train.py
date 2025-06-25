@@ -8,6 +8,7 @@ from float.options.train_options import TrainOptions
 from torch.utils.data import DataLoader
 from torchvision import transforms
 import torch
+from torch.nn.utils.clip_grad import clip_grad_norm_
 from loguru import logger
 import wandb
 import math
@@ -242,6 +243,14 @@ def main():
             backward_start = time.time()
             optimizer.zero_grad()
             loss.backward()
+            
+            # Compute gradient magnitude before clipping
+            grad_norm = clip_grad_norm_(optimizer_params, max_norm=float('inf'))
+            
+            # Clip gradients to prevent explosion
+            max_grad_norm = opt.gc  # You can adjust this value
+            clip_grad_norm_(optimizer_params, max_norm=max_grad_norm)
+            
             optimizer.step()
             backward_time = time.time() - backward_start
 
@@ -254,12 +263,13 @@ def main():
             global_step += 1
             # Log timing information every 10 batches
             if batch_idx % 10 == 0:
-                logger.info(f"Batch {batch_idx}: data_load={data_load_time:.3f}s, forward={forward_time:.3f}s, backward={backward_time:.3f}s, total={total_batch_time:.3f}s, lr={current_lr:.6f}")
+                logger.info(f"Batch {batch_idx}: data_load={data_load_time:.3f}s, forward={forward_time:.3f}s, backward={backward_time:.3f}s, total={total_batch_time:.3f}s, lr={current_lr:.6f}, grad_norm={grad_norm:.3f}")
                 wandb.log({
                     "train_loss": loss.item(),
                     "train_loss_ot": loss_ot.item(),
                     "train_loss_vel": loss_vel.item(),
                     "lr": current_lr,
+                    "grad_norm": grad_norm.item() if isinstance(grad_norm, torch.Tensor) else grad_norm,
                 }, step=global_step)
 
         epoch_time = time.time() - epoch_start_time
@@ -287,7 +297,7 @@ def main():
             torch.save(checkpoint, checkpoint_path)
             logger.info(f"Saved checkpoint: {checkpoint_path}")
 
-        # Keep only the last 5 checkpoints
+        # Keep only the last n checkpoints
         checkpoint_files = glob.glob(f"{checkpoint_dir}/*.pth")
         # Filter out files in subdirectories and only keep files directly in checkpoint_dir
         checkpoint_files = [f for f in checkpoint_files if os.path.dirname(f) == checkpoint_dir]
@@ -296,8 +306,8 @@ def main():
         checkpoint_files.sort(key=extract_epoch)
 
         # Remove older checkpoints if we have more than 5
-        if len(checkpoint_files) > 5:
-            files_to_remove = checkpoint_files[:-5]
+        if len(checkpoint_files) > opt.keep_last_n_checkpoints:
+            files_to_remove = checkpoint_files[:-opt.keep_last_n_checkpoints]
             for file_path in files_to_remove:
                 try:
                     os.remove(file_path)

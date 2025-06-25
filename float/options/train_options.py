@@ -16,4 +16,6 @@ class TrainOptions(BaseOptions):
         parser.add_argument('--load_pretrained_motion_autoencoder', action='store_true', help='load pretrained motion autoencoder')
         parser.add_argument('--save_every_n_epochs', type=int, default=100, help='save every n epochs')
         parser.add_argument('--gamma', type=float, default=1.5, help='gamma for cfv loss')
+        parser.add_argument('--gc', type=float, default=1.0, help='gradient clipping')
+        parser.add_argument('--keep_last_n_checkpoints', type=int, default=2, help='keep last n checkpoints')
         return parser
