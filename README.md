@@ -17,7 +17,16 @@ PYTHONPATH=./ python tools/validate_dataset.py RAVDESS
 PYTHONPATH=./ python tools/validate_dataset.py HDTF
 ```
 
+- Test reconstruction quality of the motion autoencoder
+```
+PYTHONPATH=./ python tools/test_reconstruction.py
+```
+
 - Train
 ```
+# Prepare inference data
+PYTHONPATH=./ python tools/prepare_inference_sample.py
+
+# Run training
 bash scripts/train.sh
 ```

@@ -5,33 +5,14 @@ from float.models.FLOAT import FLOAT
 from float.data import RAVDESSDataset, HDTFDataset
 # from float.data import build_dataset
 from float.options.train_options import TrainOptions
+from float.utils import save_video
 from torch.utils.data import DataLoader
-import torchvision
 from torchvision import transforms
 import torch
 from torch.nn.utils.clip_grad import clip_grad_norm_
 from loguru import logger
 import wandb
 import math
-import tempfile
-import subprocess
-
-def save_video(vid_target_recon: torch.Tensor, video_path: str, audio_path: str, fps: int = 25) -> str:
-    with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
-        temp_filename = temp_video.name
-        vid = vid_target_recon.permute(0, 2, 3, 1)
-        vid = vid.detach().clamp(-1, 1).cpu()
-        vid = ((vid + 1) / 2 * 255).type('torch.ByteTensor')
-        torchvision.io.write_video(temp_filename, vid, fps=fps)
-        if audio_path is not None:
-            with open(os.devnull, 'wb') as f:
-                command =  "ffmpeg -i {} -i {} -c:v copy -c:a aac {} -y".format(temp_filename, audio_path, video_path)
-                subprocess.call(command, shell=True, stdout=f, stderr=f)
-            if os.path.exists(video_path):
-                os.remove(temp_filename)
-        else:
-            os.rename(temp_filename, video_path)
-        return video_path
 
 class WarmupCosineScheduler:
     def __init__(self, optimizer, warmup_steps, total_steps, min_lr=1e-6):
