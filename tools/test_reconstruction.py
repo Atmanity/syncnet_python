@@ -37,7 +37,8 @@ def main():
     ]
     save_img_paths = [f"reconstruction_results/{image_id}.png" for image_id in image_ids]
 
-    for ref_path, save_img_path in zip(ref_paths, save_img_paths):
+    r_s_drive = {}
+    for idx, (ref_path, save_img_path) in enumerate(zip(ref_paths, save_img_paths)):
         s = data_processor.default_img_loader(ref_path)
         s = data_processor.process_img(s)
         s = data_processor.transform(image=s)['image'].unsqueeze(0)
@@ -65,10 +66,18 @@ def main():
                 ### Decode the latent into image
                 s_r_d_t = s_r + r_s
                 img_recon, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+                if idx > 0:
+                    img_recon_drive, _ = model.motion_autoencoder.dec(s_r + r_s_drive[size_mult], alpha = None, feats = s_r_feats)
+                    img_recon_drive = img_recon_drive.detach().clamp(-1, 1).cpu()[0]
+                    img_recon_drive_normalized = (img_recon_drive + 1) / 2
+                    save_image(img_recon_drive_normalized, save_img_path_now.replace(".png", f"_{size_mult}_drive.png"))
 
             vid = img_recon.detach().clamp(-1, 1).cpu()[0]
             vid_normalized = (vid + 1) / 2
             save_image(vid_normalized, save_img_path_now)
+
+            if idx == 0:
+                r_s_drive[size_mult] = r_s.detach().clone()
 
 if __name__ == "__main__":
     main()
