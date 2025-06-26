@@ -123,7 +123,6 @@ class FLOAT(BaseModel):
             prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
         else:
             prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
-            r_s_0 = r_s[:, 0, :]
 
         # frames: (B, L, 3, 512, 512)
         # audio: (B, L / 25 * 16000)
@@ -148,7 +147,9 @@ class FLOAT(BaseModel):
             _, r_s_lambda, _ = self.encode_image_into_latent(frames.reshape(-1, 3, 512, 512))
             r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
             r_s = r_s.view(B, -1, self.opt.dim_w)
-            r_s_0 = r_s[:, 0, :]
+        
+        # Select r_s_0 from random frame
+        r_s_0 = r_s[:, random.randint(0, r_s.shape[1] - 1), :]
 
         # 3. Encode audio
         # audio: (B, audio_len, 512) whole audio before window selection
