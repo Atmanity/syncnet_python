@@ -4,6 +4,10 @@
 bash scripts/prepare_HDTF.sh
 # Process clipped & cropped videos and save the frames and audios
 bash scripts/extract_frames_HDTF.sh
+
+# Extract motion latents and save to h5 file
+PYTHONPATH=./ python tools/prepare_HDTF_h5.py
+
 ```
 
 - Test datasets

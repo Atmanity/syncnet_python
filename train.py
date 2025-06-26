@@ -70,7 +70,8 @@ def main():
         root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/'
     elif opt.dataset == "HDTF":
         Dataset = HDTFDataset
-        root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted/'
+        # root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted/'
+        root_dir = './'
     else:
         raise ValueError(f"Invalid dataset: {opt.dataset}")
 
@@ -251,17 +252,17 @@ def main():
             backward_start = time.time()
             optimizer.zero_grad()
             loss.backward()
-            
+
             # Compute gradient magnitude before clipping
             grad_norm_before = clip_grad_norm_(optimizer_params, max_norm=float('inf'))
-            
+
             # Clip gradients to prevent explosion
             max_grad_norm = opt.gc  # You can adjust this value
             clip_grad_norm_(optimizer_params, max_norm=max_grad_norm)
-            
+
             # Compute gradient magnitude after clipping
             grad_norm_after = clip_grad_norm_(optimizer_params, max_norm=float('inf'))
-            
+
             optimizer.step()
             backward_time = time.time() - backward_start
 
