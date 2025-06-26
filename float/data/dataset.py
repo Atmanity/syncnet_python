@@ -15,7 +15,7 @@ class CombinedDataset(BaseDataset):
 
     def __len__(self):
         return sum(len(dataset) for dataset in self.datasets)
-    
+
     def __getitem__(self, idx):
         idx_dataset = 0
         for dataset in self.datasets:
@@ -50,9 +50,9 @@ def build_dataset(
         if dataset_name == "RAVDESS":
             datasets.append(
                 RAVDESSDataset(
-                    root_dir="/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS", 
-                    transform=transform, 
-                    window_size=window_size, 
+                    root_dir="./",
+                    transform=transform,
+                    window_size=window_size,
                     split=split,
                     audio_transform=audio_transform,
                     audio_sample_rate=audio_sample_rate,
@@ -62,12 +62,12 @@ def build_dataset(
         elif dataset_name == "HDTF":
             datasets.append(
                 HDTFDataset(
-                    root_dir="./", 
-                    transform=transform, 
-                    window_size=window_size, 
-                    split=split, 
-                    audio_transform=audio_transform, 
-                    audio_sample_rate=audio_sample_rate, 
+                    root_dir="./",
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
                     fps=fps,
                 )
             )

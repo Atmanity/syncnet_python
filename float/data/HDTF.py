@@ -44,43 +44,43 @@ class HDTFDataset(BaseDataset):
             return_raw_frames,
         )
 
-    def index_dataset(self):
-        """
-        Index the HDTF dataset by finding all video subdirectories with sufficient frames.
-        HDTF dataset structure expected:
-        root_dir/
-        ├── RD/
-        │   ├── video1_0000/
-        │   │   ├── 00001.jpg
-        │   │   ├── 00002.jpg
-        │   │   └── ...
-        │   └── video1_0001/
-        │   └── video2_0001/
-        │   └── ...
-        ├── WDA/
-        └── WRA/
-        """
-        all_subdirectories = []
-        with h5py.File(self.hdf5_path, 'r') as f:
-            for sample_id in f['r_s'].keys():
-                all_subdirectories.append(sample_id)
+    # def index_dataset(self):
+    #     """
+    #     Index the HDTF dataset by finding all video subdirectories with sufficient frames.
+    #     HDTF dataset structure expected:
+    #     root_dir/
+    #     ├── RD/
+    #     │   ├── video1_0000/
+    #     │   │   ├── 00001.jpg
+    #     │   │   ├── 00002.jpg
+    #     │   │   └── ...
+    #     │   └── video1_0001/
+    #     │   └── video2_0001/
+    #     │   └── ...
+    #     ├── WDA/
+    #     └── WRA/
+    #     """
+    #     all_subdirectories = []
+    #     with h5py.File(self.hdf5_path, 'r') as f:
+    #         for sample_id in f['r_s'].keys():
+    #             all_subdirectories.append(sample_id)
 
-        # Create reproducible train/val split
-        random.seed(self.random_seed)
-        random.shuffle(all_subdirectories)
+    #     # Create reproducible train/val split
+    #     random.seed(self.random_seed)
+    #     random.shuffle(all_subdirectories)
 
-        split_idx = int(len(all_subdirectories) * self.train_ratio)
+    #     split_idx = int(len(all_subdirectories) * self.train_ratio)
 
-        if self.split == 'train':
-            self.subdirectories = all_subdirectories[:split_idx]
-        elif self.split == 'val':
-            self.subdirectories = all_subdirectories[split_idx:]
-        else:
-            raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
+    #     if self.split == 'train':
+    #         self.subdirectories = all_subdirectories[:split_idx]
+    #     elif self.split == 'val':
+    #         self.subdirectories = all_subdirectories[split_idx:]
+    #     else:
+    #         raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
 
-        print(f"Created {self.split} split with {len(self.subdirectories)} samples "
-              f"(total samples: {len(all_subdirectories)})")
-    
+    #     print(f"Created {self.split} split with {len(self.subdirectories)} samples "
+    #           f"(total samples: {len(all_subdirectories)})")
+
     def __getitem__(self, idx):
         sample_id = self.subdirectories[idx]
         with h5py.File(self.hdf5_path, 'r') as f:
@@ -91,7 +91,7 @@ class HDTFDataset(BaseDataset):
 
         if self.audio_transform:
             audio = self.audio_transform(audio)
-            
+
         assert audio.shape[0] == int(self.window_size / self.fps * self.audio_sample_rate), f"sample_id: {sample_id}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
         item = {
@@ -170,12 +170,12 @@ class HDTFDatasetDeprecated(BaseDataset):
 
         # HDTF has three subsets: RD, WDA, WRA
         subsets = ["RD", "WDA", "WRA"]
-        
+
         for subset in subsets:
             subset_dir = self.root_dir / subset
             if not subset_dir.exists():
                 continue
-                
+
             for subdir in sorted(subset_dir.iterdir()):
                 if subdir.is_dir():
                     # Count number of frame files
@@ -190,7 +190,7 @@ class HDTFDatasetDeprecated(BaseDataset):
         random.shuffle(all_subdirectories)
 
         split_idx = int(len(all_subdirectories) * self.train_ratio)
-        
+
         if self.split == 'train':
             self.subdirectories = all_subdirectories[:split_idx]
         elif self.split == 'val':
@@ -200,7 +200,7 @@ class HDTFDatasetDeprecated(BaseDataset):
 
         print(f"Created {self.split} split with {len(self.subdirectories)} samples "
               f"(total samples: {len(all_subdirectories)})")
-        
+
     def get_metadata(self, subdir):
         metadata = {
             'source': subdir.parent.name,
