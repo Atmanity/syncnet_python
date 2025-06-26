@@ -123,6 +123,7 @@ class FLOAT(BaseModel):
             prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
         else:
             prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
+            r_s_0 = r_s[:, 0, :]
 
         # frames: (B, L, 3, 512, 512)
         # audio: (B, L / 25 * 16000)
@@ -130,30 +131,28 @@ class FLOAT(BaseModel):
             frames = frames[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
         else:
             r_s = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
-            r_s_0 = r_s[:, 0, :]
         audio = audio[:, int(start_frame_num / self.opt.fps * self.opt.sampling_rate) : int((start_frame_num + self.num_frames_for_clip) / self.opt.fps * self.opt.sampling_rate)]
 
-        # frames: (B, L or L' + L, 3, 512, 512)
-        # audio: (B, L or L' + L / 25 * 16000)
-        if start_frame_num != 0:
-            if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
-                frames = torch.cat([prev_frames, frames], dim=1)
-            else:
-                r_s = torch.cat([prev_r_s, r_s], dim=1)
-            audio = torch.cat([prev_audio, audio], dim=1)
+        # frames: (B, L' + L, 3, 512, 512)
+        # audio: (B, L' + L / 25 * 16000)
+        if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
+            frames = torch.cat([prev_frames, frames], dim=1)
+        else:
+            r_s = torch.cat([prev_r_s, r_s], dim=1)
+        audio = torch.cat([prev_audio, audio], dim=1)
 
         # 2. Encode frames
-        # r_s: (B, L or L' + L, 512) motion latent
+        # r_s: (B, L' + L, 512) motion latent
 
         if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
             _, r_s_lambda, _ = self.encode_image_into_latent(frames.reshape(-1, 3, 512, 512))
             r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
             r_s = r_s.view(B, -1, self.opt.dim_w)
-            r_s_0 = r_s[:, 0, :] if start_frame_num == 0 else r_s[:, self.num_prev_frames, :]
+            r_s_0 = r_s[:, 0, :]
 
         # 3. Encode audio
         # audio: (B, audio_len, 512) whole audio before window selection
-        # wa: (B, L or L' + L, 512)
+        # wa: (B, L' + L, 512)
         # we: (B, 1, 7)
         T = math.ceil(audio.shape[-1] * self.opt.fps / self.opt.sampling_rate)
         wa = self.audio_encoder.inference(audio, seq_len=T)
