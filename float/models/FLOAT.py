@@ -361,7 +361,6 @@ class FLOAT(BaseModel):
                 s_r: (1, 512)
                 s_r_feats: list of tensors
                 r_s: (1, 512)
-                a: (1, 16000)
         """
 
         s_r, s_r_feats, r_s = data['s_r'], data['s_r_feats'], data['r_s']
