@@ -180,7 +180,6 @@ class BaseDataset(Dataset):
             'r_s': frame_feats['r_s'], # [T, 512]
             'audio': audio,    # [T*sr/25]
             'metadata': {
-                'start_frame_num': start_frame_num,
                 'num_frame': num_frame,
             }
         }
@@ -188,7 +187,7 @@ class BaseDataset(Dataset):
         if self.return_raw_frames:
             item['frames'] = frames
 
-        metadata = self.get_metadata(subdir)
-        item['metadata'].update(metadata)
+        # metadata = self.get_metadata(subdir)
+        # item['metadata'].update(metadata)
 
         return item

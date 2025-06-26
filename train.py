@@ -3,7 +3,7 @@ import glob
 import time
 from float.models.FLOAT import FLOAT
 from float.data import RAVDESSDataset, HDTFDataset
-# from float.data import build_dataset
+from float.data import build_dataset
 from float.options.train_options import TrainOptions
 from float.utils import save_video
 from torch.utils.data import DataLoader
@@ -65,36 +65,58 @@ def main():
     ])
     logger.info(f"window_size: {int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames)}")
 
-    if opt.dataset == "RAVDESS":
-        Dataset = RAVDESSDataset
-        root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/'
-    elif opt.dataset == "HDTF":
-        Dataset = HDTFDataset
-        # root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted/'
-        root_dir = './'
-    else:
-        raise ValueError(f"Invalid dataset: {opt.dataset}")
+    # if opt.dataset == "RAVDESS":
+    #     Dataset = RAVDESSDataset
+    #     root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/'
+    # elif opt.dataset == "HDTF":
+    #     Dataset = HDTFDataset
+    #     # root_dir = '/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted/'
+    #     root_dir = './'
+    # else:
+    #     raise ValueError(f"Invalid dataset: {opt.dataset}")
 
-    dataset_train = Dataset(
-        root_dir=root_dir,
-        window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
+    # dataset_train = Dataset(
+    #     root_dir=root_dir,
+    #     window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
+    #     transform=transform,
+    #     split='train',
+    #     audio_transform=None,
+    #     audio_sample_rate=16000,
+    #     fps=25,
+    #     return_raw_frames=opt.load_pretrained_motion_autoencoder,
+    # )
+    # dataloader_train = DataLoader(dataset_train, batch_size=opt.batch_size, shuffle=True)
+    # dataset_val = Dataset(
+    #     root_dir=root_dir,
+    #     window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
+    #     transform=transform,
+    #     split='val',
+    #     audio_transform=None,
+    #     audio_sample_rate=16000,
+    #     fps=25,
+    #     return_raw_frames=opt.load_pretrained_motion_autoencoder,
+    # )
+    # dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=False)
+
+
+    dataset_train = build_dataset(
+        dataset_names=opt.datasets,
         transform=transform,
+        window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
         split='train',
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
-        return_raw_frames=opt.load_pretrained_motion_autoencoder,
     )
     dataloader_train = DataLoader(dataset_train, batch_size=opt.batch_size, shuffle=True)
-    dataset_val = Dataset(
-        root_dir=root_dir,
-        window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
+    dataset_val = build_dataset(
+        dataset_names=opt.datasets,
         transform=transform,
+        window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
         split='val',
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
-        return_raw_frames=opt.load_pretrained_motion_autoencoder,
     )
     dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=False)
 
@@ -105,26 +127,6 @@ def main():
         data_inference = None
         logger.info("No inference sample found. Run tools/prepare_inference_sample.py to create it.")
 
-    # dataset_train = build_dataset(
-    #     dataset_weights=opt.dataset_weights,
-    #     transform=transform,
-    #     window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
-    #     split='train',
-    #     audio_transform=None,
-    #     audio_sample_rate=16000,
-    #     fps=25,
-    # )
-    # dataloader_train = DataLoader(dataset_train, batch_size=opt.batch_size, shuffle=True)
-    # dataset_val = build_dataset(
-    #     dataset_weights=opt.dataset_weights,
-    #     transform=transform,
-    #     window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
-    #     split='val',
-    #     audio_transform=None,
-    #     audio_sample_rate=16000,
-    #     fps=25,
-    # )
-    # dataloader_val = DataLoader(dataset_val, batch_size=opt.batch_size, shuffle=False)
     logger.info(f"len(dataset_train): {len(dataset_train)}")
     logger.info(f"len(dataset_val): {len(dataset_val)}")
 
