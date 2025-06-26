@@ -125,7 +125,7 @@ def main():
         data_inference = torch.load("data_inference.pth", map_location=opt.device)
     else:
         data_inference = None
-        logger.info("No inference sample found. Run tools/prepare_inference_sample.py to create it.")
+        raise ValueError("No inference sample found. Run tools/prepare_inference_sample.py to create it.")
 
     logger.info(f"len(dataset_train): {len(dataset_train)}")
     logger.info(f"len(dataset_val): {len(dataset_val)}")
