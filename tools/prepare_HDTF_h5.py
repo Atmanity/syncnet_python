@@ -9,6 +9,7 @@ import h5py
 from tqdm import tqdm
 from float.models.FLOAT import Generator
 import numpy as np
+import os
 
 class HDTFDatasetPreprocess(Dataset):
     def __init__(
@@ -137,7 +138,8 @@ def save_preprocessed_data_hdf5(
                 # Extract audio segment corresponding to the video window
                 start_sample = int(frame_start / fps * audio_sample_rate)
                 end_sample = start_sample + int((window_size / fps) * audio_sample_rate)
-                audio_chunk = audio[start_sample:end_sample]
+                audio_chunk = audio[:, start_sample:end_sample]
+                # print("start_sample: ", start_sample, "end_sample: ", end_sample, "audio_chunk.shape: ", audio_chunk.shape)
 
                 r_s_group.create_dataset(
                     sample_id,
@@ -169,10 +171,11 @@ if __name__ == "__main__":
     rs_path = "hdtf_latents.pth"
     h5_path = "hdtf_preprocessed.h5"
 
-    extract_latents(
-        root_dir="/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted",
-        output_path=rs_path,
-    )
+    if not os.path.exists(rs_path):
+        extract_latents(
+            root_dir="/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted",
+            output_path=rs_path,
+        )
 
     save_preprocessed_data_hdf5(
         root_dir="/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted",

@@ -125,7 +125,7 @@ def test_hdtf():
     try:
         # Create datasets with dummy path for testing initialization
         train_dataset = HDTFDataset(
-            root_dir="/mnt/wwn-0x5002538f34a0a7de/data/HDTF/clipped_segments_cropped_extracted/",  # This won't exist but initialization should work
+            root_dir="./",
             window_size=60,
             transform=transform,
             audio_transform=None,
@@ -135,13 +135,15 @@ def test_hdtf():
             train_ratio=0.9,
             random_seed=42,
         )
+        idx = -1
         print("✓ HDTF dataset initialization successful")
         print(f"train_dataset length: {len(train_dataset)}")
-        print(f"train_dataset[0]: {train_dataset[0]}")
-        print(f"audio_max: {train_dataset[0]['audio'].max()}")
-        print(f"audio_min: {train_dataset[0]['audio'].min()}")
-        print(f"audio_mean: {train_dataset[0]['audio'].mean()}")
-        print(f"audio_std: {train_dataset[0]['audio'].std()}")
+        print(f"train_dataset[{idx}]: {train_dataset[idx]}")
+        print(f"r_s_shape: {train_dataset[idx]['r_s'].shape}")
+        print(f"audio_max: {train_dataset[idx]['audio'].max()}")
+        print(f"audio_min: {train_dataset[idx]['audio'].min()}")
+        print(f"audio_mean: {train_dataset[idx]['audio'].mean()}")
+        print(f"audio_std: {train_dataset[idx]['audio'].std()}")
 
         # frame_feats = train_dataset.get_frame_feats(train_dataset[0]['subdir'], train_dataset[0]['start_frame_num'])
         # print(f"frame_feats: {frame_feats.shape}")
