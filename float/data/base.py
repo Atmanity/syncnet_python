@@ -54,7 +54,7 @@ class BaseDataset(Dataset):
 
     def index_dataset(self):
         all_subdirectories = []
-        with h5py.File(self.h5_file_path, 'r') as f:
+        with h5py.File(self.hdf5_path, 'r') as f:
             for sample_id in f['r_s'].keys():
                 all_subdirectories.append(sample_id)
 

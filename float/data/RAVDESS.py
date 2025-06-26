@@ -37,7 +37,7 @@ class RAVDESSDataset(BaseDataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
         """
-        self.h5_file_path = 'ravdess_preprocessed_audio.h5'
+        self.hdf5_path = 'ravdess_preprocessed_audio.h5'
         super().__init__(
             root_dir,
             window_size,
@@ -53,7 +53,7 @@ class RAVDESSDataset(BaseDataset):
 
     # def index_dataset(self):
     #     all_subdirectories = []
-    #     with h5py.File(self.h5_file_path, 'r') as f:
+    #     with h5py.File(self.hdf5_path, 'r') as f:
     #         for sample_id in f['r_s'].keys():
     #             all_subdirectories.append(sample_id)
 
@@ -75,7 +75,7 @@ class RAVDESSDataset(BaseDataset):
 
     def __getitem__(self, idx):
         subdir = self.subdirectories[idx]
-        with h5py.File(self.h5_file_path, 'r') as f:
+        with h5py.File(self.hdf5_path, 'r') as f:
             r_s_data = f['r_s'][subdir][()]
             r_s = torch.from_numpy(r_s_data).float()
             audio_data = f['audio'][subdir][()]
@@ -136,7 +136,7 @@ class RAVDESSDatasetDeprecated(BaseDataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
         """
-        self.h5_file_path = 'ravdess_preprocessed_optimized.h5'
+        self.hdf5_path = 'ravdess_preprocessed_optimized.h5'
         super().__init__(
             root_dir,
             window_size,
