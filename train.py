@@ -286,6 +286,10 @@ def main():
                     "grad_norm_before": grad_norm_before.item() if isinstance(grad_norm_before, torch.Tensor) else grad_norm_before,
                     "grad_norm_after": grad_norm_after.item() if isinstance(grad_norm_after, torch.Tensor) else grad_norm_after,
                 }, step=global_step)
+                
+                # Periodic GPU memory cleanup
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
 
         epoch_time = time.time() - epoch_start_time
         logger.info(f"Epoch {epoch+1} completed in {epoch_time:.2f}s")
@@ -315,11 +319,18 @@ def main():
             # Save inference result
             if data_inference is not None:
                 model.eval()
-                os.makedirs(f"{checkpoint_dir}/results", exist_ok=True)
-                inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
-                inference_video = model.inference_from_latent(data_inference)['d_hat']
-                save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
-                logger.info(f"Saved inference video: {inference_video_path}")
+                with torch.no_grad():
+                    os.makedirs(f"{checkpoint_dir}/results", exist_ok=True)
+                    inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
+                    inference_video = model.inference_from_latent(data_inference)['d_hat']
+                    save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
+                    logger.info(f"Saved inference video: {inference_video_path}")
+                    
+                    # Release GPU memory after inference
+                    del inference_video
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                
                 model.fmt.train()
                 model.audio_encoder.train()
 
@@ -372,6 +383,10 @@ def main():
             "val_loss_vel": avg_val_loss_vel,\
         }, step=global_step)
         logger.info(f"Validation loss: {avg_val_loss:.4f}, loss_ot: {avg_val_loss_ot:.4f}, loss_vel: {avg_val_loss_vel:.4f}")
+
+        # Release GPU memory after validation
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
         model.train()
 
