@@ -316,10 +316,17 @@ def main():
             if data_inference is not None:
                 model.eval()
                 os.makedirs(f"{checkpoint_dir}/results", exist_ok=True)
-                inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
-                inference_video = model.inference_from_latent(data_inference)['d_hat']
-                save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
-                logger.info(f"Saved inference video: {inference_video_path}")
+                with torch.no_grad():
+                    inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
+                    inference_video = model.inference_from_latent(data_inference)['d_hat']
+                    save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
+                    logger.info(f"Saved inference video: {inference_video_path}")
+
+                # Release GPU memory after inference
+                del inference_video
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+
                 model.fmt.train()
                 model.audio_encoder.train()
 
