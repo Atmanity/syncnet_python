@@ -66,8 +66,7 @@ class RAVDESSDatasetPreprocess(Dataset):
         for actor_dir in sorted((self.root_dir / "cropped").glob('Actor_*')):
             actor_name = actor_dir.name
             for subdir in sorted(actor_dir.iterdir()):
-                print(f"subdir: {subdir}, type: {type(subdir)}")
-                if subdir.is_dir():
+                if subdir.is_dir() and subdir.name.startswith("01"):
                     num_frame = len(list(subdir.glob('*.jpg')))
                     self.num_frames[subdir] = num_frame
                     self.subdirectories.append(subdir)
