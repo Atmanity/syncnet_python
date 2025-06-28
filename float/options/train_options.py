@@ -17,4 +17,5 @@ class TrainOptions(BaseOptions):
         parser.add_argument('--gamma', type=float, default=1.5, help='gamma for cfv loss')
         parser.add_argument('--gc', type=float, default=1.0, help='gradient clipping')
         parser.add_argument('--keep_last_n_checkpoints', type=int, default=2, help='keep last n checkpoints')
+        parser.add_argument('--root_dir', type=str, default="./", help='root directory of the dataset')
         return parser

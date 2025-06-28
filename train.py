@@ -100,6 +100,7 @@ def main():
 
 
     dataset_train = build_dataset(
+        root_dir=opt.root_dir,
         dataset_names=opt.datasets,
         transform=transform,
         window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
@@ -110,6 +111,7 @@ def main():
     )
     dataloader_train = DataLoader(dataset_train, batch_size=opt.batch_size, shuffle=True)
     dataset_val = build_dataset(
+        root_dir=opt.root_dir,
         dataset_names=opt.datasets,
         transform=transform,
         window_size=int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames),
@@ -287,10 +289,6 @@ def main():
                     "grad_norm_after": grad_norm_after.item() if isinstance(grad_norm_after, torch.Tensor) else grad_norm_after,
                 }, step=global_step)
 
-                # Periodic GPU memory cleanup
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
-
         epoch_time = time.time() - epoch_start_time
         logger.info(f"Epoch {epoch+1} completed in {epoch_time:.2f}s")
 
@@ -383,12 +381,6 @@ def main():
             "val_loss_vel": avg_val_loss_vel,\
         }, step=global_step)
         logger.info(f"Validation loss: {avg_val_loss:.4f}, loss_ot: {avg_val_loss_ot:.4f}, loss_vel: {avg_val_loss_vel:.4f}")
-
-        # Release GPU memory after validation
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-
-        model.train()
 
 if __name__ == "__main__":
     main()

@@ -25,6 +25,7 @@ class CombinedDataset(BaseDataset):
         raise ValueError(f"Index out of range: {idx}")
 
 def build_dataset(
+    root_dir,
     dataset_names,
     transform,
     window_size=60,
@@ -45,12 +46,15 @@ def build_dataset(
         fps (int): Frames per second of the video
     """
 
+    if isinstance(dataset_names, str):
+        dataset_names = [dataset_names]
+
     datasets = []
     for dataset_name in dataset_names:
         if dataset_name == "RAVDESS":
             datasets.append(
                 RAVDESSDataset(
-                    root_dir="./",
+                    root_dir=root_dir,
                     transform=transform,
                     window_size=window_size,
                     split=split,
@@ -62,7 +66,7 @@ def build_dataset(
         elif dataset_name == "HDTF":
             datasets.append(
                 HDTFDataset(
-                    root_dir="./",
+                    root_dir=root_dir,
                     transform=transform,
                     window_size=window_size,
                     split=split,

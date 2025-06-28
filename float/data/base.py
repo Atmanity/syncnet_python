@@ -50,29 +50,10 @@ class BaseDataset(Dataset):
         self.index_dataset()
 
     def __len__(self):
-        return len(self.subdirectories)
+        pass
 
     def index_dataset(self):
-        all_subdirectories = []
-        with h5py.File(self.hdf5_path, 'r') as f:
-            for sample_id in f['r_s'].keys():
-                all_subdirectories.append(sample_id)
-
-        # Create reproducible train/val split
-        random.seed(self.random_seed)
-        random.shuffle(all_subdirectories)
-
-        split_idx = int(len(all_subdirectories) * self.train_ratio)
-
-        if self.split == 'train':
-            self.subdirectories = all_subdirectories[:split_idx]
-        elif self.split == 'val':
-            self.subdirectories = all_subdirectories[split_idx:]
-        else:
-            raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
-
-        print(f"Created {self.split} split with {len(self.subdirectories)} samples "
-              f"(total samples: {len(all_subdirectories)})")
+        pass
 
     def get_metadata(self, subdir):
         pass
