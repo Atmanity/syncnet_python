@@ -100,9 +100,9 @@ class RAVDESSDataset(BaseDataset):
         else:
             raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
 
-        print(f"Created {self.split} split with {len(selected_identities)} identities "
+        logger.info(f"Created {self.split} split with {len(selected_identities)} identities "
               f"(total identities: {len(all_identities)}, total chunks: {len(all_subdirs)})")
-        print(f"split: {self.split}, selected_identities: {selected_identities}")
+        logger.info(f"split: {self.split}, selected_identities: {selected_identities}")
 
     def __len__(self):
         return len(self.subdirs)
