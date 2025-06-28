@@ -282,6 +282,10 @@ def main():
             # Save inference result
             if data_inference is not None:
                 model.eval()
+
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+
                 os.makedirs(f"{checkpoint_dir}/results", exist_ok=True)
                 with torch.no_grad():
                     inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
