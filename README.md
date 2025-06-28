@@ -31,6 +31,9 @@ PYTHONPATH=./ python tools/test_reconstruction.py
 # Prepare inference data
 PYTHONPATH=./ python tools/prepare_inference_sample.py
 
-# Run training
+# Run training using a single GPU
 bash scripts/train.sh
+
+# To run training using multiple GPUs, see example
+bash scripts/train_multigpu.sh
 ```
