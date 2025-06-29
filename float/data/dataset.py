@@ -8,6 +8,7 @@ from typing import Dict
 from .base import BaseDataset
 from .RAVDESS import RAVDESSDataset
 from .HDTF import HDTFDataset
+from .TFHP import TFHPDataset
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
