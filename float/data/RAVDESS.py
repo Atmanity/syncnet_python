@@ -37,7 +37,7 @@ class RAVDESSDataset(BaseDataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
         """
-        self.hdf5_path = Path(root_dir) / 'ravdess_preprocessed_audio.h5'
+        self.hdf5_path = Path(root_dir) / 'ravdess_preprocessed.h5'
         super().__init__(
             root_dir,
             window_size,

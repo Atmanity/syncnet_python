@@ -108,8 +108,8 @@ def main():
         pin_memory=True,
     )
     # Inference sample
-    if os.path.isfile("data_inference.pth"):
-        data_inference = torch.load("data_inference.pth", map_location=opt.device)
+    if os.path.isfile(Path(opt.root_dir) / "data_inference.pth"):
+        data_inference = torch.load(Path(opt.root_dir) / "data_inference.pth", map_location=opt.device)
     else:
         data_inference = None
         raise ValueError("No inference sample found. Run tools/prepare_inference_sample.py to create it.")
