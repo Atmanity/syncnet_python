@@ -351,5 +351,9 @@ def main():
         }, step=global_step)
         logger.info(f"Validation loss: {avg_val_loss:.4f}, loss_ot: {avg_val_loss_ot:.4f}, loss_vel: {avg_val_loss_vel:.4f}")
 
+        # Reset model to training mode after validation
+        model.fmt.train()
+        model.audio_encoder.train()
+
 if __name__ == "__main__":
     main()
