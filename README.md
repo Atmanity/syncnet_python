@@ -19,6 +19,7 @@ PYTHONPATH=./ python tools/test_datasets.py
 ```
 PYTHONPATH=./ python tools/validate_dataset.py RAVDESS
 PYTHONPATH=./ python tools/validate_dataset.py HDTF
+PYTHONPATH=./ python tools/validate_dataset.py TFHP
 ```
 
 - Test reconstruction quality of the motion autoencoder

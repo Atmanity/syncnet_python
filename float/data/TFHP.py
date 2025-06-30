@@ -30,7 +30,7 @@ class TFHPDataset(BaseDataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
         """
-        self.h5_file_path = '/home/zliao/tfhp_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / "tfhp_preprocessed.h5"
         super().__init__(
             root_dir,
             window_size,
@@ -77,25 +77,25 @@ class TFHPDataset(BaseDataset):
         all_chunks = []
         identities_subdir_num = {}
         identities_chunk_num = {}
-        
-        with h5py.File(self.h5_file_path, 'r') as f:
+
+        with h5py.File(self.hdf5_path, 'r') as f:
             for sample_id in f['r_s'].keys():
                 all_identities.append(sample_id)
-                
+
                 identity_subdirs = f[f'r_s/{sample_id}'].keys()
                 identities_subdir_num[sample_id] = len(identity_subdirs)
-                
+
                 for subdir in identity_subdirs:
-                    
+
                     identity_subdir_chunks = f[f'r_s/{sample_id}/{subdir}'].keys()
                     identities_chunk_num[f"{sample_id}/{subdir}"] = len(identity_subdir_chunks)
-                    
+
                     for chunk in identity_subdir_chunks:
                         if f[f'r_s/{sample_id}/{subdir}/{chunk}'][:].shape[0] != 60 or f[f'audio/{sample_id}/{subdir}/{chunk}'][:].shape[1] != 38400:
                             continue
                         # print(f"Audio shape: {f[f'audio/{sample_id}/{subdir}/{chunk}'][:].shape[1]}")
                         all_chunks.append(f"{sample_id}/{subdir}/{chunk}")
-                        
+
         self.identities_subdir_num = identities_subdir_num
         self.identities_chunk_num = identities_chunk_num
 
@@ -118,66 +118,50 @@ class TFHPDataset(BaseDataset):
         print(f"Created {self.split} split with {len(self.identities)} samples "
               f"(total samples: {len(all_identities)})")
         print(f"All sample num: {len(self.chunks)}")
-    
+
     def __getitem__(self, index):
         chunk_path = self.chunks[index]
         sample_id = chunk_path.split('/')[0]
         subdir_id = chunk_path.split('/')[1]
         chunk_name = chunk_path.split('/')[2]
         chunk_id = int(chunk_name.split('_')[1])
-        
+
         # if chunk_id + 1 >= self.identities_chunk_num[f"{sample_id}/{subdir_id}"] - 1:
-        if chunk_id >= self.identities_chunk_num[f"{sample_id}/{subdir_id}"] - 1:
-            pass
+        if chunk_id >= self.identities_chunk_num[f"{sample_id}/{subdir_id}"] - 2: # -2 because the last frame audio may be shorter than the window size
             # chunk_id = 0
-            # sample_id = chunk_path
-            # with h5py.File(self.h5_file_path, 'r') as f:
-            #     audio = f[f'audio/{chunk_path}'][:]
-            #     audio = torch.from_numpy(audio).float().squeeze(0)
-            #     if audio.shape[0] != int(self.set_audio_length):
-            #         print("What??????")
-            #     r_s = f[f'r_s/{chunk_path}'][:]
-            #     r_s = torch.from_numpy(r_s).float()
+            with h5py.File(self.hdf5_path, 'r') as f:
+                audio = f[f'audio/{chunk_path}'][:]
+                audio = torch.from_numpy(audio).float().squeeze(0)
+                r_s = f[f'r_s/{chunk_path}'][:]
+                r_s = torch.from_numpy(r_s).float()
         else:
             next_chunk_path = f"{sample_id}/{subdir_id}/chunk_{chunk_id + 1:03d}"
-            with h5py.File(self.h5_file_path, 'r') as f:
+            with h5py.File(self.hdf5_path, 'r') as f:
                 # 1st chunk
                 audio1 = f[f'audio/{chunk_path}'][:]
                 audio1 = torch.from_numpy(audio1).float().squeeze(0)
                 r_s1 = f[f'r_s/{chunk_path}'][:]
                 r_s1 = torch.from_numpy(r_s1).float()
-                
+
                 # 2nd chunk
                 audio2 = f[f'audio/{next_chunk_path}'][:]
                 audio2 = torch.from_numpy(audio2).float().squeeze(0)
                 r_s2 = f[f'r_s/{next_chunk_path}'][:]
                 r_s2 = torch.from_numpy(r_s2).float()
-                
+
                 audio = torch.cat([audio1, audio2], dim=0)
                 r_s = torch.cat([r_s1, r_s2], dim=0)
-                
+
                 start_frame = random.randint(0, r_s.shape[0] - self.window_size)
                 end_frame = start_frame + self.window_size
                 r_s = r_s[start_frame:end_frame, :]
-                
+
                 audio_start = start_frame * self.audio_sample_rate // self.fps
                 audio_end = audio_start + self.window_size * self.audio_sample_rate // self.fps
                 audio = audio[audio_start:audio_end]
-                if audio.shape[0] != int(self.set_audio_length):
-                    print("What??????")
-        
+
         if self.audio_transform:
             audio = self.audio_transform(audio)
-        
-        if audio.shape[0] != int(self.set_audio_length):
-            # print("audio2 shape: ", audio2.shape[0])
-            print("sample_id: ", sample_id)
-            print("subdir_id: ", subdir_id)
-            print("chunk_num: ", self.identities_chunk_num[f"{sample_id}/{subdir_id}"])
-            print("s_r shape: ", r_s.shape[0])
-            print(f"sample_id: {sample_id}, chunk_name: {chunk_name}, audio.shape: {audio.shape[0]}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}")
-            print(f"Hey!")
-            exit()
 
         assert audio.shape[0] == int(self.set_audio_length), f"sample_id: {sample_id}, chunk_name: {chunk_name}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
@@ -189,14 +173,14 @@ class TFHPDataset(BaseDataset):
             }
         }
         return item
-        
+
     def get_metadata(self, subdir):
         metadata = {
             'source': subdir.parent.name,
         }
 
         return metadata
-    
+
     def __len__(self):
         return len(self.chunks)
 

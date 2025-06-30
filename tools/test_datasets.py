@@ -56,6 +56,8 @@ if __name__ == "__main__":
     test_dataset("RAVDESS")
     print()
     test_dataset("HDTF")
+    print()
+    test_dataset("TFHP")
 
     print()
     print("All tests completed!")

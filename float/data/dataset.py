@@ -76,6 +76,18 @@ def build_dataset(
                     fps=fps,
                 )
             )
+        elif dataset_name == "TFHP":
+            datasets.append(
+                TFHPDataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                )
+            )
         else:
             raise ValueError(f"Invalid dataset: {dataset_name}")
     return CombinedDataset(datasets)
