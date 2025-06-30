@@ -51,7 +51,7 @@ class TFHPDataset(BaseDataset):
         Index the HDTF dataset by finding all video subdirectories with sufficient frames.
         HDTF dataset structure expected:
         root_dir/
-        │   ├── video1_000/
+        │   ├── video1/
         |   |   ├── 000
         |   |   |   ├── chunk_000
         |   |   |   |   ├── 00.jpg
@@ -70,7 +70,7 @@ class TFHPDataset(BaseDataset):
         |   |   |   |   ├── audio.wav
         |   |   |   ├── ...
         |   |   ├── ...
-        |   ├── video2_000
+        |   ├── video2
         |   ├── ...
         """
         all_identities = []
@@ -126,8 +126,7 @@ class TFHPDataset(BaseDataset):
         chunk_name = chunk_path.split('/')[2]
         chunk_id = int(chunk_name.split('_')[1])
 
-        # if chunk_id + 1 >= self.identities_chunk_num[f"{sample_id}/{subdir_id}"] - 1:
-        if chunk_id >= self.identities_chunk_num[f"{sample_id}/{subdir_id}"] - 2: # -2 because the last frame audio may be shorter than the window size
+        if chunk_id >= self.identities_chunk_num[f"{sample_id}/{subdir_id}"] - 1:
             # chunk_id = 0
             with h5py.File(self.hdf5_path, 'r') as f:
                 audio = f[f'audio/{chunk_path}'][:]
