@@ -50,7 +50,7 @@ pip install -r requirements.txt
 ### Preparing datasets
 Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/` to your data folder
 
-### Training
+## Training
 1. Configure your training parameters in `scripts/train_multigpu.sh`:
    - Set `gpus` to specify which GPUs to use (e.g., `gpus=0,1` or `gpus=3,4`)
    - Adjust `epoch`, `batch_size`, `lr`, `gamma`, and `gc` as needed
@@ -61,7 +61,7 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 bash scripts/train_multigpu.sh
 ```
 
-### Inference
+## Inference
 ```bash
 python generate.py \
     --ref_path assets/sam_altman.webp \ 
@@ -72,7 +72,7 @@ python generate.py \
     --ckpt_path ./checkpoints/float.pth
 ```
 
-### Tools
+## Tools
 We keep utility scripts in the `tools/` directory. Note that you may need to modify the paths in these scripts according to your specific setup.
 
 - Test datasets
