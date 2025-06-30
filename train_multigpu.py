@@ -223,7 +223,7 @@ def main():
             dataloader_train.sampler.set_epoch(epoch)
         elif hasattr(dataloader_train.batch_sampler, 'sampler') and hasattr(dataloader_train.batch_sampler.sampler, 'set_epoch'):
             dataloader_train.batch_sampler.sampler.set_epoch(epoch)
-            
+
         logger.info(f"Epoch {epoch+1}/{opt.epochs}")
         epoch_start_time = time.perf_counter()
 
@@ -364,11 +364,11 @@ def main():
         avg_val_loss = sum(val_losses) / len(val_losses)
         avg_val_loss_ot = sum(val_losses_ot) / len(val_losses_ot)
         avg_val_loss_vel = sum(val_losses_vel) / len(val_losses_vel)
-        
+
         # Gather validation losses from all processes
         val_losses_tensor = torch.tensor([avg_val_loss, avg_val_loss_ot, avg_val_loss_vel], device=accelerator.device)
         gathered_losses = accelerator.gather(val_losses_tensor)
-        
+
         if accelerator.is_main_process:
             # Reshape gathered losses: [num_processes * 3] -> [num_processes, 3]
             gathered_losses = gathered_losses.view(accelerator.num_processes, 3)
@@ -376,13 +376,17 @@ def main():
             final_val_loss = gathered_losses[:, 0].mean().item()
             final_val_loss_ot = gathered_losses[:, 1].mean().item()
             final_val_loss_vel = gathered_losses[:, 2].mean().item()
-            
+
             wandb.log({
                 "val_loss": final_val_loss,
                 "val_loss_ot": final_val_loss_ot,
                 "val_loss_vel": final_val_loss_vel,
             }, step=global_step)
             logger.info(f"Validation loss: {final_val_loss:.4f}, loss_ot: {final_val_loss_ot:.4f}, loss_vel: {final_val_loss_vel:.4f}")
+
+        # Reset model to training mode after validation
+        accelerator.unwrap_model(model).fmt.train()
+        accelerator.unwrap_model(model).audio_encoder.train()
 
         accelerator.wait_for_everyone()
 
