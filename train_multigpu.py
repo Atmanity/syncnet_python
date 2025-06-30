@@ -21,9 +21,6 @@ WARMUP_RATIO = 0.1
 MIN_LR_RATIO = 0.1
 
 
-
-
-
 def setup_logging(checkpoint_dir):
     """Setup logging to both console and file."""
     log_file = f"{checkpoint_dir}/training.log"
@@ -31,9 +28,6 @@ def setup_logging(checkpoint_dir):
     logger.add(log_file, rotation="10 MB", retention="7 days", level="INFO")  # File handler
     logger.add(lambda msg: print(msg, end=""), level="INFO")  # Console handler
     logger.info(f"Logging to file: {log_file}")
-
-
-
 
 
 def setup_datasets_and_dataloaders(opt, transform):
@@ -85,9 +79,6 @@ def setup_datasets_and_dataloaders(opt, transform):
     return dataloader_train, dataloader_val
 
 
-
-
-
 def setup_model(opt):
     """Initialize and configure the model."""
     model = FLOAT(opt)
@@ -128,16 +119,13 @@ def setup_optimizer_and_scheduler(model, opt, dataloader_train):
     # Learning rate scheduler with warmup
     total_steps = len(dataloader_train) * opt.epochs
     warmup_steps = int(WARMUP_RATIO * total_steps)
-    scheduler = WarmupCosineScheduler(optimizer, warmup_steps, total_steps, min_lr=opt.lr / MIN_LR_RATIO)
+    scheduler = WarmupCosineScheduler(optimizer, warmup_steps, total_steps, min_lr=opt.lr * MIN_LR_RATIO)
 
     logger.info(f"Total training steps: {total_steps}")
     logger.info(f"Warmup steps: {warmup_steps}")
     logger.info(f"Initial learning rate: {opt.lr}")
 
     return optimizer, scheduler
-
-
-
 
 
 def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train):
@@ -170,12 +158,6 @@ def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoi
 
     logger.info(f"Resuming from epoch {start_epoch}, global step {global_step}")
     return start_epoch, global_step
-
-
-
-
-
-
 
 
 def log_batch_metrics(accelerator, batch_idx, times, loss_dict, current_lr, grad_norm, global_step):
