@@ -12,32 +12,7 @@ from torch.nn.utils.clip_grad import clip_grad_norm_
 from loguru import logger
 import wandb
 import math
-
-class WarmupCosineScheduler:
-    def __init__(self, optimizer, warmup_steps, total_steps, min_lr=1e-6):
-        self.optimizer = optimizer
-        self.total_steps = total_steps
-        self.warmup_steps = warmup_steps
-        self.min_lr = min_lr
-        self.base_lr = optimizer.param_groups[0]['lr']
-        self.current_step = 0
-
-    def step(self):
-        self.current_step += 1
-
-        if self.current_step <= self.warmup_steps:
-            # Warmup phase: linear increase
-            lr = self.base_lr * (self.current_step / self.warmup_steps)
-        else:
-            # Cosine annealing phase
-            progress = (self.current_step - self.warmup_steps) / (self.total_steps - self.warmup_steps)
-            lr = self.min_lr + (self.base_lr - self.min_lr) * 0.5 * (1 + math.cos(math.pi * progress))
-
-        for param_group in self.optimizer.param_groups:
-            param_group['lr'] = lr
-
-    def get_last_lr(self):
-        return [self.optimizer.param_groups[0]['lr']]
+from float.utils import WarmupCosineScheduler
 
 def main():
     opt = TrainOptions().parse()
@@ -101,18 +76,10 @@ def main():
     model = FLOAT(opt)
     state_dict = torch.load("checkpoints/float.pth")
 
-    if True: #opt.load_pretrained_motion_autoencoder:
-        motion_autoencoder_state_dict = {k.replace("motion_autoencoder.",""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
-        model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
-        model.motion_autoencoder.requires_grad_(False)
+    motion_autoencoder_state_dict = {k.replace("motion_autoencoder.",""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
+    model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
+    model.motion_autoencoder.requires_grad_(False)
 
-    ### Uncomment for debugging
-    # fmt_state_dict = {k.replace("fmt.",""): v for k, v in state_dict.items() if k.startswith("fmt.")}
-    # audio_encoder_state_dict = {k.replace("audio_encoder.",""): v for k, v in state_dict.items() if k.startswith("audio_encoder.")}
-    # model.fmt.load_state_dict(fmt_state_dict, strict=True)
-    # model.audio_encoder.load_state_dict(audio_encoder_state_dict, strict=False)
-    # model.audio_encoder.requires_grad_(False)
-    ###
     model.fmt.train()
     model.audio_encoder.train() ### comment out for debugging
     model.to(opt.device)
@@ -200,18 +167,13 @@ def main():
             # Time data loading and transfer
             data_load_start = time.time()
             r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
-            if opt.load_pretrained_motion_autoencoder:
-                frames = batch['frames']
-                frames = frames.to(opt.device)
-            else:
-                frames = None
             r_s = r_s.to(opt.device)
             audio = audio.to(opt.device)
             data_load_time = time.time() - data_load_start
 
             # Time forward pass
             forward_start = time.time()
-            loss_dict = model(r_s, audio, frames=frames)
+            loss_dict = model(r_s, audio)
             loss = loss_dict['loss']
             loss_ot = loss_dict['loss_ot']
             loss_vel = loss_dict['loss_vel']
@@ -329,13 +291,8 @@ def main():
                 r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
                 r_s = r_s.to(opt.device)
                 audio = audio.to(opt.device)
-                if opt.load_pretrained_motion_autoencoder:
-                    frames = batch['frames']
-                    frames = frames.to(opt.device)
-                else:
-                    frames = None
 
-                loss_dict = model(r_s=r_s, audio=audio, frames=frames)
+                loss_dict = model(r_s=r_s, audio=audio)
                 val_losses.append(loss_dict['loss'].item())
                 val_losses_ot.append(loss_dict['loss_ot'].item())
                 val_losses_vel.append(loss_dict['loss_vel'].item())

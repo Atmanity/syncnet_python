@@ -16,7 +16,7 @@ class HDTFDataset(BaseDataset):
         split='train',
         train_ratio=0.9,
         random_seed=42,
-        return_raw_frames=False,
+        wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
     ):
         """
         Args:
@@ -29,6 +29,7 @@ class HDTFDataset(BaseDataset):
             split (str): 'train' or 'val' to specify which split to use
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
+            wav2vec_model_path (str): Path to the wav2vec model
         """
         self.hdf5_path = Path(root_dir) / 'hdtf_preprocessed.h5'
         super().__init__(
@@ -41,9 +42,8 @@ class HDTFDataset(BaseDataset):
             split,
             train_ratio,
             random_seed,
-            return_raw_frames,
+            wav2vec_model_path,
         )
-        self.index_dataset()
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
 
     def __len__(self):
@@ -121,7 +121,7 @@ class HDTFDataset(BaseDataset):
         else:
             raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
 
-        print(f"Created {self.split} split with {len(selected_identities)} videos "
+        print(f"HDTF: Created {self.split} split with {len(selected_identities)} videos "
               f"(total videos: {len(all_identities)}, total chunks: {len(all_subdirs)})")
 
     def __getitem__(self, index):
@@ -165,13 +165,6 @@ class HDTFDataset(BaseDataset):
 
         if self.audio_transform:
             audio = self.audio_transform(audio)
-
-        # if audio.shape[0] != self.set_audio_length:
-        #     print("Chunk path: ", chunk_path)
-        #     print("Chunk num: ", self.identities_chunk_num[sample_id])
-        #     print("Audio shape: ", audio.shape[0])
-        #     print("s_r shape: ", r_s.shape[0])
-        #     print("Hey!")
 
         assert audio.shape[0] == int(self.set_audio_length), f"actor_id: {actor_id}, chunk_name: {chunk_name}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 

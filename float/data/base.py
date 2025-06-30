@@ -1,13 +1,6 @@
 from torch.utils.data import Dataset
 from pathlib import Path
-import torch
-import torchaudio
-import random
-from PIL import Image
-from typing import Dict, Any
 from transformers import Wav2Vec2FeatureExtractor
-from collections import OrderedDict
-import h5py
 
 class BaseDataset(Dataset):
     def __init__(
@@ -21,7 +14,7 @@ class BaseDataset(Dataset):
         split='train',  # 'train' or 'val'
         train_ratio=0.9,  # Ratio for train split
         random_seed=42,  # For reproducible splits
-        return_raw_frames=False,
+        wav2vec_model_path='./checkpoints/wav2vec2-base-960h',  # Make it configurable
     ):
         """
         Args:
@@ -34,6 +27,7 @@ class BaseDataset(Dataset):
             split (str): 'train' or 'val' to specify which split to use
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
+            wav2vec_model_path (str): Path to wav2vec2 model checkpoints
         """
         self.root_dir = Path(root_dir)
         self.window_size = window_size
@@ -44,8 +38,15 @@ class BaseDataset(Dataset):
         self.split = split
         self.train_ratio = train_ratio
         self.random_seed = random_seed
-        self.wav2vec_preprocessor = Wav2Vec2FeatureExtractor.from_pretrained("checkpoints/wav2vec2-base-960h/", local_files_only=True)
-        self.return_raw_frames = return_raw_frames
+        
+        # Load wav2vec preprocessor with error handling
+        try:
+            self.wav2vec_preprocessor = Wav2Vec2FeatureExtractor.from_pretrained(
+                wav2vec_model_path, 
+                local_files_only=True
+            )
+        except Exception as e:
+            raise RuntimeError(f"Failed to load wav2vec2 model from {wav2vec_model_path}: {e}")
 
         self.index_dataset()
 

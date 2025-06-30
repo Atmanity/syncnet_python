@@ -23,7 +23,7 @@ class RAVDESSDataset(BaseDataset):
         split='train',  # 'train' or 'val'
         train_ratio=0.9,  # Ratio for train split
         random_seed=42,  # For reproducible splits
-        return_raw_frames=False,
+        wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
     ):
         """
         Args:
@@ -36,6 +36,7 @@ class RAVDESSDataset(BaseDataset):
             split (str): 'train' or 'val' to specify which split to use
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
+            wav2vec_model_path (str): Path to the wav2vec model
         """
         self.hdf5_path = Path(root_dir) / 'ravdess_preprocessed.h5'
         super().__init__(
@@ -48,11 +49,8 @@ class RAVDESSDataset(BaseDataset):
             split,
             train_ratio,
             random_seed,
-            return_raw_frames,
+            wav2vec_model_path,
         )
-
-    def __len__(self):
-        return len(self.chunks)
 
     def index_dataset(self):
         """

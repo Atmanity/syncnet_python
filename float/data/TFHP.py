@@ -16,7 +16,7 @@ class TFHPDataset(BaseDataset):
         split='train',
         train_ratio=0.9,
         random_seed=42,
-        return_raw_frames=False,
+        wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
     ):
         """
         Args:
@@ -29,6 +29,7 @@ class TFHPDataset(BaseDataset):
             split (str): 'train' or 'val' to specify which split to use
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
+            wav2vec_model_path (str): Path to the wav2vec model
         """
         self.hdf5_path = Path(root_dir) / "tfhp_preprocessed.h5"
         super().__init__(
@@ -41,15 +42,14 @@ class TFHPDataset(BaseDataset):
             split,
             train_ratio,
             random_seed,
-            return_raw_frames,
+            wav2vec_model_path,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
-        self.index_dataset()
 
     def index_dataset(self):
         """
-        Index the HDTF dataset by finding all video subdirectories with sufficient frames.
-        HDTF dataset structure expected:
+        Index the TFHP dataset by finding all video subdirectories with sufficient frames.
+        TFHP dataset structure expected:
         root_dir/
         │   ├── video1/
         |   |   ├── 000
@@ -115,9 +115,9 @@ class TFHPDataset(BaseDataset):
         else:
             raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
 
-        print(f"Created {self.split} split with {len(self.identities)} samples "
+        print(f"TFHP: Created {self.split} split with {len(self.identities)} samples "
               f"(total samples: {len(all_identities)})")
-        print(f"All sample num: {len(self.chunks)}")
+        print(f"TFHP: All sample num: {len(self.chunks)}")
 
     def __getitem__(self, index):
         chunk_path = self.chunks[index]
@@ -182,8 +182,3 @@ class TFHPDataset(BaseDataset):
 
     def __len__(self):
         return len(self.chunks)
-
-
-if __name__ == '__main__':
-    dataset = TFHPDataset(root_dir='/home/zliao/float/vpfh_processed/chunks', split='train')
-    print(dataset.__getitem__(10))

@@ -1,10 +1,5 @@
 from torch.utils.data import Dataset
 from pathlib import Path
-import torch
-import torchaudio
-import random
-from PIL import Image
-from typing import Dict
 from .base import BaseDataset
 from .RAVDESS import RAVDESSDataset
 from .HDTF import HDTFDataset
@@ -34,17 +29,21 @@ def build_dataset(
     audio_transform=None,
     audio_sample_rate=16000,
     fps=25,
+    wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
 ):
     """
     Build a combined dataset from multiple datasets with weighted sampling.
 
     Args:
+        root_dir (str): Root directory of the dataset
+        dataset_names (str or list): Dataset name(s) to use
         transform (callable): Transform to apply to video frames
         window_size (int): Number of frames to sample in each window
         split (str): 'train' or 'val' to specify which split to use
         audio_transform (callable): Transform to apply to audio
         audio_sample_rate (int): Sample rate for audio
         fps (int): Frames per second of the video
+        wav2vec_model_path (str): Path to wav2vec2 model checkpoints
     """
 
     if isinstance(dataset_names, str):
@@ -62,6 +61,7 @@ def build_dataset(
                     audio_transform=audio_transform,
                     audio_sample_rate=audio_sample_rate,
                     fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
                 )
             )
         elif dataset_name == "HDTF":
@@ -74,6 +74,7 @@ def build_dataset(
                     audio_transform=audio_transform,
                     audio_sample_rate=audio_sample_rate,
                     fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
                 )
             )
         elif dataset_name == "TFHP":
@@ -86,6 +87,7 @@ def build_dataset(
                     audio_transform=audio_transform,
                     audio_sample_rate=audio_sample_rate,
                     fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
                 )
             )
         else:

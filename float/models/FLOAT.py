@@ -23,14 +23,10 @@ class FLOAT(BaseModel):
 
         self.num_frames_for_clip = int(self.opt.wav2vec_sec * self.opt.fps)
         self.num_prev_frames = int(self.opt.num_prev_frames)
-        self.load_pretrained_motion_autoencoder = not hasattr(opt, 'load_pretrained_motion_autoencoder') or opt.load_pretrained_motion_autoencoder
 
         # motion latent auto-encoder
-        if True: # self.load_pretrained_motion_autoencoder:
-            self.motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
-            self.motion_autoencoder.requires_grad_(False)
-        else:
-            self.motion_autoencoder = None
+        self.motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
+        self.motion_autoencoder.requires_grad_(False)
 
         # condition encoders
         self.audio_encoder         = AudioEncoder(opt)
@@ -93,14 +89,12 @@ class FLOAT(BaseModel):
         self,
         r_s: torch.Tensor,
         audio: torch.Tensor,
-        frames: torch.Tensor,
         # metadata: dict,
     ) -> dict:
         """
         Args:
             r_s: (B, T, 512) : motion latent
             audio: (B, T * 16000) : audio
-            frames: (B, T, 3, 512, 512) : frames or None
         Returns:
             dict:
                 'loss': loss
@@ -119,40 +113,24 @@ class FLOAT(BaseModel):
         # 1. Randomly select start frame number
         start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames) + self.num_prev_frames
         prev_audio = audio[:, int((start_frame_num - self.num_prev_frames) / self.opt.fps * self.opt.sampling_rate) : int(start_frame_num / self.opt.fps * self.opt.sampling_rate)]
-        if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
-            prev_frames = frames[:, start_frame_num - self.num_prev_frames : start_frame_num]
-        else:
-            prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
+        prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
 
-        # frames: (B, L, 3, 512, 512)
+        # r_s: (B, L, 512) motion latent
         # audio: (B, L / 25 * 16000)
-        if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
-            frames = frames[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
-        else:
-            r_s = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
+        r_s_current = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
         audio = audio[:, int(start_frame_num / self.opt.fps * self.opt.sampling_rate) : int((start_frame_num + self.num_frames_for_clip) / self.opt.fps * self.opt.sampling_rate)]
 
-        # frames: (B, L' + L, 3, 512, 512)
-        # audio: (B, L' + L / 25 * 16000)
-        if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
-            frames = torch.cat([prev_frames, frames], dim=1)
-        else:
-            r_s = torch.cat([prev_r_s, r_s], dim=1)
+        # r_s: (B, L' + L, 512) motion latent  
+        # audio: (B, (L' + L) / 25 * 16000)
+        r_s = torch.cat([prev_r_s, r_s_current], dim=1)
         audio = torch.cat([prev_audio, audio], dim=1)
 
-        # 2. Encode frames
-        # r_s: (B, L' + L, 512) motion latent
-
-        if self.motion_autoencoder is not None and self.load_pretrained_motion_autoencoder:
-            _, r_s_lambda, _ = self.encode_image_into_latent(frames.reshape(-1, 3, 512, 512))
-            r_s = self.motion_autoencoder.dec.direction(r_s_lambda)
-            r_s = r_s.view(B, -1, self.opt.dim_w)
-        
         # Select r_s_0 from random frame
+        # r_s_0: (B, 512)
         r_s_0 = r_s[:, random.randint(0, r_s.shape[1] - 1), :]
 
-        # 3. Encode audio
-        # audio: (B, audio_len, 512) whole audio before window selection
+        # 2. Encode audio
+        # audio: (B, audio_len) whole audio before window selection
         # wa: (B, L' + L, 512)
         # we: (B, 1, 7)
         T = math.ceil(audio.shape[-1] * self.opt.fps / self.opt.sampling_rate)
@@ -160,28 +138,21 @@ class FLOAT(BaseModel):
         we = self.emotion_encoder.predict_emotion(audio).unsqueeze(1)
 
         assert start_frame_num >= self.num_prev_frames, f"start_frame_num: {start_frame_num}, self.num_prev_frames: {self.num_prev_frames}"
-        # if start_frame_num == 0:
-        #     prev_x = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
-        #     prev_wa = torch.zeros(B, self.num_prev_frames, self.opt.dim_w, device = self.opt.rank)
-        # else:
-        #     prev_x = r_s[:, :self.num_prev_frames, :]
-        #     prev_wa = wa[:, :self.num_prev_frames]
-        prev_x = r_s[:, :self.num_prev_frames, :]
-        prev_wa = wa[:, :self.num_prev_frames]
 
-        wa_t = wa[:, -self.num_frames_for_clip:]            # (B, L, 512)
-        null_wa = torch.zeros_like(wa_t)
-        null_we = torch.zeros_like(we)
+        prev_x = r_s[:, :self.num_prev_frames, :]                    # (B, L', 512)
+        prev_wa = wa[:, :self.num_prev_frames]                       # (B, L', 512)
 
-        # 4. Compute loss
-        t = torch.rand(B, device = self.opt.rank)
-        x0 = torch.randn(B, self.num_frames_for_clip, self.opt.dim_w, device = self.opt.rank)
-        x1_target = r_s[:, -self.num_frames_for_clip:, :]     # (B, L, 512)
+        wa_t = wa[:, -self.num_frames_for_clip:]                     # (B, L, 512)
+        null_wa = torch.zeros_like(wa_t)                             # (B, L, 512)
+        null_we = torch.zeros_like(we)                               # (B, 1, 7)
 
-        # print(f"t: {t}, {t.shape}")
-        # print(f"x0: {x0.shape}, x1_target: {x1_target.shape}")
-        x_t = (1- t.unsqueeze(-1).unsqueeze(-1)) * x0 + t.unsqueeze(-1).unsqueeze(-1) * x1_target
-        dx_t = x1_target - x0
+        # 3. Compute loss
+        t = torch.rand(B, device = self.opt.rank)                    # (B,)
+        x0 = torch.randn(B, self.num_frames_for_clip, self.opt.dim_w, device = self.opt.rank)  # (B, L, 512)
+        x1_target = r_s[:, -self.num_frames_for_clip:, :]           # (B, L, 512)
+
+        x_t = (1- t.unsqueeze(-1).unsqueeze(-1)) * x0 + t.unsqueeze(-1).unsqueeze(-1) * x1_target  # (B, L, 512)
+        dx_t = x1_target - x0                                        # (B, L, 512)
 
 		# 	t: (B,) tensor of diffusion timesteps [0, 1]
 		# 	x: (B, L, 512) : tensor of sequence of motion latent
@@ -201,7 +172,7 @@ class FLOAT(BaseModel):
             t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
         )
 
-        dx1_pred_combined = self.opt.gamma * dx1_pred[:, -self.num_frames_for_clip:, :] + (1 - self.opt.gamma) * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]
+        dx1_pred_combined = self.opt.gamma * dx1_pred[:, -self.num_frames_for_clip:, :] + (1 - self.opt.gamma) * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]  # (B, L, 512)
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
         loss_ot = nn.L1Loss()(dx_t, dx1_pred_combined) # TODO: include -L': frames
