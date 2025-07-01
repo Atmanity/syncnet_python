@@ -1,0 +1,1 @@
+from arcface_torch.backbones import get_model
