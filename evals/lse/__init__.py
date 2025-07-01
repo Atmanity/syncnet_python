@@ -1,0 +1,1 @@
+from syncnet_python.SyncNetInstance_calc_scores import SyncNetInstance
