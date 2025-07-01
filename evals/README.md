@@ -1,3 +1,5 @@
+##### (All codes are tested on A1 server using corresponding environments.)
+
 ### **1. FID (Frechet Inception Distance)**
 
 Simply run the following code with the float environment:
