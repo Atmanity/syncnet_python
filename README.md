@@ -48,7 +48,65 @@ pip install -r requirements.txt
 
 
 ### Preparing datasets
-Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/` to your data folder
+Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/` to your data folder.
+
+The data folder should be organized as follows:
+```bash
+./data/
+|-- data_inference.pth          # 64M - inference data
+|-- hdtf_preprocessed.h5        # 2.6G - HDTF dataset
+|-- ravdess_preprocessed.h5     # ?? M - RAVDESS dataset
+'-- tfhp_preprocessed.h5        # 2.1G - TFHP dataset
+```
+
+The hdf5 file structure:
+Each hdf5 file contains the following main groups:
+```bash
+./data/{dataset}_preprocessed.h5
+├── r_s/                        # Motion representations/latents
+│   ├── RAVDESS (flat):
+│   │   ├── Actor_01_01-01-01-01-01-01-01    # Motion latents (shape: [num_frames, motion_dim])
+│   │   ├── Actor_01_01-01-01-01-01-02-01
+│   │   └── ...
+│   ├── HDTF (nested by actor):
+│   │   ├── RD_Radio10_000/
+│   │   │   ├── chunk_000     # Motion latents (shape: [60, motion_dim])
+│   │   │   ├── chunk_001
+│   │   │   └── ...
+│   │   └── RD_Radio11_000/
+│   │       └── ...
+│   └── TFHP (nested by sample/subdir):
+│       ├── video_id1/
+│       │   ├── subdir_1/
+│       │   │   ├── chunk_000  # Motion latents (shape: [60, motion_dim])
+│       │   │   ├── chunk_001
+│       │   │   └── ...
+│       │   └── subdir_2/
+│       │       └── ...
+│       └── video_id2/
+│           └── ...
+├── audio/                      # Normalized audio data (same structure as r_s)
+└── metadata/                   # Metadata for each sample (same structure as r_s)
+    └── */                     # Groups containing metadata attributes
+        └── num_frame          # Number of frames in the video chunk (Unused)
+```
+
+**Notes:**
+- All data is stored in half precision (float16) with gzip compression
+- RAVDESS: sample_id format is `Actor_XX_video-name` (flat structure)
+- HDTF: sample_id format is `video_id/chunk_XXX` (nested: actor → chunks)
+- TFHP: sample_id format is `video_id/subdir/chunk_XXX` (nested: sample → subdir → chunks)
+- Audio sample rate: 16kHz, processed through wav2vec2 feature extractor
+
+We used following scripts to prepare the hdf5 files. (Note that you may need to modify the paths in these scripts according to your specific setup)
+
+- RAVDESS dataset
+```bash
+bash scripts/parallel_preprocess_RAVDESS.sh
+```
+
+- HDTF dataset
+- Hallo3 dataset
 
 ## Training
 1. Configure your training parameters in `scripts/train_multigpu.sh`:
