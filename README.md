@@ -55,7 +55,7 @@ The data folder should be organized as follows:
 ./data/
 |-- data_inference.pth          # 64M - inference data
 |-- hdtf_preprocessed.h5        # 2.6G - HDTF dataset
-|-- ravdess_preprocessed.h5     # ?? M - RAVDESS dataset
+|-- ravdess_preprocessed.h5     # 415 M - RAVDESS dataset
 '-- tfhp_preprocessed.h5        # 2.1G - TFHP dataset
 ```
 
