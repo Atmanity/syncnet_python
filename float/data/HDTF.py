@@ -173,7 +173,6 @@ class HDTFDataset(BaseDataset):
             'audio': audio, # [T*sr/25]
             'metadata': {
                 'num_frame': r_s.shape[0],
-                'subdir': chunk_path,
             }
         }
         return item
