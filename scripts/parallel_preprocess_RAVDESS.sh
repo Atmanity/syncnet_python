@@ -31,7 +31,7 @@ for ((rank=0; rank<$NUM_GPUS; rank++)); do
     CUDA_VISIBLE_DEVICES=$rank python tools/extract_motion_latents_RAVDESS.py \
         --rank $rank \
         --world_size $NUM_GPUS \
-        --root_dir "$ROOT_DIR" \
+        --root_dir "${ROOT_DIR}/cropped_highres" \
         --output_path "$OUTPUT_NAME" \
         --batch_size $BATCH_SIZE &
 
