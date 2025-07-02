@@ -120,7 +120,7 @@ class FLOAT(BaseModel):
         r_s_current = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
         audio = audio[:, int(start_frame_num / self.opt.fps * self.opt.sampling_rate) : int((start_frame_num + self.num_frames_for_clip) / self.opt.fps * self.opt.sampling_rate)]
 
-        # r_s: (B, L' + L, 512) motion latent  
+        # r_s: (B, L' + L, 512) motion latent
         # audio: (B, (L' + L) / 25 * 16000)
         r_s = torch.cat([prev_r_s, r_s_current], dim=1)
         audio = torch.cat([prev_audio, audio], dim=1)
@@ -164,19 +164,19 @@ class FLOAT(BaseModel):
 
         # print(f"x_t: {x_t.shape}, wa_t: {wa_t.shape}, r_s: {r_s.shape}, we: {we.shape}, prev_x: {prev_x.shape}, prev_wa: {prev_wa.shape}")
         # dx1_pred: (B, L, 512)
-        dx1_pred = self.fmt.forward(
-            t, x_t, wa_t, r_s_0, we, prev_x=prev_x, prev_wa=prev_wa, train=True
-        )
-
-        dx1_pred_cfv = self.fmt.forward(
-            t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
-        )
-
-        dx1_pred_combined = self.opt.gamma * dx1_pred[:, -self.num_frames_for_clip:, :] + (1 - self.opt.gamma) * dx1_pred_cfv[:, -self.num_frames_for_clip:, :]  # (B, L, 512)
+        
+        if random.random() < 0.9:
+            dx1_pred = self.fmt.forward(
+                t, x_t, wa_t, r_s_0, we, prev_x=prev_x, prev_wa=prev_wa, train=True
+            )
+        else:
+            dx1_pred = self.fmt.forward(
+                t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
+            )
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
-        loss_ot = nn.L1Loss()(dx_t, dx1_pred_combined) # TODO: include -L': frames
-        loss_vel = nn.L1Loss()(dx_t[:, :-1, :] - dx_t[:, 1:, :], dx1_pred_combined[:, -self.num_frames_for_clip:-1, :] - dx1_pred_combined[:, -self.num_frames_for_clip+1:, :])
+        loss_ot = nn.L1Loss()(dx_t, dx1_pred[:, -self.num_frames_for_clip:, :])
+        loss_vel = nn.L1Loss()(dx_t[:, :-1, :] - dx_t[:, 1:, :], dx1_pred[:, -self.num_frames_for_clip:-1, :] - dx1_pred[:, -self.num_frames_for_clip+1:, :])
         loss = loss_ot + self.opt.vel_loss_weight * loss_vel
 
         return {
