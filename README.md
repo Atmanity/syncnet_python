@@ -53,10 +53,11 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 The data folder should be organized as follows:
 ```bash
 ./data/
-|-- data_inference.pth          # 64M - inference data
-|-- hdtf_preprocessed.h5        # 2.6G - HDTF dataset
-|-- ravdess_preprocessed.h5     # 415 M - RAVDESS dataset
-'-- tfhp_preprocessed.h5        # 2.1G - TFHP dataset
+|-- data_inference.pth            # 64M - inference data
+|-- hdtf_preprocessed.h5          # 2.6G - HDTF dataset
+|-- ravdess_preprocessed.h5       # 415M - RAVDESS dataset
+|-- the-skin-deep_preprocessed.h5 # 1.9G - The Skin Deep dataset
+'-- tfhp_preprocessed.h5          # 2.1G - TFHP dataset
 ```
 
 The hdf5 file structure:
@@ -75,6 +76,17 @@ Each hdf5 file contains the following main groups:
 │   │   │   └── ...
 │   │   └── RD_Radio11_000/
 │   │       └── ...
+│   ├── The Skin Deep (nested by video):
+│   │   ├── video_000/
+│   │   │   ├── listener_8     # Motion latents (shape: [num_frames, motion_dim])
+│   │   │   │   ├── chunk_000  # Motion latents (shape: [60, motion_dim])
+│   │   │   │   ├── chunk_001
+│   │   │   │   └── ...
+│   │   │   ├── listener_9
+│   │   │   └── ...
+│   │   └── video_001/
+│   │       ├── listener_1
+│   │       └── ...
 │   └── TFHP (nested by sample/subdir):
 │       ├── video_id1/
 │       │   ├── subdir_1/
@@ -86,6 +98,7 @@ Each hdf5 file contains the following main groups:
 │       └── video_id2/
 │           └── ...
 ├── audio/                      # Normalized audio data (same structure as r_s)
+│                               # Audio shape: [num_audio_samples] for full sequences, [audio_samples_per_chunk] for chunks
 └── metadata/                   # Metadata for each sample (same structure as r_s)
     └── */                     # Groups containing metadata attributes
         └── num_frame          # Number of frames in the video chunk (Unused)
@@ -95,6 +108,7 @@ Each hdf5 file contains the following main groups:
 - All data is stored in half precision (float16) with gzip compression
 - RAVDESS: sample_id format is `Actor_XX_video-name` (flat structure)
 - HDTF: sample_id format is `video_id/chunk_XXX` (nested: actor → chunks)
+- The Skin Deep: sample_id format is `video_XXX/listener_XXX/chunk_XXX` (nested: video_listener → chunks)
 - TFHP: sample_id format is `video_id/subdir/chunk_XXX` (nested: sample → subdir → chunks)
 - Audio sample rate: 16kHz, processed through wav2vec2 feature extractor
 
@@ -106,6 +120,14 @@ bash scripts/parallel_preprocess_RAVDESS.sh
 ```
 
 - HDTF dataset
+```bash
+```
+
+- The Skin Deep dataset
+```bash
+bash scripts/parallel_preprocess_the-skin-deep.sh
+```
+
 - Hallo3 dataset
 
 ## Training

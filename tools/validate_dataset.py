@@ -16,44 +16,52 @@ from torchvision.utils import save_image
 def save_video_with_audio(vid_tensor: torch.Tensor, video_path: str, audio_tensor: torch.Tensor, fps: float = 25.0, sampling_rate: int = 16000) -> str:
     """
     Save video tensor with audio tensor to a video file.
-    
+
     Args:
         vid_tensor: Video tensor of shape (T, C, H, W)
         video_path: Output video path
-        audio_tensor: Audio tensor 
+        audio_tensor: Audio tensor
         fps: Frames per second
         sampling_rate: Audio sampling rate
     """
     import torchaudio
-    
+
     with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
         temp_video_path = temp_video.name
-    
+
     with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as temp_audio:
         temp_audio_path = temp_audio.name
-    
+
     try:
         # Prepare video tensor: (T, C, H, W) -> (T, H, W, C)
         vid = vid_tensor.permute(0, 2, 3, 1)
         vid = vid.detach().clamp(-1, 1).cpu()
         vid = ((vid + 1) / 2 * 255).type('torch.ByteTensor')
-        
+
+        # Ensure output directory exists
+        os.makedirs(os.path.dirname(video_path), exist_ok=True)
+
         # Save video (without audio first)
         torchvision.io.write_video(temp_video_path, vid, fps=fps)
-        
+
         # Save audio
         if audio_tensor.dim() == 1:
             audio_tensor = audio_tensor.unsqueeze(0)  # Add channel dimension if needed
         torchaudio.save(temp_audio_path, audio_tensor.cpu(), sampling_rate)
-        
+
         # Combine video and audio using ffmpeg
-        with open(os.devnull, 'wb') as f:
-            command = "ffmpeg -i {} -i {} -c:v copy -c:a aac {} -y".format(
-                temp_video_path, temp_audio_path, video_path)
-            subprocess.call(command, shell=True, stdout=f, stderr=f)
+        command = "ffmpeg -i {} -i {} -c:v copy -c:a aac {} -y".format(
+            temp_video_path, temp_audio_path, video_path)
+        print(f"ffmpeg command: {command}")
         
+        result = subprocess.run(command, shell=True, capture_output=True, text=True)
+        if result.returncode != 0:
+            print(f"ffmpeg failed with return code {result.returncode}")
+            print(f"Error output: {result.stderr}")
+            return None
+
         return video_path
-        
+
     finally:
         # Clean up temporary files
         if os.path.exists(temp_video_path):
@@ -63,7 +71,7 @@ def save_video_with_audio(vid_tensor: torch.Tensor, video_path: str, audio_tenso
 
 def main(args):
     # Parse InferenceOptions with empty args to avoid conflicts
-    opt = InferenceOptions().parse(args=[])    
+    opt = InferenceOptions().parse(args=[])
     opt.rank, opt.ngpus  = 0, 1
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
@@ -120,26 +128,29 @@ def main(args):
 
         # Concatenate all frames: result shape (T, C, H, W)
         vid_tensor = torch.cat(img_recon, dim=0).detach().clamp(-1, 1)
-        
+
         # Save video with audio
-        save_video_with_audio(
+        result = save_video_with_audio(
             vid_tensor=vid_tensor,
             video_path=save_video_path_now,
             audio_tensor=audio,
             fps=opt.fps,
             sampling_rate=opt.sampling_rate
         )
-        print(f"Saved {save_video_path_now}")
+        if result is not None:
+            print(f"Saved {save_video_path_now}")
+        else:
+            print(f"Failed to save {save_video_path_now}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
-    parser.add_argument('dataset', type=str, choices=['RAVDESS', 'HDTF', 'TFHP'], 
-                       help='Dataset name (RAVDESS, HDTF, or TFHP)')
+    parser.add_argument('dataset', type=str, choices=['RAVDESS', 'HDTF', 'TFHP', 'TheSkinDeep'],
+                       help='Dataset name (RAVDESS, HDTF, TFHP, or TheSkinDeep)')
     parser.add_argument('--window_size', type=int, default=60,
                        help='Number of frames in each sample (default: 60)')
     parser.add_argument('--split', type=str, choices=['train', 'val'], default='train',
                        help='Dataset split to use (default: train)')
-    parser.add_argument('--root_dir', type=str, default='./',
+    parser.add_argument('--root_dir', type=str, default='./data',
                        help='Root directory of the dataset')
     parser.add_argument('--output', type=str, default=None,
                        help='Output video path (default: ./dataset_validation/)')
