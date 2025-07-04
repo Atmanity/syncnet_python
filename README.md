@@ -11,6 +11,17 @@ sh environments.sh
 # or manual installation
 pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
 pip install -r requirements.txt
+
+# 3. For detection
+pip install onnxruntime-gpu==1.18.0
+conda install -c nvidia cuda-runtime=11.8
+
+mkdir -p "$CONDA_PREFIX/etc/conda/activate.d"
+echo 'export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:$LD_LIBRARY_PATH' \
+     >  "$CONDA_PREFIX/etc/conda/activate.d/cuda-libs.sh"
+chmod +x "$CONDA_PREFIX/etc/conda/activate.d/cuda-libs.sh"
+
+conda install -c anaconda cudnn=9.1.1.17
 ```
 
 ### Preparing checkpoints
