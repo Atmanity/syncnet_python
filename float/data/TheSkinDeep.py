@@ -75,8 +75,8 @@ class TheSkinDeepDataset(BaseDataset):
                         all_videos.append(video_id)
                         all_subdirs.append(sample_id)
                     if video_id not in video_chunk_num:
-                        video_chunk_num[video_id] = 0
-                    video_chunk_num[video_id] += 1
+                        video_chunk_num[f"{video_id}/{listener_id}"] = 0
+                    video_chunk_num[f"{video_id}/{listener_id}"] += 1
         all_videos = sorted(list(set(all_videos)))
         self.video_chunk_num = video_chunk_num
         print(all_subdirs[:10])
@@ -110,7 +110,7 @@ class TheSkinDeepDataset(BaseDataset):
         listener_id = chunk_path.split('/')[1]
         chunk_id = int(chunk_path.split('/')[2].split('_')[1])
 
-        if chunk_id + 1 >= self.video_chunk_num[video_id] - 1:
+        if chunk_id + 1 >= self.video_chunk_num[f"{video_id}/{listener_id}"] - 1:
             # chunk_id = 0
             with h5py.File(self.hdf5_path, 'r') as f:
                 audio = f[f'audio/{chunk_path}'][:]
