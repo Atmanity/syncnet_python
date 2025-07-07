@@ -1,13 +1,12 @@
 from pathlib import Path
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset
 from torchvision import transforms
 import torch
 import torchaudio
 from transformers import Wav2Vec2FeatureExtractor
 from PIL import Image
 import h5py
-from tqdm import tqdm
-from float.models.FLOAT import Generator
+from float.utils import extract_latents
 import numpy as np
 import os
 
@@ -74,42 +73,10 @@ class RAVDESSDatasetPreprocess(Dataset):
     def __len__(self):
         return len(self.img_paths)
 
-def extract_latents(root_dir: str, output_path: str, batch_size: int = 128, rank: int = 0, world_size: int = 1):
-    state_dict = torch.load("checkpoints/float.pth")
-
-    motion_autoencoder = Generator(size=512, style_dim=512, motion_dim=20)
-    motion_autoencoder_state_dict = {k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
-    motion_autoencoder.load_state_dict(motion_autoencoder_state_dict)
-    motion_autoencoder.cuda()
-    motion_autoencoder.eval()
-
+def extract_latents_ravdess(root_dir: str, output_path: str, batch_size: int = 128, rank: int = 0, world_size: int = 1):
+    """Wrapper function that creates RAVDESS dataset and calls the shared extract_latents function."""
     dataset = RAVDESSDatasetPreprocess(root_dir, rank=rank, world_size=world_size)
-    dataloader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=8, pin_memory=True)
-    print(f"Rank {rank}: dataset size: {len(dataset)}")
-    print(f"Rank {rank}: dataloader size: {len(dataloader)}")
-
-    # Modify output path to include rank
-    output_base, output_ext = os.path.splitext(output_path)
-    rank_output_path = f"{output_base}_rank{rank}{output_ext}"
-
-    total_num_frame = 0
-    r_s_list = []
-    with torch.no_grad():
-        for idx, frames in tqdm(enumerate(dataloader), desc=f"Rank {rank}"):
-            frames = frames.cuda(non_blocking=True)
-            s_r, _, _ = motion_autoencoder.enc(frames, input_target=None)
-            r_s_lambda = motion_autoencoder.enc.fc(s_r)
-            r_s = motion_autoencoder.dec.direction(r_s_lambda)
-            r_s_list.append(r_s.detach().cpu())
-            total_num_frame += frames.shape[0]
-            if idx % 1000 == 0:
-                print(f"Rank {rank}: Processed {total_num_frame} frames")
-                torch.save(torch.cat(r_s_list, dim=0), rank_output_path)
-
-    r_s = torch.cat(r_s_list, dim=0)
-    print(f"Rank {rank}: Final tensor shape: {r_s.shape}")
-    torch.save(r_s, rank_output_path)
-    print(f"Rank {rank}: Saved latents to {rank_output_path}")
+    extract_latents(dataset, output_path, batch_size, rank, world_size)
 
 if __name__ == "__main__":
     import argparse
@@ -128,7 +95,7 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    extract_latents(
+    extract_latents_ravdess(
         root_dir=args.root_dir,
         output_path=args.output_path,
         batch_size=args.batch_size,

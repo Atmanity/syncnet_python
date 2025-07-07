@@ -212,14 +212,14 @@ def main():
     parser.add_argument("--json_dir", type=str, default="detections_json",
                         help="Directory containing detection JSON files")
     parser.add_argument("--video_dir", type=str, default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/frames",
-                        help="Directory containing video frames")
+                        help="Directory containing video folders where each folder contains extracted frames")
     parser.add_argument("--output_dir", type=str, default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/cropped_frames",
-                        help="Directory to save cropped frames")
+                        help="Directory to save cropped frames while preserving the folder structure")
     parser.add_argument("--enlargement_factor", type=float, default=1.6,
                         help="Factor to enlarge bounding box (e.g., 1.6)")
     parser.add_argument("--video_list", type=str, default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/video_files.txt",
                         help="File containing video IDs to process (one per line)")
-    parser.add_argument("--num_workers", type=int, default=4,
+    parser.add_argument("--num_workers", type=int, default=32,
                         help="Number of parallel workers")
     
     args = parser.parse_args()
