@@ -72,3 +72,22 @@ python lse-dc.py --vid /your/path/to/the/generated/vid
 ### **5. Expression / Pose FID (E-FID / P-FID)**
 
 Due to lack of implementation details, these two metrics were not reproduced.
+
+### **6. STREAM**
+
+* STREAM-T quantifies temporal realism by correlating the power-law skewness of Fourier-amplitude spectra from generated videos with that of real videos.
+
+```python
+from stream.stream import STREAM
+
+num_frame = 40 # evaluate using first 40 frames of each video
+real_dir = '/path/to/GT_videos' # contains *.mp4 files
+fake_dir = '/path/to/generated_videos' # contains *.mp4 files
+
+stream = STREAM(num_frame=num_frame, model='dinov2')
+real_skewness, real_mean_signal = stream.calculate_skewness(real_dir, 'cuda', batch_size=4)
+fake_skewness, fake_mean_signal = stream.calculate_skewness(fake_dir, 'cuda', batch_size=4)
+
+stream_T = stream.stream_T(real_skewness, fake_skewness)
+print('STREAM-T:', stream_T)
+```
