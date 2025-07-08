@@ -7,6 +7,7 @@ import math
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 from float.models.FLOAT import Generator
+import time
 
 def save_video(vid_target_recon: torch.Tensor, video_path: str, audio_path: str, fps: int = 25) -> str:
     with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
@@ -52,7 +53,7 @@ class WarmupCosineScheduler:
     def get_last_lr(self):
         return [self.optimizer.param_groups[0]['lr']]
 
-def extract_latents(dataset, output_path: str, batch_size: int = 128, rank: int = 0, world_size: int = 1):
+def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int = 0, world_size: int = 1):
     """
     Extract motion latents from a dataset using the FLOAT motion autoencoder.
     
@@ -71,9 +72,22 @@ def extract_latents(dataset, output_path: str, batch_size: int = 128, rank: int 
     motion_autoencoder.cuda()
     motion_autoencoder.eval()
 
-    dataloader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=8, pin_memory=True)
+    # Optimize DataLoader for better GPU utilization
+    num_workers = min(8, os.cpu_count())  # Use more workers but cap at CPU count
+    dataloader = DataLoader(
+        dataset, 
+        batch_size=batch_size, 
+        shuffle=False, 
+        num_workers=num_workers, 
+        pin_memory=True,
+        persistent_workers=True,  # Keep workers alive between epochs
+        prefetch_factor=4,  # Prefetch more batches
+        drop_last=False
+    )
+    
     print(f"Rank {rank}: dataset size: {len(dataset)}")
     print(f"Rank {rank}: dataloader size: {len(dataloader)}")
+    print(f"Rank {rank}: using {num_workers} workers with prefetch_factor=4")
 
     # Modify output path to include rank
     output_base, output_ext = os.path.splitext(output_path)
@@ -81,17 +95,106 @@ def extract_latents(dataset, output_path: str, batch_size: int = 128, rank: int 
 
     total_num_frame = 0
     r_s_list = []
+    
+    # Use autocast for potential speedup (if available)
+    try:
+        from torch.cuda.amp import autocast
+        use_amp = True
+    except ImportError:
+        use_amp = False
+    
+    # Reduce save frequency to decrease I/O overhead
+    save_interval = 2000  # Save every 2000 batches instead of 1000
+    
+    # Timing variables
+    total_data_loading_time = 0
+    total_gpu_processing_time = 0
+    total_transfer_time = 0
+    timing_window = 100  # Report timing every N batches
+    
     with torch.no_grad():
-        for idx, frames in tqdm(enumerate(dataloader), desc=f"Rank {rank}"):
+        batch_start_time = time.time()
+        
+        for idx, frames in tqdm(enumerate(dataloader), desc=f"Rank {rank}", total=len(dataloader)):
+            # Measure data loading time
+            data_loading_time = time.time() - batch_start_time
+            total_data_loading_time += data_loading_time
+            
+            # Measure GPU transfer time
+            transfer_start = time.time()
             frames = frames.cuda(non_blocking=True)
-            s_r, _, _ = motion_autoencoder.enc(frames, input_target=None)
-            r_s_lambda = motion_autoencoder.enc.fc(s_r)
-            r_s = motion_autoencoder.dec.direction(r_s_lambda)
+            torch.cuda.synchronize()  # Ensure transfer is complete
+            transfer_time = time.time() - transfer_start
+            total_transfer_time += transfer_time
+            
+            # Measure GPU processing time
+            processing_start = time.time()
+            if use_amp:
+                with autocast():
+                    s_r, _, _ = motion_autoencoder.enc(frames, input_target=None)
+                    r_s_lambda = motion_autoencoder.enc.fc(s_r)
+                    r_s = motion_autoencoder.dec.direction(r_s_lambda)
+            else:
+                s_r, _, _ = motion_autoencoder.enc(frames, input_target=None)
+                r_s_lambda = motion_autoencoder.enc.fc(s_r)
+                r_s = motion_autoencoder.dec.direction(r_s_lambda)
+            
+            torch.cuda.synchronize()  # Ensure processing is complete
+            processing_time = time.time() - processing_start
+            total_gpu_processing_time += processing_time
+            
             r_s_list.append(r_s.detach().cpu())
             total_num_frame += frames.shape[0]
-            if idx % 1000 == 0:
+            
+            # Report timing statistics
+            if idx % timing_window == 0 and idx > 0:
+                avg_data_loading = total_data_loading_time / (idx + 1)
+                avg_gpu_processing = total_gpu_processing_time / (idx + 1)
+                avg_transfer = total_transfer_time / (idx + 1)
+                total_batch_time = avg_data_loading + avg_transfer + avg_gpu_processing
+                
+                print(f"Rank {rank} - Batch {idx}:")
+                print(f"  Data loading: {avg_data_loading*1000:.1f}ms ({avg_data_loading/total_batch_time*100:.1f}%)")
+                print(f"  GPU transfer: {avg_transfer*1000:.1f}ms ({avg_transfer/total_batch_time*100:.1f}%)")
+                print(f"  GPU processing: {avg_gpu_processing*1000:.1f}ms ({avg_gpu_processing/total_batch_time*100:.1f}%)")
+                print(f"  Total per batch: {total_batch_time*1000:.1f}ms")
+                print(f"  Throughput: {batch_size/total_batch_time:.1f} images/sec")
+                
+                # GPU utilization estimate
+                gpu_busy_ratio = avg_gpu_processing / total_batch_time
+                print(f"  GPU busy ratio: {gpu_busy_ratio*100:.1f}%")
+                if gpu_busy_ratio < 0.8:
+                    print(f"  ⚠️  GPU underutilized - bottleneck in data loading!")
+                print()
+            
+            # Less frequent intermediate saves to reduce I/O overhead
+            if idx % save_interval == 0 and idx > 0:
                 print(f"Rank {rank}: Processed {total_num_frame} frames")
                 torch.save(torch.cat(r_s_list, dim=0), rank_output_path)
+            
+            # Memory management - clear cache periodically
+            if idx % 1000 == 0:
+                torch.cuda.empty_cache()
+            
+            # Prepare for next iteration timing
+            batch_start_time = time.time()
+
+    # Final timing report
+    total_batches = len(dataloader)
+    if total_batches > 0:
+        avg_data_loading = total_data_loading_time / total_batches
+        avg_gpu_processing = total_gpu_processing_time / total_batches
+        avg_transfer = total_transfer_time / total_batches
+        total_batch_time = avg_data_loading + avg_transfer + avg_gpu_processing
+        
+        print(f"\nRank {rank} - FINAL TIMING REPORT:")
+        print(f"  Total batches: {total_batches}")
+        print(f"  Avg data loading: {avg_data_loading*1000:.1f}ms ({avg_data_loading/total_batch_time*100:.1f}%)")
+        print(f"  Avg GPU transfer: {avg_transfer*1000:.1f}ms ({avg_transfer/total_batch_time*100:.1f}%)")
+        print(f"  Avg GPU processing: {avg_gpu_processing*1000:.1f}ms ({avg_gpu_processing/total_batch_time*100:.1f}%)")
+        print(f"  Avg total per batch: {total_batch_time*1000:.1f}ms")
+        print(f"  Overall throughput: {batch_size/total_batch_time:.1f} images/sec")
+        print(f"  GPU utilization: {avg_gpu_processing/total_batch_time*100:.1f}%")
 
     r_s = torch.cat(r_s_list, dim=0)
     print(f"Rank {rank}: Final tensor shape: {r_s.shape}")
