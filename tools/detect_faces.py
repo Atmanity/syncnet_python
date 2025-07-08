@@ -23,8 +23,7 @@ def ensure_dir(path: Path):
     return path
 
 # ---------------- worker ------------------------------------------------------
-def worker(gpu_id: int, first_frame_paths, batch: int = 32,
-           json_dir="detections_json", crop_dir="crops"):
+def worker(gpu_id: int, first_frame_paths, output_dir, batch: int = 32):
     os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
 
     app = FaceAnalysis(name="buffalo_l",
@@ -32,8 +31,7 @@ def worker(gpu_id: int, first_frame_paths, batch: int = 32,
                        batch_size=1)
     app.prepare(ctx_id=0, det_size=(640, 640))
 
-    json_dir = ensure_dir(Path(json_dir))
-    crop_dir = ensure_dir(Path(crop_dir))
+    json_dir = ensure_dir(Path(output_dir))
 
     for chunk in tqdm(chunked(first_frame_paths, batch), desc=f"GPU{gpu_id}", position=gpu_id):
         for first_frame_path in chunk:
@@ -67,18 +65,12 @@ def worker(gpu_id: int, first_frame_paths, batch: int = 32,
                 if best_face:
                     f = best_face
 
-                    # ---------- aligned crop (use 5-pt landmarks) -------------
-                    # crop_name_path = f"{Path(first_frame_path).parent.name}.jpg"
-                    # crop = face_align.norm_crop(img, landmark=f.kps)  # <- fixed
-                    # cv2.imwrite(str(crop_dir / crop_name_path), crop)
-
                     # ---------- JSON record ----------------------------------
                     records.append({
                         "bbox":        f.bbox.tolist(),
                         "landmark_68": f.landmark_3d_68[:, :2].tolist(),
                         "gender":      f.sex,
                         "age":         int(f.age),
-                        # "crop_file":   crop_name_path
                     })
 
             (json_dir / f"{Path(first_frame_path).parent.name}.json").write_text(
@@ -94,6 +86,8 @@ def main():
                         help="Directory containing video folders where each folder contains extracted frames")
     parser.add_argument("--video_list", type=str, default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/video_files.txt",
                         help="File containing video IDs without the .mp4 extension")
+    parser.add_argument("--output_dir", type=str, default="./detections_json",
+                        help="Directory to save detection JSON files")
     args = parser.parse_args()
 
     with open(args.video_list, "r") as f:
@@ -120,7 +114,7 @@ def main():
     splits = [first_frame_paths[i::len(gpu_ids)] for i in range(len(gpu_ids))]
 
     set_start_method("spawn", force=True)        # safe with CUDA
-    procs = [Process(target=worker, args=(gpu_id, split))
+    procs = [Process(target=worker, args=(gpu_id, split, args.output_dir))
              for gpu_id, split in zip(gpu_ids, splits)]
     for p in procs:
         p.start()

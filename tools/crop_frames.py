@@ -135,7 +135,7 @@ def pad_to_square(img, pad_color=(0, 0, 0)):
     return padded_img
 
 
-def crop_video_frames(video_id, json_dir, video_dir, output_dir, enlargement_factor):
+def crop_video_frames(video_id, json_dir, video_dir, output_dir, enlargement_factor, max_size):
     """
     Crop all frames from a video using bbox information from JSON file
     
@@ -195,16 +195,22 @@ def crop_video_frames(video_id, json_dir, video_dir, output_dir, enlargement_fac
         # Pad to square if needed (in case bbox wasn't perfectly square due to boundaries)
         square_frame = pad_to_square(cropped_frame)
         
+        # Resize to 512x512 if larger, otherwise keep original size to save disk space
+        h, w = square_frame.shape[:2]
+        if h > max_size or w > max_size:
+            square_frame = cv2.resize(square_frame, (max_size, max_size), interpolation=cv2.INTER_AREA)
+            print(f"Resized {frame_path} to {max_size}x{max_size}")
+        
         # Save cropped frame
         frame_name = Path(frame_path).name
         output_path = output_video_dir / frame_name
         cv2.imwrite(str(output_path), square_frame)
 
 
-def worker(gpu_id, video_ids, json_dir, video_dir, output_dir, enlargement_factor):
+def worker(gpu_id, video_ids, json_dir, video_dir, output_dir, enlargement_factor, max_size=512):
     """Worker function for parallel processing"""
     for video_id in tqdm(video_ids, desc=f"Worker {gpu_id}", position=gpu_id):
-        crop_video_frames(video_id, json_dir, video_dir, output_dir, enlargement_factor)
+        crop_video_frames(video_id, json_dir, video_dir, output_dir, enlargement_factor, max_size)
 
 
 def main():
@@ -221,6 +227,8 @@ def main():
                         help="File containing video IDs to process (one per line)")
     parser.add_argument("--num_workers", type=int, default=32,
                         help="Number of parallel workers")
+    parser.add_argument("--max_size", type=int, default=512,
+                        help="Maximum size of cropped frames (e.g., 512)")
     
     args = parser.parse_args()
     
@@ -239,7 +247,7 @@ def main():
         splits = [video_ids[i::args.num_workers] for i in range(args.num_workers)]
         
         set_start_method("spawn", force=True)
-        procs = [Process(target=worker, args=(i, split, args.json_dir, args.video_dir, args.output_dir, args.enlargement_factor))
+        procs = [Process(target=worker, args=(i, split, args.json_dir, args.video_dir, args.output_dir, args.enlargement_factor, args.max_size))
                  for i, split in enumerate(splits)]
         
         for p in procs:
@@ -248,7 +256,7 @@ def main():
             p.join()
     else:
         # Single worker mode
-        worker(0, video_ids, args.json_dir, args.video_dir, args.output_dir, args.enlargement_factor)
+        worker(0, video_ids, args.json_dir, args.video_dir, args.output_dir, args.enlargement_factor, args.max_size)
     
     print("Cropping completed!")
 
