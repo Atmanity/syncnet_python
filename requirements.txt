@@ -18,3 +18,4 @@ wandb
 loguru
 accelerate
 h5py
+insightface
