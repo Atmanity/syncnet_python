@@ -54,42 +54,21 @@ class HDTFDataset(BaseDataset):
         Index the HDTF dataset by finding all video subdirectories with sufficient frames.
         HDTF dataset structure expected:
         root_dir/
-        │   ├── video1/
-        │   │   ├── chunk_001
-        │   │   │   ├── audio.wav
-        │   │   │   ├── 01.jpg
-        │   │   │   ├── 02.jpg
-        │   │   │   ├── 03.jpg
-        │   │   │   ├── 04.jpg
-        │   │   │   ├── 05.jpg
-        │   │   │   ├── 06.jpg
-        │   │   │   ├── 07.jpg
-        │   │   │   ├── 08.jpg
-        │   │   │   ├── ...
-        │   │   ├── chunk_002
-        │   │   ├── chunk_003
-        │   │   ├── chunk_004
-        │   │   ├── chunk_005
-        │   │   ├── chunk_006
-        │   │   ├── chunk_007
-        │   │   ├── chunk_008
-        │   │   └── ...
-        │   └── video2/
-        │       ├── chunk_001
-        │       │   ├── audio.wav
-        │       │   ├── 01.jpg
-        │       │   ├── 02.jpg
-        │       │   ├── 03.jpg
-        │       │   ├── 04.jpg
-        │       │   ├── 05.jpg
-        │       │   ├── 06.jpg
-        │       │   ├── 07.jpg
-        │       │   ├── 08.jpg
-        │       │   ├── ...
-        │       ├── chunk_002
-        ...
-        │       └── ...
-        └── ...
+           ├── cropped_frames/
+           │   ├── video_id_1/
+           │   │   ├── chunk_001/
+           │   │   │   ├── frame1.jpg
+           │   │   │   ├── frame2.jpg
+           │   │   │   └── ...
+           │   │   ├── chunk_002/
+           │   │   ├── ...
+           │   └── ...
+           └── audios/
+               ├── video_id_1/
+               │   ├── chunk_001.wav
+               │   ├── chunk_002.wav
+               │   ├── ...
+               ├── ...
         """
         all_subdirs = []
         all_identities = []

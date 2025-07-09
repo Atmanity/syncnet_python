@@ -14,62 +14,78 @@ pip install -r requirements.txt
 
 ### 3. For detection (optional)
 pip install onnxruntime-gpu==1.18.0
+
+# Install CUDA runtime
 conda install -c nvidia cuda-runtime=11.8
-#
+
+# Setup CUDA environment
 mkdir -p "$CONDA_PREFIX/etc/conda/activate.d"
 echo 'export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:$LD_LIBRARY_PATH' \
      >  "$CONDA_PREFIX/etc/conda/activate.d/cuda-libs.sh"
 chmod +x "$CONDA_PREFIX/etc/conda/activate.d/cuda-libs.sh"
-#
+
+# Install cuDNN
 conda install -c anaconda cudnn=9.1.1.17
 ```
 
 ### Preparing checkpoints
 
-1. Download checkpoints
+#### 1. Download Checkpoints
 
     Download checkpoints manually from this [google-drive](https://drive.google.com/file/d/1rvWuM12cyvNvBQNCLmG4Fr2L1rpjQBF0/view?usp=sharing).
 
-2. The checkpoints should be organized as follows:
-    ```bash
-    ./checkpoints
-    |-- checkpoints_here
-    |-- float.pth                                       # main model
-    |-- wav2vec2-base-960h/                             # audio encoder
-    |   |-- .gitattributes
-    |   |-- config.json
-    |   |-- feature_extractor_config.json
-    |   |-- model.safetensors
-    |   |-- preprocessor_config.json
-    |   |-- pytorch_model.bin
-    |   |-- README.md
-    |   |-- special_tokens_map.json
-    |   |-- tf_model.h5
-    |   |-- tokenizer_config.json
-    |   '-- vocab.json
-    '-- wav2vec-english-speech-emotion-recognition/     # emotion encoder
-        |-- .gitattributes
-        |-- config.json
-        |-- preprocessor_config.json
-        |-- pytorch_model.bin
-        |-- README.md
-        '-- training_args.bin
-    ```
-   - W2V based models could be found in the links: [wav2vec2-base-960h](https://huggingface.co/facebook/wav2vec2-base-960h) and [wav2vec-english-speech-emotion-recognition](https://huggingface.co/r-f/wav2vec-english-speech-emotion-recognition).
+#### 2. Checkpoint Organization
+
+The checkpoints should be organized as follows:
+```bash
+./checkpoints/
+├── checkpoints_here
+├── float.pth                                       # 🎯 main model
+├── wav2vec2-base-960h/                             # 🎵 audio encoder
+│   ├── .gitattributes
+│   ├── config.json
+│   ├── feature_extractor_config.json
+│   ├── model.safetensors
+│   ├── preprocessor_config.json
+│   ├── pytorch_model.bin
+│   ├── README.md
+│   ├── special_tokens_map.json
+│   ├── tf_model.h5
+│   ├── tokenizer_config.json
+│   └── vocab.json
+└── wav2vec-english-speech-emotion-recognition/     # 😊 emotion encoder
+    ├── .gitattributes
+    ├── config.json
+    ├── preprocessor_config.json
+    ├── pytorch_model.bin
+    ├── README.md
+    └── training_args.bin
+```
 
 
 ### Preparing datasets
 Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/` to your data folder.
 
-The data folder should be organized as follows:
+#### Data Folder Structure
 ```bash
 ./data/
 |-- data_inference.pth            # 64M - inference data
-|-- hdtf_preprocessed.h5          # 2.6G - HDTF dataset
+|-- hallo3_preprocessed.h5        # 25G - Hallo3 dataset
+|-- hdtf_preprocessed.h5          # 3.1G - HDTF dataset
 |-- ravdess_preprocessed.h5       # 415M - RAVDESS dataset
 |-- the-skin-deep_preprocessed.h5 # 1.9G - The Skin Deep dataset
 '-- tfhp_preprocessed.h5          # 2.1G - TFHP dataset
 ```
+
+#### Dataset Sizes
+| Dataset | File Size | Description |
+|---------|-----------|-------------|
+| **Inference Data** | 64M | Pre-processed inference samples |
+| **Hallo3** | 25G | Hallo3 dataset |
+| **HDTF** | 2.6G | High-Definition Talking Face dataset |
+| **RAVDESS** | 415M | Ryerson Audio-Visual Database of Emotional Speech and Song |
+| **The Skin Deep** | 1.9G | The Skin Deep conversation dataset |
+| **TFHP** | 2.1G | Talking Face from a Human Photo dataset |
 
 The hdf5 file structure:
 Each hdf5 file contains the following main groups:
@@ -82,15 +98,15 @@ Each hdf5 file contains the following main groups:
 │   │   └── ...
 │   ├── HDTF (nested by actor):
 │   │   ├── RD_Radio10_000/
-│   │   │   ├── chunk_000     # Motion latents (shape: [60, motion_dim])
+│   │   │   ├── chunk_000       # Motion latents (shape: [60, motion_dim])
 │   │   │   ├── chunk_001
 │   │   │   └── ...
 │   │   └── RD_Radio11_000/
 │   │       └── ...
 │   ├── The Skin Deep (nested by video):
 │   │   ├── video_000/
-│   │   │   ├── listener_8     # Motion latents (shape: [num_frames, motion_dim])
-│   │   │   │   ├── chunk_000  # Motion latents (shape: [60, motion_dim])
+│   │   │   ├── listener_8      # Motion latents (shape: [num_frames, motion_dim])
+│   │   │   │   ├── chunk_000   # Motion latents (shape: [60, motion_dim])
 │   │   │   │   ├── chunk_001
 │   │   │   │   └── ...
 │   │   │   ├── listener_9
@@ -98,92 +114,120 @@ Each hdf5 file contains the following main groups:
 │   │   └── video_001/
 │   │       ├── listener_1
 │   │       └── ...
-│   └── TFHP (nested by sample/subdir):
-│       ├── video_id1/
-│       │   ├── subdir_1/
-│       │   │   ├── chunk_000  # Motion latents (shape: [60, motion_dim])
-│       │   │   ├── chunk_001
-│       │   │   └── ...
-│       │   └── subdir_2/
-│       │       └── ...
-│       └── video_id2/
-│           └── ...
-├── audio/                      # Normalized audio data (same structure as r_s)
+│   │
+│   ├── TFHP (nested by sample/subdir):
+│   │   ├── video_id1/
+│   │   │   ├── subdir_1/
+│   │   │   │   ├── chunk_000   # Motion latents (shape: [60, motion_dim])
+│   │   │   │   ├── chunk_001
+│   │   │   │   └── ...
+│   │   │   └── subdir_2/
+│   │   │       └── ...
+│   │   └── video_id2/
+│   │       └── ...
+│   │
+│   └── Hallo3 (flat):
+│       ├── sample_id_1         # Motion latents (shape: [num_frames, motion_dim])
+│       ├── sample_id_2
+│       └── ...
+│
+├── audio/                      # 🎵 Normalized audio data (same structure as r_s)
 │                               # Audio shape: [num_audio_samples] for full sequences, [audio_samples_per_chunk] for chunks
 └── metadata/                   # Metadata for each sample (same structure as r_s)
     └── */                     # Groups containing metadata attributes
         └── num_frame          # Number of frames in the video chunk (Unused)
 ```
 
-**Notes:**
-- All data is stored in half precision (float16) with gzip compression
-- RAVDESS: sample_id format is `Actor_XX_video-name` (flat structure)
-- HDTF: sample_id format is `video_id/chunk_XXX` (nested: actor → chunks)
-- The Skin Deep: sample_id format is `video_XXX/listener_XXX/chunk_XXX` (nested: video_listener → chunks)
-- TFHP: sample_id format is `video_id/subdir/chunk_XXX` (nested: sample → subdir → chunks)
-- Audio sample rate: 16kHz, processed through wav2vec2 feature extractor
+### Notes
+- **Storage:** All data is stored in half precision (float16) with gzip compression
+- **Audio:** Sample rate: 16kHz, processed through wav2vec2 feature extractor
 
-We used following scripts to prepare the hdf5 files. (Note that you may need to modify the paths in these scripts according to your specific setup)
+### Sample ID Formats
+| Dataset | Structure | Sample ID Format |
+|---------|-----------|------------------|
+| **RAVDESS** | Flat | `Actor_XX_video-name` |
+| **HDTF** | Nested (actor → chunks) | `video_id/chunk_XXX` |
+| **The Skin Deep** | Nested (video → listener → chunks) | `video_XXX/listener_XXX/chunk_XXX` |
+| **TFHP** | Nested (sample → subdir → chunks) | `video_id/subdir/chunk_XXX` |
+| **Hallo3** | Flat | `sample_id` |
 
-- RAVDESS dataset
-```bash
-bash scripts/parallel_preprocess_RAVDESS.sh
-```
+### Dataset Preprocessing Scripts
+> **Note:** You may need to modify paths in these scripts according to your specific setup
 
-- HDTF dataset
-```bash
-```
-
-- The Skin Deep dataset
-```bash
-bash scripts/parallel_preprocess_the-skin-deep.sh
-```
-
-- Hallo3 dataset
+| Dataset | Preprocessing Script |
+|---------|---------------------|
+| **RAVDESS** | `bash scripts/parallel_preprocess_RAVDESS.sh` |
+| **HDTF** | `bash scripts/parallel_preprocess_HDTF.sh` |
+| **The Skin Deep** | `bash scripts/parallel_preprocess_the-skin-deep.sh` |
+| **Hallo3** | `bash scripts/parallel_preprocess_hallo3.sh` |
 
 ## Training
-1. Configure your training parameters in `scripts/train_multigpu.sh`:
-   - Set `gpus` to specify which GPUs to use (e.g., `gpus=0,1` or `gpus=3,4`)
-   - Adjust `epoch`, `batch_size`, `lr`, `gamma`, and `gc` as needed
-   - Update the `data_root_dir` to your local data folder location
 
-2. Run the training script:
-```
+### 1. Configure Training Parameters
+Edit `scripts/train_multigpu.sh` to set your training configuration:
+
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `gpus` | GPU IDs to use | `gpus=0,1` or `gpus=3,4` |
+| `epoch` | Number of training epochs | `epoch=100` |
+| `batch_size` | Batch size per GPU | `batch_size=32` |
+| `lr` | Learning rate | `lr=1e-4` |
+| `gc` | Gradient clipping threshold | `gc=1.0` |
+| `data_root_dir` | Path to your data folder | `/path/to/your/data/` |
+
+### 2. Start Training
+```bash
 bash scripts/train_multigpu.sh
 ```
 
 ## Inference
+
+### Basic Usage
 ```bash
 python generate.py \
-    --ref_path assets/sam_altman.webp \ 
+    --ref_path assets/sam_altman.webp \
     --aud_path assets/aud-sample-vs-1.wav \
-    --seed  15 \ 
+    --seed 15 \
     --a_cfg_scale 2 \
     --e_cfg_scale 1 \
     --ckpt_path ./checkpoints/float.pth
 ```
 
+### Parameters
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `--ref_path` | Path to reference image | Required |
+| `--aud_path` | Path to audio file | Required |
+| `--seed` | Random seed for reproducibility | `42` |
+| `--a_cfg_scale` | Audio classifier-free guidance scale | `2` |
+| `--e_cfg_scale` | Emotion classifier-free guidance scale | `1` |
+| `--ckpt_path` | Path to model checkpoint | Required |
+
 ## Tools
-We keep utility scripts in the `tools/` directory. Note that you may need to modify the paths in these scripts according to your specific setup.
 
-- Test datasets
-```bash
-PYTHONPATH=./ python tools/test_datasets.py
-```
+We keep utility scripts in the `tools/` directory. 
 
-- Visualize datasets
+> **Note:** You may need to modify paths in these scripts according to your specific setup.
+
+### Dataset Tools
+
+| Tool | Description | Command |
+|------|-------------|---------|
+| **Test Datasets** | Validate dataset loading and structure | `PYTHONPATH=./ python tools/test_datasets.py` |
+| **Visualize Datasets** | Validate and visualize dataset contents | `PYTHONPATH=./ python tools/validate_dataset.py [DATASET]` |
+
+**Dataset Visualization Examples:**
 ```bash
+# Validate individual datasets
 PYTHONPATH=./ python tools/validate_dataset.py RAVDESS
 PYTHONPATH=./ python tools/validate_dataset.py HDTF
+PYTHONPATH=./ python tools/validate_dataset.py Hallo3
 PYTHONPATH=./ python tools/validate_dataset.py TFHP
 ```
 
-- Test reconstruction quality of the motion autoencoder
-```bash
-PYTHONPATH=./ python tools/test_reconstruction.py
-```
+### Model Tools
 
-- Prepare inference data for intermediate visualization during training
-```bash
-PYTHONPATH=./ python tools/prepare_inference_sample.py
-```
+| Tool | Description | Command |
+|------|-------------|---------|
+| **Test Reconstruction** | Test motion autoencoder reconstruction quality | `PYTHONPATH=./ python tools/test_reconstruction.py` |
+| **Prepare Inference Data** | Prepare data for intermediate visualization during training | `PYTHONPATH=./ python tools/prepare_inference_sample.py` |

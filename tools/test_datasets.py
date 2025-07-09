@@ -30,7 +30,7 @@ def test_dataset(dataset_name):
 
     # Create datasets with dummy path for testing initialization
     train_dataset = build_dataset(
-        root_dir="./",
+        root_dir="./data/",
         dataset_names=[dataset_name],
         window_size=60,
         transform=transform,
@@ -58,6 +58,8 @@ if __name__ == "__main__":
     test_dataset("HDTF")
     print()
     test_dataset("TFHP")
+    print()
+    test_dataset("Hallo3")
 
     print()
     print("All tests completed!")
