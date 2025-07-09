@@ -85,7 +85,7 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 | **HDTF** | 2.6G | High-Definition Talking Face dataset |
 | **RAVDESS** | 415M | Ryerson Audio-Visual Database of Emotional Speech and Song |
 | **The Skin Deep** | 1.9G | The Skin Deep conversation dataset |
-| **TFHP** | 2.1G | Talking Face from a Human Photo dataset |
+| **TFHP** | 2.1G | Talking Face with Head Poses dataset |
 
 The hdf5 file structure:
 Each hdf5 file contains the following main groups:
@@ -146,7 +146,7 @@ Each hdf5 file contains the following main groups:
 | Dataset | Structure | Sample ID Format |
 |---------|-----------|------------------|
 | **RAVDESS** | Flat | `Actor_XX_video-name` |
-| **HDTF** | Nested (actor → chunks) | `video_id/chunk_XXX` |
+| **HDTF** | Nested (video_id → chunks) | `video_id/chunk_XXX` |
 | **The Skin Deep** | Nested (video → listener → chunks) | `video_XXX/listener_XXX/chunk_XXX` |
 | **TFHP** | Nested (sample → subdir → chunks) | `video_id/subdir/chunk_XXX` |
 | **Hallo3** | Flat | `sample_id` |
