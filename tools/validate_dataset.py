@@ -53,7 +53,7 @@ def save_video_with_audio(vid_tensor: torch.Tensor, video_path: str, audio_tenso
         command = "ffmpeg -i {} -i {} -c:v copy -c:a aac {} -y".format(
             temp_video_path, temp_audio_path, video_path)
         print(f"ffmpeg command: {command}")
-        
+
         result = subprocess.run(command, shell=True, capture_output=True, text=True)
         if result.returncode != 0:
             print(f"ffmpeg failed with return code {result.returncode}")
@@ -108,7 +108,7 @@ def main(args):
         split=args.split,
     )
     # random select 5 indicies from the dataset
-    idx_list = random.sample(range(len(dataset)), 5)
+    idx_list = random.sample(range(len(dataset)), 50)
 
     os.makedirs(args.output, exist_ok=True)
     for idx in idx_list:

@@ -1,220 +1,145 @@
-"""
-This script processes and crops video clips from the HDTF dataset. It takes pre-downloaded & clippedvideo clips
-and applies the appropriate cropping based on metadata files to extract around face regions.
-
-The script processes clips from three subsets: RD (Read), WDA (Weak Head Pose), and WRA (Wide Range of Head Pose).
-Some clips may be discarded for the following reasons:
-- they do not contain valid cropping information in the metadata
-- the video resolution doesn't match the expected format
-- cropping operations fail due to file corruption or format issues
-
-Usage:
-```
-$ python prepare_HDTF.py --metadata_dir HDTF_dataset --clip_dir HDTF_dataset/clips --output_dir /tmp/data/hdtf_processed --num_workers 8
-```
-
-Requirements:
-- ffmpeg and ffprobe must be installed and available in PATH
-- tqdm library for progress tracking
-- Input video clips should already be downloaded and organized in the clip_dir
-"""
-
-
-import os
-import argparse
-from typing import List, Dict
-from multiprocessing import Pool
-import subprocess
-from subprocess import Popen, PIPE
-from urllib import parse
-
+from pathlib import Path
+import torch
+import torchaudio
+from transformers import Wav2Vec2FeatureExtractor
+import h5py
 from tqdm import tqdm
+import numpy as np
+import os
 
-
-subsets = ["RD", "WDA", "WRA"]
-
-
-def process_hdtf(
-    metadata_dir: os.PathLike,
-    clip_dir: os.PathLike,
-    output_dir: os.PathLike,
-    num_workers: int,
-    **process_video_kwargs
+def save_preprocessed_data_hdf5(
+    root_dir: str,
+    r_s_path: str,
+    hdf5_path: str,
+    fps: int = 25,
+    audio_sample_rate: int = 16000,
+    window_size: int = 60,
 ):
-    os.makedirs(output_dir, exist_ok=True)
-    for subset in subsets:
-        os.makedirs(os.path.join(output_dir, subset), exist_ok=True)
+    """
+    Save all preprocessed data to a single HDF5 file with half precision and compression
+    """
+    # Load the precomputed latents
+    r_s_all = torch.load(r_s_path)
+    print(f"Loaded latents with shape: {r_s_all.shape}")
 
-    process_queue = construct_process_queue(metadata_dir)
-    task_kwargs = [dict(
-        video_data=vd,
-        clip_dir=clip_dir,
-        output_dir=output_dir,
-        **process_video_kwargs,
-     ) for vd in process_queue]
-    pool = Pool(processes=num_workers)
-    tqdm_kwargs = dict(total=len(task_kwargs), desc=f'Downloading videos into {output_dir} (note: without sound)')
+    # Index all image paths to create mapping
+    video_dirs = []
+    img_paths = []
+    for video_dir in sorted(Path(root_dir).iterdir()):
+        if video_dir.is_dir():
+            video_dirs.append(video_dir)
+            for img_path in sorted(video_dir.glob('*.jpg')):
+                img_paths.append(img_path)
 
-    for _ in tqdm(pool.imap_unordered(task_proxy, task_kwargs), **tqdm_kwargs):
-        pass
+    imgpath_to_idx = {img_path: idx for idx, img_path in enumerate(img_paths)}
+    print(f"Indexed {len(img_paths)} image paths")
 
-    print('Download is finished, you can now (optionally) delete the following directories, since they are not needed anymore and occupy a lot of space:')
-    print(' -', os.path.join(output_dir, '_videos_raw'))
+    assert len(img_paths) == r_s_all.shape[0], f"Number of image paths {len(img_paths)} does not match number of latents {r_s_all.shape[0]}"
 
+    wav2vec_preprocessor = Wav2Vec2FeatureExtractor.from_pretrained("checkpoints/wav2vec2-base-960h/", local_files_only=True)
 
-def construct_process_queue(metadata_dir: os.PathLike) -> List[Dict]:
-    process_queue = []
+    with h5py.File(hdf5_path, 'w') as f:
+        # Create groups for different data types
+        r_s_group = f.create_group('r_s')
+        audio_group = f.create_group('audio')
+        metadata_group = f.create_group('metadata')
 
-    for subset in subsets:
-        video_urls = read_file_as_space_separated_data(os.path.join(metadata_dir, f'{subset}_video_url.txt'))
-        crops = read_file_as_space_separated_data(os.path.join(metadata_dir, f'{subset}_crop_wh.txt'))
-        intervals = read_file_as_space_separated_data(os.path.join(metadata_dir, f'{subset}_annotion_time.txt'))
-        resolutions = read_file_as_space_separated_data(os.path.join(metadata_dir, f'{subset}_resolution.txt'))
+        print(f"Processing {len(img_paths)} image paths...")
 
-        for video_name, (video_url,) in video_urls.items():
-            if not f'{video_name}.mp4' in intervals:
-                print(f'Entire {subset}/{video_name} does not contain any clip intervals, hence is broken. Discarding it.')
+        for video_dir in tqdm(video_dirs):
+            print(f"Processing {video_dir}")
+
+            # Look for audio file in the listener directory or video directory
+            audio_path = video_dir.parent.parent / "audios" / f'{video_dir.name}.wav'
+            if not os.path.isfile(audio_path):
+                print(f"Warning: No audio file found for {video_dir}, skipping...")
                 continue
 
-            if not f'{video_name}.mp4' in resolutions or len(resolutions[f'{video_name}.mp4']) > 1:
-                print(f'Entire {subset}/{video_name} does not contain the resolution (or it is in a bad format), hence is broken. Discarding it.')
+            try:
+                audio, _ = torchaudio.load(audio_path)
+                # Normalize before extracting audio segment
+                audio = wav2vec_preprocessor(audio, sampling_rate=audio_sample_rate, return_tensors='pt').input_values[0]
+            except Exception as e:
+                print(f"Error loading audio for {video_dir}: {e}, skipping...")
                 continue
 
-            all_clips_intervals = [x.split('-') for x in intervals[f'{video_name}.mp4']]
-            clips_crops = []
-            clips_intervals = []
+            frame_list = sorted(video_dir.glob('*.jpg'))
+            num_frame = len(frame_list)
 
-            for clip_idx, clip_interval in enumerate(all_clips_intervals):
-                clip_name = f'{video_name}_{clip_idx}.mp4'
-                if not clip_name in crops:
-                    print(f'Clip {subset}/{clip_name} is not present in crops, hence is broken. Discarding it.')
+            try:
+                video_rs = torch.stack([r_s_all[imgpath_to_idx[img_path]] for img_path in frame_list])
+            except KeyError as e:
+                print(f"Error: Frame not found in latents for {video_dir}: {e}")
+                continue
+
+            sample_id = video_dir.name
+
+            # Use the entire audio for the video
+            # Calculate expected audio length based on number of frames
+            expected_audio_length = int((num_frame / fps) * audio_sample_rate)
+
+            if expected_audio_length > audio.shape[1]:
+                print(f"Warning: Audio too short for {video_dir} (expected {expected_audio_length}, got {audio.shape[1]}), using available audio...")
+                audio_chunk = audio
+            else:
+                audio_chunk = audio[:, :expected_audio_length]
+
+            num_chunks = num_frame // window_size
+            for i in range(num_chunks):
+                if int((i + 1) * window_size * audio_sample_rate / fps) > audio_chunk.shape[1]:
+                    print(f"Warning: Audio too short for {video_dir} (expected {int((i + 1) * window_size * audio_sample_rate / fps)}, got {audio.shape[1]}), using available audio...")
                     continue
-                clips_crops.append(crops[clip_name])
-                clips_intervals.append(clip_interval)
 
-            clips_crops = [list(map(int, cs)) for cs in clips_crops]
+                chunk_id = f"{sample_id}/chunk_{i:03d}"
+                chunk_rs = video_rs[i * window_size : (i + 1) * window_size]
+                print(f"Chunk {chunk_id} has shape {chunk_rs.shape}")
+                r_s_group.create_dataset(
+                    chunk_id,
+                    data=chunk_rs.cpu().numpy().astype(np.float16),
+                    compression='gzip',
+                    compression_opts=6
+                )
+                audio_group.create_dataset(
+                    chunk_id,
+                    data=audio_chunk[:, int(i * window_size * audio_sample_rate / fps) : int((i + 1) * window_size * audio_sample_rate / fps)].cpu().numpy().astype(np.float16),
+                    compression='gzip',
+                    compression_opts=6
+                )
+                meta_group = metadata_group.create_group(chunk_id)
+                meta_group.attrs.update({
+                    'num_frame': window_size,
+                    'video_id': video_dir.name,
+                    'audio_path': str(audio_path)
+                })
 
-            if len(clips_crops) == 0:
-                print(f'Entire {subset}/{video_name} does not contain any crops, hence is broken. Discarding it.')
-                continue
-
-            assert len(clips_intervals) == len(clips_crops)
-            assert set([len(vi) for vi in clips_intervals]) == {2}, f"Broken time interval, {clips_intervals}"
-            assert set([len(vc) for vc in clips_crops]) == {4}, f"Broken crops, {clips_crops}"
-            assert all([vc[1] == vc[3] for vc in clips_crops]), f'Some crops are not square, {clips_crops}'
-
-            process_queue.append({
-                'name': f'{subset}_{video_name}',
-                'id': parse.parse_qs(parse.urlparse(video_url).query)['v'][0],
-                'intervals': clips_intervals,
-                'crops': clips_crops,
-                'resolution': int(resolutions[f'{video_name}.mp4'][0])
-            })
-
-    return process_queue
-
-
-def task_proxy(kwargs):
-    return process_video(**kwargs)
-
-
-def process_video(video_data: Dict, clip_dir: str, output_dir: str):
-    """
-    Downloads the video and cuts/crops it into several ones according to the provided time intervals
-    """
-    for clip_idx in range(len(video_data['intervals'])):
-        group = video_data['name'].split('_')[0]
-        clip_name = f'{video_data["name"]}_{clip_idx:03d}'
-        clip_path = os.path.join(clip_dir, group, clip_name + '.mp4')
-        output_path = os.path.join(output_dir, group, clip_name + '.mp4')
-
-        video_resolution = get_video_resolution(clip_path)
-        if video_resolution != video_data['resolution']:
-            # print(f"Downloaded resolution is not correct for {video_data['name']}: {video_resolution} vs {video_data['resolution']}. Discarding this video.")
-            print(f"crop: {video_data['crops'][clip_idx]}")
-            assert video_data["resolution"] % video_resolution == 0, f"Resolution is not divisible by {video_resolution}"
-            x_new = int(video_data['crops'][clip_idx][0] * video_resolution / video_data['resolution'])
-            w_new = int(video_data['crops'][clip_idx][1] * video_resolution / video_data['resolution'])
-            y_new = int(video_data['crops'][clip_idx][2] * video_resolution / video_data['resolution'])
-            h_new = int(video_data['crops'][clip_idx][3] * video_resolution / video_data['resolution'])
-            video_data['crops'][clip_idx] = [x_new, w_new, y_new, h_new]
-            print(f"crop updated: {video_data['crops'][clip_idx]}")
-        else:
-            print(f"Downloaded resolution is correct for {video_data['name']}: {video_resolution} vs {video_data['resolution']}.")
-
-        crop_success = crop_video(clip_path, output_path, video_data['crops'][clip_idx])
-
-        if not crop_success:
-            print(f'Failed to crop clip #{clip_idx}', video_data)
-            continue
-
-
-def read_file_as_space_separated_data(filepath: os.PathLike) -> Dict:
-    """
-    Reads a file as a space-separated dataframe, where the first column is the index
-    """
-    with open(filepath, 'r') as f:
-        lines = f.read().splitlines()
-        lines = [[v.strip() for v in l.strip().split(' ')] for l in lines]
-        data = {l[0]: l[1:] for l in lines}
-
-    return data
-
-
-def get_video_resolution(video_path: os.PathLike) -> int:
-    command = ' '.join([
-        "ffprobe",
-        "-v", "error",
-        "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0",
-        video_path
-    ])
-
-    process = Popen(command, stdout=PIPE, shell=True)
-    (output, err) = process.communicate()
-    return_code = process.wait()
-    success = return_code == 0
-
-    if not success:
-        print('Command failed:', command)
-        return -1
-
-    return int(output)
-
-def crop_video(clipped_video_path, output_path, crop: List[int]):
-    # if os.path.isfile(output_path): return True # File already exists
-
-    x, out_w, y, out_h = crop
-
-    command = ' '.join([
-        "ffmpeg", "-i", clipped_video_path,
-        "-strict", "-2", # Some legacy arguments
-        "-loglevel", "quiet", # Verbosity arguments
-        "-qscale", "0", # Preserve the quality
-        "-y", # Overwrite if the file exists
-        "-filter:v", f'"crop={out_w}:{out_h}:{x}:{y}"', # Crop arguments
-        output_path
-    ])
-
-    return_code = subprocess.call(command, shell=True)
-    success = return_code == 0
-
-    if not success:
-        print('Command failed:', command)
-
-    return success
+    print(f"Successfully processed data!")
+    print(f"Saved to: {hdf5_path}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Download HDTF dataset")
-    parser.add_argument('-m', '--metadata_dir', type=str, default='HDTF_dataset', help='Path to the directory with the dataset')
-    parser.add_argument('-c', '--clip_dir', type=str, default='HDTF_dataset/clips', help='Path to the directory to save the clips')
-    parser.add_argument('-o', '--output_dir', type=str, help='Where to save the videos?')
-    parser.add_argument('-w', '--num_workers', type=int, default=8, help='Number of workers for downloading')
+    import argparse
+
+    parser = argparse.ArgumentParser(description='Create HDF5 file from The Skin Deep dataset and pre-saved latents')
+    parser.add_argument('--root_dir', type=str, default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/cropped_frames",
+                        help='Root directory of the dataset')
+    parser.add_argument('--r_s_path', type=str, default="HDTF_latents_newdet.pth",
+                        help='Path to precomputed latents file')
+    parser.add_argument('--h5_path', type=str, default="HDTF_preprocessed_newdet.h5",
+                        help='Output HDF5 file path')
+    parser.add_argument('--fps', type=int, default=25,
+                        help='Frames per second')
+    parser.add_argument('--audio_sample_rate', type=int, default=16000,
+                        help='Audio sample rate')
+    parser.add_argument('--window_size', type=int, default=60,
+                        help='Window size in frames')
+
     args = parser.parse_args()
 
-    process_hdtf(
-        args.metadata_dir,
-        args.clip_dir,
-        args.output_dir,
-        args.num_workers,
+    save_preprocessed_data_hdf5(
+        root_dir=args.root_dir,
+        r_s_path=args.r_s_path,
+        hdf5_path=args.h5_path,
+        fps=args.fps,
+        audio_sample_rate=args.audio_sample_rate,
+        window_size=args.window_size,
     )

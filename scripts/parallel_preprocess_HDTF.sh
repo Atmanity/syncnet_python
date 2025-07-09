@@ -1,14 +1,15 @@
 #!/bin/bash
 
 # Parallel preprocessing script for HDTF dataset
-# Usage: ./scripts/parallel_preprocess_HDTF.sh [gpu_list] [root_dir] [output_name] [batch_size] [filelist_path]
+# Usage: ./scripts/parallel_preprocess_HDTF.sh [gpu_list] [root_dir] [batch_size] [latents_output_name] [h5_output_name]
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
 ROOT_DIR=${2:-"/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/"}
-OUTPUT_NAME=${3:-"HDTF_latents_newdet.pth"}
-BATCH_SIZE=${4:-128} # 128 for a2, 64 for a1
+BATCH_SIZE=${3:-32} # 128 for a2, 64 for a1
 JSON_DIR="./detections_json_HDTF"
+LATENTS_OUTPUT_NAME=${4:-"HDTF_latents_newdet.pth"}
+H5_OUTPUT_NAME=${5:-"HDTF_preprocessed_newdet.h5"}
 
 # Parse GPU list into array
 IFS=',' read -ra GPU_ARRAY <<< "$GPU_LIST"
@@ -16,9 +17,10 @@ NUM_GPUS=${#GPU_ARRAY[@]}
 
 echo "Starting parallel preprocessing with $NUM_GPUS GPUs: ${GPU_ARRAY[*]}"
 echo "Root directory: $ROOT_DIR"
-echo "Output name: $OUTPUT_NAME"
+echo "Latents output name: $LATENTS_OUTPUT_NAME"
+echo "H5 output name: $H5_OUTPUT_NAME"
 echo "Batch size: $BATCH_SIZE"
-echo "File list path: ${FILELIST_PATH:-"None (will scan filesystem)"}"
+echo "File list path: $JSON_DIR"
 
 python tools/detect_faces.py \
     --gpu_ids ${GPU_ARRAY[@]} \
@@ -52,7 +54,7 @@ for ((i=0; i<$NUM_GPUS; i++)); do
         --rank $rank \
         --world_size $NUM_GPUS \
         --root_dir "${ROOT_DIR}" \
-        --output_path "$OUTPUT_NAME" \
+        --output_path "$LATENTS_OUTPUT_NAME" \
         --batch_size $BATCH_SIZE &
 
     # Store the process ID
@@ -79,8 +81,24 @@ echo "All preprocessing completed. Concatenating results..."
 
 # Concatenate the results
 python tools/concatenate_latents.py \
-    --output_name "$OUTPUT_NAME" \
+    --output_name "$LATENTS_OUTPUT_NAME" \
     --num_gpus $NUM_GPUS
 
 echo "Parallel preprocessing and concatenation completed!"
 echo "Final output saved to: $OUTPUT_NAME"
+
+# Create final h5py dataset file from concatenated latents
+echo "Creating h5py dataset file..."
+python tools/prepare_HDTF.py \
+    --root_dir "$ROOT_DIR/cropped_frames" \
+    --r_s_path "$LATENTS_OUTPUT_NAME" \
+    --h5_path "$H5_OUTPUT_NAME" \
+    --fps 25 \
+    --audio_sample_rate 16000
+
+if [ $? -eq 0 ]; then
+    echo "H5py dataset file created successfully"
+else
+    echo "Failed to create h5py dataset file"
+    exit 1
+fi
