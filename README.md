@@ -169,8 +169,8 @@ Edit `scripts/train_multigpu.sh` to set your training configuration:
 | Parameter | Description | Example |
 |-----------|-------------|---------|
 | `gpus` | GPU IDs to use | `gpus=0,1` or `gpus=3,4` |
-| `epoch` | Number of training epochs | `epoch=100` |
-| `batch_size` | Batch size per GPU | `batch_size=32` |
+| `epoch` | Number of training epochs | `epoch=350` |
+| `batch_size` | Total batch size (will be divided by the number of GPUs) | `batch_size=128` |
 | `lr` | Learning rate | `lr=1e-4` |
 | `gc` | Gradient clipping threshold | `gc=1.0` |
 | `data_root_dir` | Path to your data folder | `/path/to/your/data/` |
