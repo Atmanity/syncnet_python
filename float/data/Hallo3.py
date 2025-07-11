@@ -98,8 +98,13 @@ class Hallo3Dataset(BaseDataset):
             r_s = torch.from_numpy(r_s).float()
 
         num_frame = r_s.shape[0]
-        max_frame_num = num_frame - self.window_size - 1 # -1 because the last frame audio may be shorter than the window size
-        start_frame_num = random.randint(0, max_frame_num)
+        if num_frame <= self.window_size + 2:
+            start_frame_num = 0
+        else:
+            max_frame_num = num_frame - self.window_size - 1 # -1 because the last frame audio may be shorter than the window size
+            start_frame_num = random.randint(0, max_frame_num)
+
+        original_audio_length = audio.shape[0]
 
         # Extract video window
         r_s = r_s[start_frame_num : start_frame_num + self.window_size]
@@ -107,7 +112,7 @@ class Hallo3Dataset(BaseDataset):
         start_sample = int(start_frame_num / self.fps * self.audio_sample_rate)
         end_sample = start_sample + int((self.window_size / self.fps) * self.audio_sample_rate)
         audio = audio[start_sample:end_sample]
-        assert audio.shape[0] == int(self.window_size / self.fps * self.audio_sample_rate), f"sample_id: {sample_id}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
+        assert audio.shape[0] == int(self.window_size / self.fps * self.audio_sample_rate), f"sample_id: {sample_id}, num_frame: {num_frame}, start_frame_num: {start_frame_num}, original_audio_length: {original_audio_length}, start_sample: {start_sample}, end_sample: {end_sample}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
         if self.audio_transform:
             audio = self.audio_transform(audio)
@@ -117,6 +122,7 @@ class Hallo3Dataset(BaseDataset):
             'audio': audio,
             'metadata': {
                 'num_frame': r_s.shape[0],
+                # 'video_id': sample_id,
             }
         }
         return item
