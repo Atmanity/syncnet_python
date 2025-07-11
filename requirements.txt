@@ -19,3 +19,4 @@ loguru
 accelerate
 h5py
 insightface
+lightgbm
