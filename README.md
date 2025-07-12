@@ -70,7 +70,8 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 ```bash
 ./data/
 |-- data_inference.pth            # 64M - inference data
-|-- hallo3_preprocessed.h5        # 25G - Hallo3 dataset
+|-- hallo3_preprocessed.h5        # 23G - Hallo3 dataset
+|-- hallo3_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.7.csv # 221K - Hallo3 list of pseudo-labeled clean video ids 
 |-- hdtf_preprocessed.h5          # 3.1G - HDTF dataset
 |-- ravdess_preprocessed.h5       # 415M - RAVDESS dataset
 |-- the-skin-deep_preprocessed.h5 # 1.9G - The Skin Deep dataset

@@ -3,7 +3,7 @@ import os
 import statistics
 from tqdm import tqdm
 
-def copy_group_structure_with_filter(source_group, target_group, short_samples, group_name=""):
+def copy_group_structure_with_filter(source_group, target_group, short_samples, mismatched_samples, group_name=""):
     """Copy HDF5 group structure, filtering out samples shorter than 60 frames"""
     
     for key in source_group.keys():
@@ -18,12 +18,15 @@ def copy_group_structure_with_filter(source_group, target_group, short_samples, 
                 new_group.attrs[attr_name] = attr_value
             
             # Recursively copy contents
-            copy_group_structure_with_filter(item, new_group, short_samples, key)
+            copy_group_structure_with_filter(item, new_group, short_samples, mismatched_samples, key)
             
         elif isinstance(item, h5py.Dataset):
             # Check if this sample should be skipped
             if key in short_samples:
                 print(f"Skipping short sample: {group_name}/{key}")
+                continue
+            elif key in mismatched_samples:
+                print(f"Skipping mismatched sample: {group_name}/{key}")
                 continue
             else:
                 print(f"Copying sample: {group_name}/{key}, shape: {item.shape}")
@@ -44,6 +47,7 @@ def filter_hdf5_file(input_file, output_file, min_frames=60, min_audio_samples=3
     
     # First pass: identify short samples from both r_s and audio groups
     short_samples = set()
+    mismatched_samples = set()
     
     with h5py.File(input_file, 'r') as source:
         # Check frame count from r_s group
@@ -61,6 +65,9 @@ def filter_hdf5_file(input_file, output_file, min_frames=60, min_audio_samples=3
                 if audio_length < min_audio_samples:
                     short_samples.add(sample_id)
                     print(f"Marking short sample (audio): {sample_id}, audio length: {audio_length}")
+            
+            if (num_frames - 1) * 16000 / 25 > audio_length:
+                mismatched_samples.add(sample_id)
     
     print(f"Found {len(short_samples)} short samples to filter out")
     
@@ -84,7 +91,7 @@ def filter_hdf5_file(input_file, output_file, min_frames=60, min_audio_samples=3
                     
                     # Apply filtering to all groups (audio, r_s, metadata, etc.)
                     print(f"Processing group: {key}")
-                    copy_group_structure_with_filter(item, new_group, short_samples, key)
+                    copy_group_structure_with_filter(item, new_group, short_samples, mismatched_samples, key)
                 
                 elif isinstance(item, h5py.Dataset):
                     # Copy dataset directly

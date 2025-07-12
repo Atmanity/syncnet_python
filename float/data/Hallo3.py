@@ -31,8 +31,12 @@ class Hallo3Dataset(BaseDataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to the wav2vec model
+            video_ids (list): List of video ids to use
         """
         self.hdf5_path = Path(root_dir) / 'hallo3_preprocessed.h5'
+        pseudo_label_path = Path(root_dir) / 'hallo3_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.7.csv'
+        video_ids = [line.split(",")[0].strip() for line in open(pseudo_label_path, "r").readlines()[1:]]
+        self.video_ids = video_ids
         super().__init__(
             root_dir,
             window_size,
@@ -55,7 +59,7 @@ class Hallo3Dataset(BaseDataset):
            │   ├── video_id_1/
            │   │   ├── frame1.jpg
            │   │   ├── frame2.jpg
-           │   │   ├── ... 
+           │   │   ├── ...
            │   │   └── ...
            │   └── ...
            └── audios/
@@ -63,10 +67,17 @@ class Hallo3Dataset(BaseDataset):
                ├── video_id_2.wav
                ├── ...
         """
-        all_subdirs = []
-        with h5py.File(self.hdf5_path, 'r') as f:
-            for sample_id in f['r_s'].keys():
-                all_subdirs.append(f"{sample_id}")
+        if self.video_ids is None:
+            all_subdirs = []
+            with h5py.File(self.hdf5_path, 'r') as f:
+                for sample_id in f['r_s'].keys():
+                    all_subdirs.append(f"{sample_id}")
+        else:
+            all_subdirs = set(self.video_ids)
+            with h5py.File(self.hdf5_path, 'r') as f:
+                all_keys = set(f['r_s'].keys()) # all video ids in the hdf5 file
+                all_subdirs = all_keys.intersection(all_subdirs)
+                all_subdirs = sorted(list(all_subdirs))
 
         # Create reproducible train/val split
         random.seed(self.random_seed)
@@ -83,7 +94,7 @@ class Hallo3Dataset(BaseDataset):
 
         logger.info(f"Created {self.split} split with {len(self.subdirs)} samples "
               f"(total samples: {len(all_subdirs)})")
-        logger.info(f"split: {self.split}, selected_subdirs: {self.subdirs}")
+        logger.info(f"split: {self.split}, first 20 selected_subdirs: {self.subdirs[:20]}")
 
     def __len__(self):
         return len(self.subdirs)
@@ -101,7 +112,7 @@ class Hallo3Dataset(BaseDataset):
         if num_frame <= self.window_size + 2:
             start_frame_num = 0
         else:
-            max_frame_num = num_frame - self.window_size - 1 # -1 because the last frame audio may be shorter than the window size
+            max_frame_num = num_frame - self.window_size - 2 # -2 because the last frame audio may be shorter than the window size
             start_frame_num = random.randint(0, max_frame_num)
 
         original_audio_length = audio.shape[0]
@@ -122,7 +133,6 @@ class Hallo3Dataset(BaseDataset):
             'audio': audio,
             'metadata': {
                 'num_frame': r_s.shape[0],
-                # 'video_id': sample_id,
             }
         }
         return item
