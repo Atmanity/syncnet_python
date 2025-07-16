@@ -32,7 +32,7 @@ conda install -c anaconda cudnn=9.1.1.17
 
 #### 1. Download Checkpoints
 
-    Download checkpoints manually from this [google-drive](https://drive.google.com/file/d/1rvWuM12cyvNvBQNCLmG4Fr2L1rpjQBF0/view?usp=sharing).
+Download checkpoints manually from this [google-drive](https://drive.google.com/file/d/1rvWuM12cyvNvBQNCLmG4Fr2L1rpjQBF0/view?usp=sharing).
 
 #### 2. Checkpoint Organization
 
