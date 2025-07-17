@@ -108,6 +108,7 @@ def main(args):
         split=args.split,
     )
     # random select 5 indicies from the dataset
+    print(f"dataset length: {len(dataset)}")
     idx_list = random.sample(range(len(dataset)), 50)
 
     os.makedirs(args.output, exist_ok=True)
@@ -144,8 +145,8 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
-    parser.add_argument('dataset', type=str, choices=['RAVDESS', 'HDTF', 'TFHP', 'TheSkinDeep', 'Hallo3'],
-                       help='Dataset name (RAVDESS, HDTF, TFHP, TheSkinDeep, or Hallo3)')
+    parser.add_argument('dataset', type=str, choices=['RAVDESS', 'HDTF', 'TFHP', 'TheSkinDeep', 'TheSkinDeepNew', 'Hallo3'],
+                       help='Dataset name (RAVDESS, HDTF, TFHP, TheSkinDeep, TheSkinDeepNew, or Hallo3)')
     parser.add_argument('--window_size', type=int, default=60,
                        help='Number of frames in each sample (default: 60)')
     parser.add_argument('--split', type=str, choices=['train', 'val'], default='train',

@@ -21,55 +21,56 @@ echo "Output name: $OUTPUT_NAME"
 echo "Batch size: $BATCH_SIZE"
 
 # Create array to store process IDs
-pids=()
+# pids=()
 
-# Start preprocessing on each specified GPU
-for ((i=0; i<$NUM_GPUS; i++)); do
-    gpu_id=${GPU_ARRAY[$i]}
-    rank=$i
-    echo "Starting GPU $gpu_id (rank $rank)..."
-    CUDA_VISIBLE_DEVICES=$gpu_id python tools/extract_motion_latents_the-skin-deep-new.py \
-        --rank $rank \
-        --world_size $NUM_GPUS \
-        --root_dir "${ROOT_DIR}" \
-        --video_list_file "${RELATIVE_VIDEO_LIST_FILE}" \
-        --output_path "$OUTPUT_NAME" \
-        --batch_size $BATCH_SIZE &
+# # Start preprocessing on each specified GPU
+# for ((i=0; i<$NUM_GPUS; i++)); do
+#     gpu_id=${GPU_ARRAY[$i]}
+#     rank=$i
+#     echo "Starting GPU $gpu_id (rank $rank)..."
+#     CUDA_VISIBLE_DEVICES=$gpu_id python tools/extract_motion_latents_the-skin-deep-new.py \
+#         --rank $rank \
+#         --world_size $NUM_GPUS \
+#         --root_dir "${ROOT_DIR}" \
+#         --video_list_file "${RELATIVE_VIDEO_LIST_FILE}" \
+#         --output_path "$OUTPUT_NAME" \
+#         --batch_size $BATCH_SIZE &
 
-    # Store the process ID
-    pids+=($!)
+#     # Store the process ID
+#     pids+=($!)
 
-    # Small delay to avoid GPU initialization conflicts
-    sleep 2
-done
+#     # Small delay to avoid GPU initialization conflicts
+#     sleep 2
+# done
 
-echo "All processes started. Waiting for completion..."
+# echo "All processes started. Waiting for completion..."
 
-# Wait for all processes to complete
-for pid in "${pids[@]}"; do
-    wait $pid
-    if [ $? -eq 0 ]; then
-        echo "Process $pid completed successfully"
-    else
-        echo "Process $pid failed with error code $?"
-        exit 1
-    fi
-done
+# # Wait for all processes to complete
+# for pid in "${pids[@]}"; do
+#     wait $pid
+#     if [ $? -eq 0 ]; then
+#         echo "Process $pid completed successfully"
+#     else
+#         echo "Process $pid failed with error code $?"
+#         exit 1
+#     fi
+# done
 
-echo "All preprocessing completed. Concatenating results..."
+# echo "All preprocessing completed. Concatenating results..."
 
-# Concatenate the results
-python tools/concatenate_latents.py \
-    --output_name "$OUTPUT_NAME" \
-    --num_gpus $NUM_GPUS
+# # Concatenate the results
+# python tools/concatenate_latents.py \
+#     --output_name "$OUTPUT_NAME" \
+#     --num_gpus $NUM_GPUS
 
-echo "Parallel preprocessing and concatenation completed!"
-echo "Final output saved to: $OUTPUT_NAME"
+# echo "Parallel preprocessing and concatenation completed!"
+# echo "Final output saved to: $OUTPUT_NAME"
 
 # Create final h5py dataset file from concatenated latents
 echo "Creating h5py dataset file..."
-python tools/prepare_the-skin-deep.py \
-    --root_dir "$ROOT_DIR/frames" \
+python tools/prepare_the-skin-deep-new.py \
+    --root_dir "$ROOT_DIR" \
+    --video_list_file "$RELATIVE_VIDEO_LIST_FILE" \
     --r_s_path "$OUTPUT_NAME" \
     --h5_path "./data/the-skin-deep-new_preprocessed.h5" \
     --fps 25 \
