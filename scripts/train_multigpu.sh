@@ -3,7 +3,7 @@
 # Training configuration
 gpus=0,1 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
 epoch=300
-batch_size=128 # Reduced for multi-GPU (will be split across GPUs)
+batch_size=128 # batch_size per GPU (total effective batch_size = batch_size * num_gpus)
 datasets="HDTF RAVDESS TheSkinDeepNew" #"HDTF RAVDESS" # "TheSkinDeep"
 lr=1e-3
 gc=1.0 # gradient clipping
