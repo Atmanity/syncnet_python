@@ -11,7 +11,8 @@ data_root_dir="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/"
 num_processes=$(echo $gpus | tr ',' '\n' | wc -l)
 
 datasets_str=$(echo $datasets | tr ' ' '_')
-exp_name="epoch_${epoch}_lr_${lr}_bs_${batch_size}_${datasets_str}"
+total_batch_size=$((batch_size * num_processes))
+exp_name="epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${datasets_str}"
 
 netstat -tulpn | grep 29500
 
