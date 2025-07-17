@@ -332,12 +332,26 @@ def train_one_epoch(accelerator, model, optimizer, scheduler, dataloader_train, 
 
 
 def main():
-    # Setup
-    ddp_kwargs = DistributedDataParallelKwargs(find_unused_parameters=True)
-    accelerator = Accelerator(
-        mixed_precision="fp16",
-        kwargs_handlers=[ddp_kwargs]
-    )
+    
+    # Get number of processes from environment or command line
+    # For single GPU, we'll have num_processes=1
+    num_processes = int(os.environ.get('ACCELERATE_NUM_PROCESSES', '1'))
+    
+    if num_processes == 1:
+        # Single GPU mode - initialize without distributed settings
+        accelerator = Accelerator(
+            mixed_precision="fp16"
+        )
+    else:
+        # Setup
+        ddp_kwargs = DistributedDataParallelKwargs(find_unused_parameters=True)
+        print(f"ddp_kwargs: {ddp_kwargs}")
+        # Multi GPU mode - use distributed settings
+        accelerator = Accelerator(
+            mixed_precision="fp16",
+            kwargs_handlers=[ddp_kwargs]
+        )
+    
     rank, world = accelerator.process_index, accelerator.num_processes
 
     opt = TrainOptions().parse()
