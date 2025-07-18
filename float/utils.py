@@ -8,6 +8,8 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 from float.models.FLOAT import Generator
 import time
+import json
+import numpy as np
 
 def save_video(vid_target_recon: torch.Tensor, video_path: str, audio_path: str, fps: int = 25) -> str:
     with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
@@ -200,3 +202,18 @@ def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int 
     print(f"Rank {rank}: Final tensor shape: {r_s.shape}")
     torch.save(r_s, rank_output_path)
     print(f"Rank {rank}: Saved latents to {rank_output_path}")
+
+def read_json(json_path):
+    with open(json_path, 'r') as f:
+        return json.load(f)
+
+def get_landmarks_relative_to_bbox(bbox_first_frame, detection_json):
+    x_min, y_min, x_max, y_max = bbox_first_frame
+    landmarks_relative = []
+    for det in detection_json:
+        landmarks = np.array(det['landmark_68'])
+        landmarks_relative_x = (landmarks[:, 0] - x_min) / (x_max - x_min) # Normalize to [0, 1]
+        landmarks_relative_y = (landmarks[:, 1] - y_min) / (y_max - y_min) # Normalize to [0, 1]
+        landmarks_relative.append(np.concatenate([landmarks_relative_x, landmarks_relative_y], axis=0))
+    landmarks_relative = np.stack(landmarks_relative)
+    return landmarks_relative

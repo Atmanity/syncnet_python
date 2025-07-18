@@ -10,21 +10,7 @@ from torch.utils.data import DataLoader
 from sklearn.metrics import roc_auc_score, f1_score, accuracy_score
 from tqdm import tqdm
 import pandas as pd
-
-def read_json(json_path):
-    with open(json_path, 'r') as f:
-        return json.load(f)
-
-def get_landmarks_relative_to_bbox(bbox_json, detection_json):
-    x_min, y_min, x_max, y_max = bbox_json[0]['bbox']
-    landmarks_relative = []
-    for det in detection_json:
-        landmarks = np.array(det['landmark_68'])
-        landmarks_relative_x = (landmarks[:, 0] - x_min) / (x_max - x_min) # Normalize to [0, 1]
-        landmarks_relative_y = (landmarks[:, 1] - y_min) / (y_max - y_min) # Normalize to [0, 1]
-        landmarks_relative.append(np.concatenate([landmarks_relative_x, landmarks_relative_y], axis=0))
-    landmarks_relative = np.stack(landmarks_relative)
-    return landmarks_relative
+from float.utils import read_json, get_landmarks_relative_to_bbox
 
 class Hallo3DatasetForQualityClassifier(Dataset):
     def __init__(self, mode, split='train', train_ratio=0.8, val_ratio=0.1, random_seed=42):
@@ -113,7 +99,7 @@ class Hallo3DatasetForQualityClassifier(Dataset):
         video_id = self.video_ids[idx]
 
         ### Get landmarks relative to bbox
-        landmarks_relative = get_landmarks_relative_to_bbox(self.bbox_json_dict[video_id], self.detection_json_dict[video_id])
+        landmarks_relative = get_landmarks_relative_to_bbox(self.bbox_json_dict[video_id][0]['bbox'], self.detection_json_dict[video_id])
 
         ### Get label
         is_good = self.good[video_id]
@@ -162,7 +148,7 @@ class Hallo3DatasetForQualityClassifier_whole(Dataset):
     def __getitem__(self, idx):
         video_id = self.video_ids[idx]
         ### Get landmarks relative to bbox
-        landmarks_relative = get_landmarks_relative_to_bbox(self.bbox_json_dict[video_id], self.detection_json_dict[video_id])
+        landmarks_relative = get_landmarks_relative_to_bbox(self.bbox_json_dict[video_id][0]['bbox'], self.detection_json_dict[video_id])
         return landmarks_relative, -1
     
 def dataset_to_numpy(ds, batch=512):

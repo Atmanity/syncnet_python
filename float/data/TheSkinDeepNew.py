@@ -5,6 +5,9 @@ from pathlib import Path
 from loguru import logger
 import h5py
 
+def get_video_id_from_rel_video_path(rel_video_path):
+    return rel_video_path.split("/")[0] + "/" + rel_video_path.split("/")[-1].split(".")[0]
+
 class TheSkinDeepNewDataset(BaseDataset):
     def __init__(
         self,
@@ -33,6 +36,9 @@ class TheSkinDeepNewDataset(BaseDataset):
             wav2vec_model_path (str): Path to the wav2vec model
         """
         self.hdf5_path = Path(root_dir) / 'the-skin-deep-new_preprocessed.h5'
+        pseudo_label_path = Path(root_dir) / 'TheSkinDeepNew_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~30%
+        rel_video_paths = [line.split(",")[0].strip() for line in open(pseudo_label_path, "r").readlines()[1:]]
+        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in rel_video_paths]
         super().__init__(
             root_dir,
             window_size,
@@ -66,12 +72,14 @@ class TheSkinDeepNewDataset(BaseDataset):
         all_subdirs = []
         all_videos = []
         video_chunk_num = {}
-        
+
         with h5py.File(self.hdf5_path, 'r') as f:
             # Iterate through all chunk paths in the flat structure
             # Parse chunk_path like "theSkinDeep_batch_000/video_id_000/chunk_000"
             for batch_id in f['r_s'].keys():
                 for video_id in f['r_s'][batch_id].keys():
+                    if f"{batch_id}/{video_id}" not in self.video_ids:
+                        continue
                     for chunk_id in f['r_s'][batch_id][video_id].keys():
                         chunk_path = f"{batch_id}/{video_id}/{chunk_id}"
                         all_subdirs.append(chunk_path)

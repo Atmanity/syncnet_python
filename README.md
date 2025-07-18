@@ -75,6 +75,8 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 |-- hdtf_preprocessed.h5          # 3.1G - HDTF dataset
 |-- ravdess_preprocessed.h5       # 415M - RAVDESS dataset
 |-- the-skin-deep_preprocessed.h5 # 1.9G - The Skin Deep dataset
+|-- the-skin-deep-new_preprocessed.h5 # 4.0G - The Skin Deep dataset (new, listening-only)
+|-- TheSkinDeepNew_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv # ~30% of the whole data
 '-- tfhp_preprocessed.h5          # 2.1G - TFHP dataset
 ```
 
@@ -85,7 +87,7 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 | **Hallo3** | 25G | Hallo3 dataset |
 | **HDTF** | 2.6G | High-Definition Talking Face dataset |
 | **RAVDESS** | 415M | Ryerson Audio-Visual Database of Emotional Speech and Song |
-| **The Skin Deep** | 1.9G | The Skin Deep conversation dataset |
+| **The Skin Deep New** | 4.0G | The Skin Deep conversation dataset (listening-only) |
 | **TFHP** | 2.1G | Talking Face with Head Poses dataset |
 
 The hdf5 file structure:
@@ -216,6 +218,7 @@ We keep utility scripts in the `tools/` directory.
 |------|-------------|---------|
 | **Test Datasets** | Validate dataset loading and structure | `PYTHONPATH=./ python tools/test_datasets.py` |
 | **Visualize Datasets** | Validate and visualize dataset contents | `PYTHONPATH=./ python tools/validate_dataset.py [DATASET]` |
+| **Prepare clean dataset** | | |
 
 **Dataset Visualization Examples:**
 ```bash
@@ -224,6 +227,7 @@ PYTHONPATH=./ python tools/validate_dataset.py RAVDESS
 PYTHONPATH=./ python tools/validate_dataset.py HDTF
 PYTHONPATH=./ python tools/validate_dataset.py Hallo3
 PYTHONPATH=./ python tools/validate_dataset.py TFHP
+PYTHONPATH=./ python tools/validate_dataset.py TheSkinDeepNew
 ```
 
 ### Model Tools
