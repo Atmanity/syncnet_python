@@ -436,8 +436,8 @@ class Direction(nn.Module):
         self.weight = nn.Parameter(torch.randn(512, motion_dim))
 
     def forward(self, input):
-        # input: (B, dim_motion, H, W) = (B, 20, H, W)
-        # output: (B, 512, H, W)
+        # input: (B, dim_motion) = (B, 20)
+        # output: (B, 512)
         weight = self.weight + 1e-8
         Q, R = torch.linalg.qr(weight)  # get eignvector, orthogonal [n1, n2, n3, n4]
 

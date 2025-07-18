@@ -15,7 +15,6 @@ def coeff_to_latent(Q, coeff):
     out = torch.sum(out, dim=1)
     return out
 
-vis = False
 checkpoint = torch.load("checkpoints/float.pth")
 hdtf_r_s = torch.load("data/hdtf_latents_newdet.pth")
 
