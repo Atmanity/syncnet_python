@@ -6,7 +6,7 @@ from .HDTF import HDTFDataset
 from .TFHP import TFHPDataset
 from .TheSkinDeep import TheSkinDeepDataset
 from .Hallo3 import Hallo3Dataset
-from .TheSkinDeepNew import TheSkinDeepNewDataset
+from .VideoDataset import TheSkinDeepNewDataset, PsychologyIsDataset, AmplifyMeHubDataset
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
@@ -122,6 +122,32 @@ def build_dataset(
         elif dataset_name == "Hallo3":
             datasets.append(
                 Hallo3Dataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
+                )
+            )
+        elif dataset_name == "PsychologyIs":
+            datasets.append(
+                PsychologyIsDataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
+                )
+            )
+        elif dataset_name == "AmplifyMeHub":
+            datasets.append(
+                AmplifyMeHubDataset(
                     root_dir=root_dir,
                     transform=transform,
                     window_size=window_size,

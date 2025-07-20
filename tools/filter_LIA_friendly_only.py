@@ -80,14 +80,12 @@ class Hallo3DatasetForQualityClassifier_whole(Dataset):
         landmarks_relative = get_landmarks_relative_to_bbox(self.bbox_json_dict[video_id][0]['bbox'], self.detection_json_dict[video_id])
         return landmarks_relative, -1
     
-class TheSkinDeepNewDatasetForQualityClassifier_whole(Dataset):
+class DatasetForQualityClassifier_whole(Dataset):
     def get_video_id_from_rel_video_path(self, rel_video_path):
         return rel_video_path.split("/")[0] + "/" + rel_video_path.split("/")[-1].split(".")[0]
     
     def __init__(self):
         super().__init__()
-        self.root_dir = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/the_skin_deep/"
-        self.rel_video_paths = [line.strip() for line in open("TheSkinDeepNew_video_paths_listening.txt", "r").readlines()]
         self.video_ids = []
         self.bbox_dict = {}
         self.detection_json_dict = {}
@@ -96,7 +94,7 @@ class TheSkinDeepNewDatasetForQualityClassifier_whole(Dataset):
         for rel_video_path in tqdm(self.rel_video_paths):
             video_path = self.root_dir + rel_video_path
             video_id = self.get_video_id_from_rel_video_path(rel_video_path)
-            detection_json_path = f"detections_json_theskindeepnew_for_filtering/{video_id}.json"
+            detection_json_path = os.path.join(self.detection_json_dir, f"{video_id}.json")
             if not os.path.exists(detection_json_path):
                 # logger.warning(f"Skipping {video_id} because bbox or detection json file does not exist")
                 cnt_skipped += 1
@@ -117,7 +115,10 @@ class TheSkinDeepNewDatasetForQualityClassifier_whole(Dataset):
             height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
             cap.release()
             self.video_ids.append(video_id)
-            self.bbox_dict[video_id] = [0, 0, width, height]
+            self.bbox_dict[video_id] = [
+                int(width / 2 * (1 - 1/1.6)), int(height / 2 * (1 - 1/1.6)),
+                int(width / 2 * (1 + 1/1.6)), int(height / 2 * (1 + 1/1.6))
+            ]
             self.detection_json_dict[video_id] = detection_json
         for rel_video_path in rel_video_paths_to_skip:
             self.rel_video_paths.remove(rel_video_path)
@@ -135,6 +136,27 @@ class TheSkinDeepNewDatasetForQualityClassifier_whole(Dataset):
         landmarks_relative = get_landmarks_relative_to_bbox(bbox, self.detection_json_dict[video_id]) # bbox is the whole image
         return landmarks_relative, -1
     
+class TheSkinDeepNewDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
+    def __init__(self):
+        self.root_dir = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/the_skin_deep/"
+        self.rel_video_paths = [line.strip() for line in open("TheSkinDeepNew_video_paths_listening.txt", "r").readlines()]
+        self.detection_json_dir = "detections_json_theskindeepnew_for_filtering"
+        super().__init__()
+    
+class PsychologyIsDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
+    def __init__(self):
+        self.root_dir = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/psychology_is/"
+        self.rel_video_paths = [line.strip() for line in open("PsychologyIs_video_paths_listening.txt", "r").readlines()]
+        self.detection_json_dir = "detections_json_psychology-is_for_filtering"
+        super().__init__()
+    
+class AmplifyMeHubDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
+    def __init__(self):
+        self.root_dir = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/amplify_me_hub/"
+        self.rel_video_paths = [line.strip() for line in open("AmplifyMeHub_video_paths_listening.txt", "r").readlines()]
+        self.detection_json_dir = "detections_json_amplify-me-hub_for_filtering"
+        super().__init__()
+
 if __name__ == "__main__":
     # ---------------------------------------------------------------------------
     # 6. Pseudo-labelling
@@ -144,8 +166,12 @@ if __name__ == "__main__":
     ### Load dataset to label
     # dataset_tolabel = Hallo3DatasetForQualityClassifier_whole()
     # dataset_name = "Hallo3"
-    dataset_tolabel = TheSkinDeepNewDatasetForQualityClassifier_whole()
-    dataset_name = "TheSkinDeepNew"
+    # dataset_tolabel = TheSkinDeepNewDatasetForQualityClassifier_whole()
+    # dataset_name = "TheSkinDeepNew"
+    dataset_tolabel = PsychologyIsDatasetForQualityClassifier_whole()
+    dataset_name = "PsychologyIs"
+    # dataset_tolabel = AmplifyMeHubDatasetForQualityClassifier_whole()
+    # dataset_name = "AmplifyMeHub"
 
     incomplete_video_ids = []
     for data in dataset_tolabel:
@@ -174,6 +200,7 @@ if __name__ == "__main__":
     
     ### Save pseudo-labels
     # for POS_TH in [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]:
+    # for POS_TH in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]:
     for POS_TH in [0.02, 0.04, 0.06, 0.08, 0.1]:
         csv_path = f"{dataset_name}_labler_pseudo_labels_train_ratio_{train_ratio}_val_ratio_{val_ratio}_POS_TH_{POS_TH}.csv"
         # Keep high-confidence samples

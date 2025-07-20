@@ -197,7 +197,7 @@ def save_preprocessed_data_hdf5(
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description='Create HDF5 file from The Skin Deep dataset and pre-saved latents')
+    parser = argparse.ArgumentParser(description='Create HDF5 file from video dataset and pre-saved latents')
     parser.add_argument('--root_dir', type=str, default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/the_skip_deep/frames",
                         help='Root directory of the dataset')
     parser.add_argument('--video_list_file', type=str, default="video_list.txt",
