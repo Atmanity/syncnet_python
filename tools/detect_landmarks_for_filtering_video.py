@@ -121,12 +121,12 @@ def main():
     parser.add_argument("--gpu_ids", type=int, nargs="+", default=[0],
                         help="GPU IDs to use (default: [0]). Example: --gpu_ids 0 1 2 3")
     parser.add_argument("--video_dir", type=str, 
-                        default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/frames",
+                        default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/{video-dataset}",
                         help="Directory containing video folders (frames mode) or MP4 files (mp4 mode)")
     parser.add_argument("--video_list", type=str, 
                         default=None,
                         help="File containing video IDs without the .mp4 extension")
-    parser.add_argument("--output_dir", type=str, default="./detections_json_hallo3_for_filtering",
+    parser.add_argument("--output_dir", type=str, default="./detections_json_{video-dataset}_for_filtering",
                         help="Directory to save detection JSON files")
     parser.add_argument("--n_frame_per_video", type=int, default=5,
                         help="Number of frames per video_id")
