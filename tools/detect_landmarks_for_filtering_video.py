@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-detect_landmarks_for_filtering.py  –  InsightFace "buffalo_l" on all GPUs
+detect_landmarks_for_filtering_video.py  –  InsightFace "buffalo_l" on all GPUs
                        • JSON per input frame
                        • aligned face crops
                        • Supports reading from extracted frames or directly from MP4 files
@@ -92,8 +92,8 @@ def worker(gpu_id: int, rel_video_paths, output_dir, n_frame_per_video, video_di
                 json.dumps(records, ensure_ascii=False, indent=2)
             )
             print(f"[GPU{gpu_id}] Saved {len(records)} landmarks for {video_id} to {json_path}")
-    else:
-        print(f"[GPU{gpu_id}] Video file not found: {video_path}")
+        else:
+            print(f"[GPU{gpu_id}] Video file not found: {video_path}")
 
 def get_best_face(faces, img):
     """Find the face with the best combination of size and confidence."""
