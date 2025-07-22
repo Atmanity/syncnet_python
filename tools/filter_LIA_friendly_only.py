@@ -10,6 +10,14 @@ import lightgbm as lgb
 from sklearn.preprocessing import StandardScaler
 import cv2
 
+# A1
+THE_SKIN_DEEP_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/the_skin_deep/"
+PSYCHOLOGY_IS_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/psychology_is/"
+AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/amplify_me_hub/"
+# A2
+# PSYCHOLOGY_IS_ROOT_DIR = "/mnt/wd1/data/youtube/psychologyIs/processed/"
+# AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/wd1/data/youtube/AmplifyME-Hub/processed"
+
 # Features for quality classifier (must match training)
 def dataset_to_numpy(ds, batch=512):
     dl = DataLoader(ds, batch_size=batch, shuffle=False)
@@ -138,21 +146,21 @@ class DatasetForQualityClassifier_whole(Dataset):
 
 class TheSkinDeepDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
     def __init__(self, mode):
-        self.root_dir = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/the_skin_deep/"
+        self.root_dir = THE_SKIN_DEEP_ROOT_DIR
         self.rel_video_paths = [line.strip() for line in open(f"TheSkinDeep_video_paths_{mode}.txt", "r").readlines()]
         self.detection_json_dir = "detections_json_theskindeep_for_filtering"
         super().__init__()
 
 class PsychologyIsDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
     def __init__(self, mode):
-        self.root_dir = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/psychology_is/"
+        self.root_dir = PSYCHOLOGY_IS_ROOT_DIR
         self.rel_video_paths = [line.strip() for line in open(f"PsychologyIs_video_paths_{mode}.txt", "r").readlines()]
         self.detection_json_dir = "detections_json_psychology-is_for_filtering"
         super().__init__()
 
 class AmplifyMeHubDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
     def __init__(self, mode):
-        self.root_dir = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/amplify_me_hub/"
+        self.root_dir = AMPLIFY_ME_HUB_ROOT_DIR
         self.rel_video_paths = [line.strip() for line in open(f"AmplifyMeHub_video_paths_{mode}.txt", "r").readlines()]
         self.detection_json_dir = "detections_json_amplify-me-hub_for_filtering"
         super().__init__()

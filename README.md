@@ -74,10 +74,19 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 |-- hallo3_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.7.csv # 221K - Hallo3 list of pseudo-labeled clean video ids 
 |-- hdtf_preprocessed.h5          # 3.1G - HDTF dataset
 |-- ravdess_preprocessed.h5       # 415M - RAVDESS dataset
-|-- the-skin-deep_preprocessed.h5 # 1.9G - The Skin Deep dataset
-|-- the-skin-deep-new_preprocessed.h5 # 4.0G - The Skin Deep dataset (new, listening-only)
-|-- TheSkinDeepNew_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv # ~30% of the whole data
-'-- tfhp_preprocessed.h5          # 2.1G - TFHP dataset
+|-- tfhp_preprocessed.h5          # 2.1G - TFHP dataset
+|-- the-skin-deep_listening_preprocessed.h5 # 4.0G - The Skin Deep Listening dataset
+|-- the-skin-deep_talking_preprocessed.h5   # 5.7G - The Skin Deep Talking dataset
+|-- TheSkinDeep_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv # ~30% of the whole data
+|-- TheSkinDeep_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+|-- psychology-is_listening_preprocessed.h5 # 2.2G
+|-- psychology-is_talking_preprocessed.h5   #
+|-- PsychologyIs_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+|-- PsychologyIs_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+|-- amplify-me-hub_listening_preprocessed.h5  # 1.3G
+|-- amplify-me-hub-is_talking_preprocessed.h5 #
+|-- AmplifyMeHub_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+'-- AmplifyMeHub_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
 ```
 
 #### Dataset Sizes
@@ -87,7 +96,8 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 | **Hallo3** | 25G | Hallo3 dataset |
 | **HDTF** | 2.6G | High-Definition Talking Face dataset |
 | **RAVDESS** | 415M | Ryerson Audio-Visual Database of Emotional Speech and Song |
-| **The Skin Deep New** | 4.0G | The Skin Deep conversation dataset (listening-only) |
+| **The Skin Deep Listening** | 4.0G | The Skin Deep conversation dataset (listening-only) |
+| **The Skin Deep Talking** | 5.7G | The Skin Deep conversation dataset (talking-only) |
 | **TFHP** | 2.1G | Talking Face with Head Poses dataset |
 
 The hdf5 file structure:
@@ -227,7 +237,12 @@ PYTHONPATH=./ python tools/validate_dataset.py RAVDESS
 PYTHONPATH=./ python tools/validate_dataset.py HDTF
 PYTHONPATH=./ python tools/validate_dataset.py Hallo3
 PYTHONPATH=./ python tools/validate_dataset.py TFHP
-PYTHONPATH=./ python tools/validate_dataset.py TheSkinDeepNew
+PYTHONPATH=./ python tools/validate_dataset.py TheSkinDeepListening
+PYTHONPATH=./ python tools/validate_dataset.py TheSkinDeepTalking
+PYTHONPATH=./ python tools/validate_dataset.py PsychologyIsListening
+PYTHONPATH=./ python tools/validate_dataset.py PsychologyIsTalking
+PYTHONPATH=./ python tools/validate_dataset.py AmplifyMeHubListening
+PYTHONPATH=./ python tools/validate_dataset.py AmplifyMeHubTalking
 ```
 
 ### Model Tools

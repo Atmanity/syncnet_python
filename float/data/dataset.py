@@ -4,9 +4,8 @@ from .base import BaseDataset
 from .RAVDESS import RAVDESSDataset
 from .HDTF import HDTFDataset
 from .TFHP import TFHPDataset
-from .TheSkinDeep import TheSkinDeepDataset
 from .Hallo3 import Hallo3Dataset
-from .VideoDataset import TheSkinDeepNewDataset, PsychologyIsDataset, AmplifyMeHubDataset
+from .VideoDataset import TheSkinDeepListeningDataset, PsychologyIsListeningDataset, AmplifyMeHubListeningDataset, TheSkinDeepTalkingDataset, PsychologyIsTalkingDataset, AmplifyMeHubTalkingDataset
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
@@ -93,32 +92,6 @@ def build_dataset(
                     wav2vec_model_path=wav2vec_model_path,
                 )
             )
-        elif dataset_name == "TheSkinDeep":
-            datasets.append(
-                TheSkinDeepDataset(
-                    root_dir=root_dir,
-                    transform=transform,
-                    window_size=window_size,
-                    split=split,
-                    audio_transform=audio_transform,
-                    audio_sample_rate=audio_sample_rate,
-                    fps=fps,
-                    wav2vec_model_path=wav2vec_model_path,
-                )
-            )
-        elif dataset_name == "TheSkinDeepNew":
-            datasets.append(
-                TheSkinDeepNewDataset(
-                    root_dir=root_dir,
-                    transform=transform,
-                    window_size=window_size,
-                    split=split,
-                    audio_transform=audio_transform,
-                    audio_sample_rate=audio_sample_rate,
-                    fps=fps,
-                    wav2vec_model_path=wav2vec_model_path,
-                )
-            )
         elif dataset_name == "Hallo3":
             datasets.append(
                 Hallo3Dataset(
@@ -132,9 +105,9 @@ def build_dataset(
                     wav2vec_model_path=wav2vec_model_path,
                 )
             )
-        elif dataset_name == "PsychologyIs":
+        elif dataset_name == "TheSkinDeepListening":
             datasets.append(
-                PsychologyIsDataset(
+                TheSkinDeepListeningDataset(
                     root_dir=root_dir,
                     transform=transform,
                     window_size=window_size,
@@ -145,9 +118,61 @@ def build_dataset(
                     wav2vec_model_path=wav2vec_model_path,
                 )
             )
-        elif dataset_name == "AmplifyMeHub":
+        elif dataset_name == "TheSkinDeepTalking":
             datasets.append(
-                AmplifyMeHubDataset(
+                TheSkinDeepTalkingDataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
+                )
+            )
+        elif dataset_name == "PsychologyIsListening":
+            datasets.append(
+                PsychologyIsListeningDataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
+                )
+            )
+        elif dataset_name == "PsychologyIsTalking":
+            datasets.append(
+                PsychologyIsTalkingDataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
+                )
+            )
+        elif dataset_name == "AmplifyMeHubListening":
+            datasets.append(
+                AmplifyMeHubListeningDataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
+                )
+            )
+        elif dataset_name == "AmplifyMeHubTalking":
+            datasets.append(
+                AmplifyMeHubTalkingDataset(
                     root_dir=root_dir,
                     transform=transform,
                     window_size=window_size,
