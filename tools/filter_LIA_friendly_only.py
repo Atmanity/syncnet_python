@@ -104,7 +104,7 @@ class DatasetForQualityClassifier_whole(Dataset):
             video_id = self.get_video_id_from_rel_video_path(rel_video_path)
             detection_json_path = os.path.join(self.detection_json_dir, f"{video_id}.json")
             if not os.path.exists(detection_json_path):
-                # logger.warning(f"Skipping {video_id} because bbox or detection json file does not exist")
+                logger.warning(f"Skipping {video_id} because detection json file does not exist")
                 cnt_skipped += 1
                 rel_video_paths_to_skip.append(rel_video_path)
                 continue
@@ -148,7 +148,7 @@ class TheSkinDeepDatasetForQualityClassifier_whole(DatasetForQualityClassifier_w
     def __init__(self, mode):
         self.root_dir = THE_SKIN_DEEP_ROOT_DIR
         self.rel_video_paths = [line.strip() for line in open(f"TheSkinDeep_{mode}_video_paths.txt", "r").readlines()]
-        self.detection_json_dir = "detections_json_theskindeep_for_filtering"
+        self.detection_json_dir = "detections_json_the-skin-deep_for_filtering"
         super().__init__()
 
 class PsychologyIsDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):

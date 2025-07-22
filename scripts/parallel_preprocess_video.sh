@@ -10,9 +10,9 @@ DATASET_NAME=${2:-"PsychologyIs"}
 MODE=${3:-"listening"}
 BATCH_SIZE=${4:-64}
 if [ "$MODE" == "listening" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_video_paths_listening.txt"}
+    RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_listening_video_paths.txt"}
 elif [ "$MODE" == "talking" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_video_paths_talking.txt"}
+    RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_talking_video_paths.txt"}
 else
     echo "Invalid mode: $MODE"
     exit 1
@@ -32,7 +32,11 @@ DATASET_KEBAB=${DATASET_KEBAB}_${MODE}
 DATASET_FOLDER_NAME=$(pascal_to_folder_name "$DATASET_NAME")
 
 OUTPUT_NAME="${DATASET_KEBAB}_latents.pth"
+# A1
 ROOT_DIR="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/${DATASET_FOLDER_NAME}"
+# A2
+ROOT_DIR="/mnt/wd1/data/youtube/${DATASET_FOLDER_NAME}/processed"
+
 
 # Parse GPU list into array
 IFS=',' read -ra GPU_ARRAY <<< "$GPU_LIST"
