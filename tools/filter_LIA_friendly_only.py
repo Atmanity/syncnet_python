@@ -11,12 +11,12 @@ from sklearn.preprocessing import StandardScaler
 import cv2
 
 # A1
-THE_SKIN_DEEP_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/the_skin_deep/"
-PSYCHOLOGY_IS_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/psychology_is/"
-AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/amplify_me_hub/"
+# THE_SKIN_DEEP_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/the_skin_deep/"
+# PSYCHOLOGY_IS_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/psychology_is/"
+# AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/amplify_me_hub/"
 # A2
-# PSYCHOLOGY_IS_ROOT_DIR = "/mnt/wd1/data/youtube/psychologyIs/processed/"
-# AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/wd1/data/youtube/AmplifyME-Hub/processed"
+PSYCHOLOGY_IS_ROOT_DIR = "/mnt/wd1/data/youtube/psychology_is/processed/"
+AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/wd1/data/youtube/amplify_me_hub/processed"
 
 # Features for quality classifier (must match training)
 def dataset_to_numpy(ds, batch=512):
@@ -175,10 +175,10 @@ if __name__ == "__main__":
     mode = "talking" # "listening"
     # dataset_tolabel = Hallo3DatasetForQualityClassifier_whole(mode)
     # dataset_name = "Hallo3"
-    dataset_tolabel = TheSkinDeepDatasetForQualityClassifier_whole(mode)
-    dataset_name = "TheSkinDeep"
-    # dataset_tolabel = PsychologyIsDatasetForQualityClassifier_whole(mode)
-    # dataset_name = "PsychologyIs"
+    # dataset_tolabel = TheSkinDeepDatasetForQualityClassifier_whole(mode)
+    # dataset_name = "TheSkinDeep"
+    dataset_tolabel = PsychologyIsDatasetForQualityClassifier_whole(mode)
+    dataset_name = "PsychologyIs"
     # dataset_tolabel = AmplifyMeHubDatasetForQualityClassifier_whole(mode)
     # dataset_name = "AmplifyMeHub"
 
