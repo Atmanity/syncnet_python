@@ -1,14 +1,22 @@
 #!/bin/bash
 
 # Parallel preprocessing script for The Skin Deep dataset
-# Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [batch_size]
-# Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" 128
+# Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [mode] [batch_size] [video_list_file]
+# Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "/home/ysuh/code/float/PsychologyIs_video_paths_listening.txt"
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
 DATASET_NAME=${2:-"PsychologyIs"}
-BATCH_SIZE=${3:-64}
-RELATIVE_VIDEO_LIST_FILE=${4:-"/home/ysuh/code/float/${DATASET_NAME}_video_paths_listening.txt"}
+MODE=${3:-"listening"}
+BATCH_SIZE=${4:-64}
+if [ "$MODE" == "listening" ]; then
+    RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_video_paths_listening.txt"}
+elif [ "$MODE" == "talking" ]; then
+    RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_video_paths_talking.txt"}
+else
+    echo "Invalid mode: $MODE"
+    exit 1
+fi
 
 # Function to convert PascalCase to kebab-case
 pascal_to_kebab() {
@@ -20,6 +28,7 @@ pascal_to_folder_name() {
 
 # Convert dataset name to kebab-case for file names
 DATASET_KEBAB=$(pascal_to_kebab "$DATASET_NAME")
+DATASET_KEBAB=${DATASET_KEBAB}_${MODE}
 DATASET_FOLDER_NAME=$(pascal_to_folder_name "$DATASET_NAME")
 
 OUTPUT_NAME="${DATASET_KEBAB}_latents.pth"
