@@ -147,21 +147,21 @@ class DatasetForQualityClassifier_whole(Dataset):
 class TheSkinDeepDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
     def __init__(self, mode):
         self.root_dir = THE_SKIN_DEEP_ROOT_DIR
-        self.rel_video_paths = [line.strip() for line in open(f"TheSkinDeep_video_paths_{mode}.txt", "r").readlines()]
+        self.rel_video_paths = [line.strip() for line in open(f"TheSkinDeep_{mode}_video_paths.txt", "r").readlines()]
         self.detection_json_dir = "detections_json_theskindeep_for_filtering"
         super().__init__()
 
 class PsychologyIsDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
     def __init__(self, mode):
         self.root_dir = PSYCHOLOGY_IS_ROOT_DIR
-        self.rel_video_paths = [line.strip() for line in open(f"PsychologyIs_video_paths_{mode}.txt", "r").readlines()]
+        self.rel_video_paths = [line.strip() for line in open(f"PsychologyIs_{mode}_video_paths.txt", "r").readlines()]
         self.detection_json_dir = "detections_json_psychology-is_for_filtering"
         super().__init__()
 
 class AmplifyMeHubDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
     def __init__(self, mode):
         self.root_dir = AMPLIFY_ME_HUB_ROOT_DIR
-        self.rel_video_paths = [line.strip() for line in open(f"AmplifyMeHub_video_paths_{mode}.txt", "r").readlines()]
+        self.rel_video_paths = [line.strip() for line in open(f"AmplifyMeHub_{mode}_video_paths.txt", "r").readlines()]
         self.detection_json_dir = "detections_json_amplify-me-hub_for_filtering"
         super().__init__()
 
