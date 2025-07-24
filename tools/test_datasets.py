@@ -53,13 +53,22 @@ if __name__ == "__main__":
     print("Testing dataset implementations...")
     print("=" * 50)
 
-    test_dataset("RAVDESS")
-    print()
-    test_dataset("HDTF")
-    print()
-    test_dataset("TFHP")
-    print()
-    test_dataset("Hallo3")
-
+    for dataset_name in [
+        "RAVDESS",
+        "HDTF",
+        "Hallo3",
+        "TFHP",
+        "TheSkinDeepListening",
+        "TheSkinDeepTalking",
+        "PsychologyIsListening",
+        "PsychologyIsTalking",
+        "AmplifyMeHubListening",
+        "AmplifyMeHubTalking",
+        "TheWellnessTheoryListening",
+        "TheWellnessTheoryTalking"
+    ]:
+        test_dataset(dataset_name)
+        print()
+    
     print()
     print("All tests completed!")
