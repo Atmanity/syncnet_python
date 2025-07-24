@@ -6,7 +6,8 @@ from loguru import logger
 import h5py
 
 def get_video_id_from_rel_video_path(rel_video_path):
-    return rel_video_path.split("/")[0] + "/" + rel_video_path.split("/")[-1].split(".")[0]
+    # return rel_video_path.split("/")[0] + "/" + rel_video_path.split("/")[-1].split(".")[0]
+    return rel_video_path.split("/")[-1].split(".")[0]
 
 class VideoDataset(BaseDataset):
     def __init__(
@@ -56,38 +57,37 @@ class VideoDataset(BaseDataset):
         The dataset structure expected:
         ├── {DatasetName} (flat structure in HDF5):
         │   ├── r_s/
-        │   │   ├── {DatasetName}_batch_000/video_id_000/chunk_000  # Motion latents (shape: [60, motion_dim])
-        │   │   ├── {DatasetName}_batch_000/video_id_000/chunk_001
-        │   │   ├── {DatasetName}_batch_000/video_id_000/chunk_002
+        │   │   ├── video_id_000/chunk_000  # Motion latents (shape: [60, motion_dim])
+        │   │   ├── video_id_000/chunk_001
+        │   │   ├── video_id_000/chunk_002
         │   │   └── ...
         │   └── audio/
-        │       ├── {DatasetName}_batch_000/video_id_000/chunk_000  # Audio data
-        │       ├── {DatasetName}_batch_000/video_id_000/chunk_001
+        │       ├── video_id_000/chunk_000  # Audio data
+        │       ├── video_id_000/chunk_001
         │       └── ...
         """
-        all_subdirs = []
-        all_videos = []
+        all_subdirs = [] # List of chunk_paths (e.g. "video_id_000/chunk_000")
+        all_videos = []  # List of video_ids (e.g. "video_id_000")
         video_chunk_num = {}
 
         with h5py.File(self.hdf5_path, 'r') as f:
             # Iterate through all chunk paths in the flat structure
             # Parse chunk_path like "{DatasetName}_batch_000/video_id_000/chunk_000"
-            for batch_id in f['r_s'].keys():
-                for video_id in f['r_s'][batch_id].keys():
-                    if f"{batch_id}/{video_id}" not in self.video_ids:
-                        continue
-                    for chunk_id in f['r_s'][batch_id][video_id].keys():
-                        chunk_path = f"{batch_id}/{video_id}/{chunk_id}"
-                        all_subdirs.append(chunk_path)
-                    all_videos.append(f"{batch_id}/{video_id}")
+            for video_id in f['r_s'].keys():
+                if f"{video_id}" not in self.video_ids:
+                    continue
+                for chunk_id in f['r_s'][video_id].keys():
+                    chunk_path = f"{video_id}/{chunk_id}"
+                    all_subdirs.append(chunk_path)
+                all_videos.append(f"{video_id}")
 
-                    # Count chunks per batch/video pair
-                    batch_video_key = f"{batch_id}/{video_id}"
-                    if batch_video_key not in video_chunk_num:
-                        video_chunk_num[batch_video_key] = 0
-                    video_chunk_num[batch_video_key] += 1
+                # Count chunks per batch/video pair
+                video_key = f"{video_id}"
+                if video_key not in video_chunk_num:
+                    video_chunk_num[video_key] = 0
+                video_chunk_num[video_key] += 1
 
-        all_videos = sorted(list(set(all_videos)))
+        all_videos = sorted(list(set(all_videos))) # List of video_ids
         self.video_chunk_num = video_chunk_num
         print(f"len(all_videos): {len(all_videos)}")
         print(f"len(all_subdirs): {len(all_subdirs)}")
@@ -102,11 +102,11 @@ class VideoDataset(BaseDataset):
         split_idx = int(len(all_videos) * self.train_ratio)
 
         if self.split == 'train':
-            selected_videos = all_videos[:split_idx]
-            self.subdirs = [x for x in all_subdirs if "/".join(x.split('/')[:2]) in selected_videos]
+            selected_videos = all_videos[:split_idx]  # List of video_ids
+            self.subdirs = [x for x in all_subdirs if x.split('/')[0] in selected_videos] # List of chunk_paths (e.g. "video_id_000/chunk_000")
         elif self.split == 'val':
             selected_videos = all_videos[split_idx:]
-            self.subdirs = [x for x in all_subdirs if "/".join(x.split('/')[:2]) in selected_videos]
+            self.subdirs = [x for x in all_subdirs if x.split('/')[0] in selected_videos] # List of chunk_paths (e.g. "video_id_000/chunk_000")
         else:
             raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
 
@@ -119,11 +119,10 @@ class VideoDataset(BaseDataset):
 
     def __getitem__(self, index):
         chunk_path = self.subdirs[index]
-        batch_id = chunk_path.split('/')[0]
-        video_id = chunk_path.split('/')[1]
-        chunk_id = int(chunk_path.split('/')[2].split('_')[1])
+        video_id = chunk_path.split('/')[0]
+        chunk_id = int(chunk_path.split('/')[-1].split('_')[1])
 
-        if chunk_id + 1 >= self.video_chunk_num[f"{batch_id}/{video_id}"] - 1:
+        if chunk_id + 1 >= self.video_chunk_num[f"{video_id}"] - 1:
             # Use single chunk
             with h5py.File(self.hdf5_path, 'r') as f:
                 audio = f[f'audio/{chunk_path}'][:]
@@ -132,7 +131,7 @@ class VideoDataset(BaseDataset):
                 r_s = torch.from_numpy(r_s).float()
         else:
             # Use two consecutive chunks
-            next_chunk_path = f"{batch_id}/{video_id}/chunk_{chunk_id + 1:03d}"
+            next_chunk_path = f"{video_id}/chunk_{chunk_id + 1:03d}"
             with h5py.File(self.hdf5_path, 'r') as f:
                 # 1st chunk
                 audio1 = f[f'audio/{chunk_path}'][:]
@@ -160,12 +159,11 @@ class VideoDataset(BaseDataset):
         if self.audio_transform:
             audio = self.audio_transform(audio)
 
-        assert audio.shape[0] == int(self.set_audio_length), f"batch_id: {batch_id}, video_id: {video_id}, chunk_name: {chunk_path}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
+        assert audio.shape[0] == int(self.set_audio_length), f"video_id: {video_id}, chunk_name: {chunk_path}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
         item = {
             'r_s': r_s, # [T, 512]
             'audio': audio, # [T*sr/25]
-            'is_speaking': False,
             'metadata': {
                 'num_frame': r_s.shape[0],
             }
@@ -185,6 +183,11 @@ class TheSkinDeepListeningDataset(VideoDataset):
         self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
         super().__init__(*args, **kwargs)
 
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        return item
+
 class TheSkinDeepTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
@@ -193,6 +196,11 @@ class TheSkinDeepTalkingDataset(VideoDataset):
         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
         self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
         super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
 
 class PsychologyIsListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
@@ -203,6 +211,11 @@ class PsychologyIsListeningDataset(VideoDataset):
         self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
         super().__init__(*args, **kwargs)
 
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        return item
+
 class PsychologyIsTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
@@ -211,6 +224,11 @@ class PsychologyIsTalkingDataset(VideoDataset):
         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
         self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
         super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
 
 class AmplifyMeHubListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
@@ -221,6 +239,11 @@ class AmplifyMeHubListeningDataset(VideoDataset):
         self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
         super().__init__(*args, **kwargs)
 
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        return item
+
 class AmplifyMeHubTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
@@ -229,3 +252,36 @@ class AmplifyMeHubTalkingDataset(VideoDataset):
         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
         self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
         super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+
+class TheWellnessTheoryListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'the-wellness-theory_listening_preprocessed.h5'
+        self.pseudo_label_path = Path(root_dir) / 'TheWellnessTheory_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
+        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        return item
+
+class TheWellnessTheoryTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'the-wellness-theory_talking_preprocessed.h5'
+        self.pseudo_label_path = Path(root_dir) / 'TheWellnessTheory_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
+        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
