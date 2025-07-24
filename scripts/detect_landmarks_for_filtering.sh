@@ -1,17 +1,20 @@
 #!/bin/bash
 
-GPU_IDS="5"
+GPU_IDS="1 2 3"
 N_FRAMES=5
 
 # Define datasets configuration
 declare -A DATASETS
-DATASETS["theskindeepnew"]="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/the_skin_deep/ TheSkinDeep ./detections_json_theskindeep_for_filtering"
-DATASETS["psychology-is"]="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/psychology_is PsychologyIs ./detections_json_psychology-is_for_filtering"
-DATASETS["amplify-me-hub"]="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/amplify_me_hub AmplifyMeHub ./detections_json_amplify-me-hub_for_filtering"
+# DATASETS["theskindeepnew"]="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/the_skin_deep/ TheSkinDeep ./detections_json_theskindeep_for_filtering"
+# DATASETS["psychology-is"]="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/psychology_is PsychologyIs ./detections_json_psychology-is_for_filtering"
+# DATASETS["amplify-me-hub"]="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/amplify_me_hub AmplifyMeHub ./detections_json_amplify-me-hub_for_filtering"
+DATASETS["theskindeepnew"]="/mnt/wd1/data/youtube_zikai_relink/the_skin_deep TheSkinDeep ./detections_json_the-skin-deep_for_filtering"
+DATASETS["psychology-is"]="/mnt/wd1/data/youtube_zikai_relink/psychology_is PsychologyIs ./detections_json_psychology-is_for_filtering"
+DATASETS["amplify-me-hub"]="/mnt/wd1/data/youtube_zikai_relink/amplify_me_hub AmplifyMeHub ./detections_json_amplify-me-hub_for_filtering"
+DATASETS["thewellnesstheory"]="/mnt/wd1/data/youtube_zikai_relink/the_wellness_theory TheWellnessTheory ./detections_json_the-wellness-theory_for_filtering"
 
 # Define video types
-# VIDEO_TYPES=("listening" "talking")
-VIDEO_TYPES=("talking")
+VIDEO_TYPES=("listening" "talking")
 
 # Loop through all datasets and video types
 for dataset_key in "${!DATASETS[@]}"; do
@@ -23,7 +26,7 @@ for dataset_key in "${!DATASETS[@]}"; do
     echo "Output directory: $OUTPUT_DIR"
 
     for video_type in "${VIDEO_TYPES[@]}"; do
-        VIDEO_LIST="${PREFIX}_video_paths_${video_type}.txt"
+        VIDEO_LIST="${PREFIX}_${video_type}_video_paths.txt"
 
         echo "Processing $video_type videos with list: $VIDEO_LIST"
 

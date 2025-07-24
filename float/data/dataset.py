@@ -5,7 +5,10 @@ from .RAVDESS import RAVDESSDataset
 from .HDTF import HDTFDataset
 from .TFHP import TFHPDataset
 from .Hallo3 import Hallo3Dataset
-from .VideoDataset import TheSkinDeepListeningDataset, PsychologyIsListeningDataset, AmplifyMeHubListeningDataset, TheSkinDeepTalkingDataset, PsychologyIsTalkingDataset, AmplifyMeHubTalkingDataset
+from .VideoDataset import (TheSkinDeepListeningDataset, TheSkinDeepTalkingDataset,
+                            PsychologyIsListeningDataset, PsychologyIsTalkingDataset, 
+                            AmplifyMeHubListeningDataset, AmplifyMeHubTalkingDataset,
+                            TheWellnessTheoryListeningDataset, TheWellnessTheoryTalkingDataset)
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
@@ -173,6 +176,32 @@ def build_dataset(
         elif dataset_name == "AmplifyMeHubTalking":
             datasets.append(
                 AmplifyMeHubTalkingDataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
+                )
+            )
+        elif dataset_name == "TheWellnessTheoryListening":
+            datasets.append(
+                TheWellnessTheoryListeningDataset(
+                    root_dir=root_dir,
+                    transform=transform,
+                    window_size=window_size,
+                    split=split,
+                    audio_transform=audio_transform,
+                    audio_sample_rate=audio_sample_rate,
+                    fps=fps,
+                    wav2vec_model_path=wav2vec_model_path,
+                )
+            )
+        elif dataset_name == "TheWellnessTheoryTalking":
+            datasets.append(
+                TheWellnessTheoryTalkingDataset(
                     root_dir=root_dir,
                     transform=transform,
                     window_size=window_size,

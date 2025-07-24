@@ -15,8 +15,10 @@ import cv2
 # PSYCHOLOGY_IS_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/psychology_is/"
 # AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/amplify_me_hub/"
 # A2
-PSYCHOLOGY_IS_ROOT_DIR = "/mnt/wd1/data/youtube/psychology_is/processed/"
-AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/wd1/data/youtube/amplify_me_hub/processed"
+THE_SKIN_DEEP_ROOT_DIR = "/mnt/wd1/data/youtube_zikai_relink/the_skin_deep"
+PSYCHOLOGY_IS_ROOT_DIR = "/mnt/wd1/data/youtube_zikai_relink/psychology_is"
+AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/wd1/data/youtube_zikai_relink/amplify_me_hub"
+THE_WELLNESS_THEORY_ROOT_DIR = "/mnt/wd1/data/youtube_zikai_relink/the_wellness_theory"
 
 # Features for quality classifier (must match training)
 def dataset_to_numpy(ds, batch=512):
@@ -100,11 +102,11 @@ class DatasetForQualityClassifier_whole(Dataset):
         cnt_skipped = 0
         rel_video_paths_to_skip = []
         for rel_video_path in tqdm(self.rel_video_paths):
-            video_path = self.root_dir + rel_video_path
+            video_path = os.path.join(self.root_dir, rel_video_path)
             video_id = self.get_video_id_from_rel_video_path(rel_video_path)
             detection_json_path = os.path.join(self.detection_json_dir, f"{video_id}.json")
             if not os.path.exists(detection_json_path):
-                logger.warning(f"Skipping {video_id} because detection json file does not exist")
+                logger.warning(f"Skipping {detection_json_path} because detection json file does not exist")
                 cnt_skipped += 1
                 rel_video_paths_to_skip.append(rel_video_path)
                 continue
@@ -165,61 +167,72 @@ class AmplifyMeHubDatasetForQualityClassifier_whole(DatasetForQualityClassifier_
         self.detection_json_dir = "detections_json_amplify-me-hub_for_filtering"
         super().__init__()
 
+class TheWellnessTheoryDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
+    def __init__(self, mode):
+        self.root_dir = THE_WELLNESS_THEORY_ROOT_DIR
+        self.rel_video_paths = [line.strip() for line in open(f"TheWellnessTheory_{mode}_video_paths.txt", "r").readlines()]
+        self.detection_json_dir = "detections_json_the-wellness-theory_for_filtering"
+        super().__init__()
+
 if __name__ == "__main__":
     # ---------------------------------------------------------------------------
     # 6. Pseudo-labelling
     # ---------------------------------------------------------------------------
     POS_TH = 0.06        # asymmetric thresholds
 
+    ### Define all datasets to process
+    datasets = {
+        "Hallo3": Hallo3DatasetForQualityClassifier_whole,
+        "TheSkinDeep": TheSkinDeepDatasetForQualityClassifier_whole,
+        "PsychologyIs": PsychologyIsDatasetForQualityClassifier_whole,
+        "AmplifyMeHub": AmplifyMeHubDatasetForQualityClassifier_whole,
+        "TheWellnessTheory": TheWellnessTheoryDatasetForQualityClassifier_whole,
+    }
+    
     ### Load dataset to label
-    mode = "talking" # "listening"
-    # dataset_tolabel = Hallo3DatasetForQualityClassifier_whole(mode)
-    # dataset_name = "Hallo3"
-    # dataset_tolabel = TheSkinDeepDatasetForQualityClassifier_whole(mode)
-    # dataset_name = "TheSkinDeep"
-    dataset_tolabel = PsychologyIsDatasetForQualityClassifier_whole(mode)
-    dataset_name = "PsychologyIs"
-    # dataset_tolabel = AmplifyMeHubDatasetForQualityClassifier_whole(mode)
-    # dataset_name = "AmplifyMeHub"
+    for dataset_name, dataset_class in datasets.items():
+        for mode in ["listening", "talking"]:
+            print(f"Processing {dataset_name} - {mode}")
+            dataset_tolabel = dataset_class(mode)
 
-    incomplete_video_ids = []
-    for data in dataset_tolabel:
-        if data[0].shape[0] != 5:
-            incomplete_video_ids.append(data[1])
-    print(f"Incomplete video ids: {incomplete_video_ids}")
-    print(f"Number of incomplete video ids: {len(incomplete_video_ids)}")
+            incomplete_video_ids = []
+            for data in dataset_tolabel:
+                if data[0].shape[0] != 5:
+                    incomplete_video_ids.append(data[1])
+            print(f"Incomplete video ids: {incomplete_video_ids}")
+            print(f"Number of incomplete video ids: {len(incomplete_video_ids)}")
 
-    ### Load model and scaler for quality classifier
-    train_ratio, val_ratio = 0.9, 0.1
-    model_path = f"hallo3_labler_train_ratio_{train_ratio}_val_ratio_{val_ratio}.npy"
-    stats_path = f"hallo3_labler_scaler_stats_train_ratio_{train_ratio}_val_ratio_{val_ratio}.npz"
+            ### Load model and scaler for quality classifier
+            train_ratio, val_ratio = 0.9, 0.1
+            model_path = f"hallo3_labler_train_ratio_{train_ratio}_val_ratio_{val_ratio}.npy"
+            stats_path = f"hallo3_labler_scaler_stats_train_ratio_{train_ratio}_val_ratio_{val_ratio}.npz"
 
-    if os.path.exists(model_path) and os.path.exists(stats_path):
-        print(f"Loading model from {model_path} and stats from {stats_path}")
-        model = lgb.Booster(model_file=model_path)
-        scaler = StandardScaler()
-        scaler.mean_ = np.load(stats_path)['mean_']
-        scaler.scale_ = np.load(stats_path)['scale_']
-    else:
-        raise ValueError(f"Model and stats file not found: {model_path} and {stats_path}")
+            if os.path.exists(model_path) and os.path.exists(stats_path):
+                print(f"Loading model from {model_path} and stats from {stats_path}")
+                model = lgb.Booster(model_file=model_path)
+                scaler = StandardScaler()
+                scaler.mean_ = np.load(stats_path)['mean_']
+                scaler.scale_ = np.load(stats_path)['scale_']
+            else:
+                raise ValueError(f"Model and stats file not found: {model_path} and {stats_path}")
 
-    ### Predict probabilities
-    X_tolabel, _ = dataset_to_numpy(dataset_tolabel)
-    pb = model.predict(scaler.transform(X_tolabel), num_iteration=model.best_iteration)
+            ### Predict probabilities
+            X_tolabel, _ = dataset_to_numpy(dataset_tolabel)
+            pb = model.predict(scaler.transform(X_tolabel), num_iteration=model.best_iteration)
 
-    ### Save pseudo-labels
-    # for POS_TH in [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]:
-    # for POS_TH in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]:
-    for POS_TH in [0.06, 0.08]:
-        csv_path = f"{dataset_name}_{mode}_labler_pseudo_labels_train_ratio_{train_ratio}_val_ratio_{val_ratio}_POS_TH_{POS_TH}.csv"
-        # Keep high-confidence samples
-        keep = (pb >= POS_TH)
-        # Convert video_ids to numpy array for boolean indexing
-        video_ids = np.array(dataset_tolabel.video_ids)
-        recs = [(video_id, prob) for video_id, prob in zip(video_ids[keep], pb[keep])]
+            ### Save pseudo-labels
+            # for POS_TH in [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]:
+            # for POS_TH in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]:
+            for POS_TH in [0.06, 0.08]:
+                csv_path = f"{dataset_name}_{mode}_labler_pseudo_labels_train_ratio_{train_ratio}_val_ratio_{val_ratio}_POS_TH_{POS_TH}.csv"
+                # Keep high-confidence samples
+                keep = (pb >= POS_TH)
+                # Convert video_ids to numpy array for boolean indexing
+                video_ids = np.array(dataset_tolabel.video_ids)
+                recs = [(video_id, prob) for video_id, prob in zip(video_ids[keep], pb[keep])]
 
-        df = pd.DataFrame(recs, columns=["video_id", "prob"])
-        df.to_csv(csv_path, index=False)
-        print(f"Saved {len(df)} pseudo-labels → {csv_path}")
-        print(f"Selection rate: {len(df) / len(dataset_tolabel):.3f} ({len(df)}/{len(dataset_tolabel)} samples)")
-        print(f"Average probability (within selected): {df['prob'].mean():.3f}")
+                df = pd.DataFrame(recs, columns=["video_id", "prob"])
+                df.to_csv(csv_path, index=False)
+                print(f"Saved {len(df)} pseudo-labels → {csv_path}")
+                print(f"Selection rate: {len(df) / len(dataset_tolabel):.3f} ({len(df)}/{len(dataset_tolabel)} samples)")
+            print(f"Average probability (within selected): {df['prob'].mean():.3f}")

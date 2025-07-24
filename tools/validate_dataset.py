@@ -145,14 +145,16 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
-    parser.add_argument('dataset', type=str, 
-                       choices=['RAVDESS', 'HDTF', 'TFHP', 'Hallo3', 
-                               'TheSkinDeepListening', 'TheSkinDeepTalking', 
-                               'PsychologyIsListening', 'PsychologyIsTalking', 
-                               'AmplifyMeHubListening', 'AmplifyMeHubTalking'],
+    parser.add_argument('dataset', type=str,
+                       choices=['RAVDESS', 'HDTF', 'TFHP', 'Hallo3',
+                               'TheSkinDeepListening', 'TheSkinDeepTalking',
+                               'PsychologyIsListening', 'PsychologyIsTalking',
+                               'AmplifyMeHubListening', 'AmplifyMeHubTalking',
+                               'TheWellnessTheoryListening', 'TheWellnessTheoryTalking'],
                        help='Dataset name (RAVDESS, HDTF, TFHP, Hallo3, TheSkinDeepListening, '
                             'TheSkinDeepTalking, PsychologyIsListening, PsychologyIsTalking, '
-                            'AmplifyMeHubListening, or AmplifyMeHubTalking)')
+                            'AmplifyMeHubListening, AmplifyMeHubTalking, '
+                            'TheWellnessTheoryListening, or TheWellnessTheoryTalking)')
     parser.add_argument('--window_size', type=int, default=60,
                        help='Number of frames in each sample (default: 60)')
     parser.add_argument('--split', type=str, choices=['train', 'val'], default='train',
@@ -166,6 +168,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.output is None:
-        args.output = f"./{args.dataset}_validation/{args.split}"
+        args.output = f"./dataset_validation/{args.dataset}/{args.split}"
+        os.makedirs(args.output, exist_ok=True)
 
     main(args)
