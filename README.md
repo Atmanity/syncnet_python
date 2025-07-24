@@ -84,85 +84,63 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 |-- PsychologyIs_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
 |-- PsychologyIs_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
 |-- amplify-me-hub_listening_preprocessed.h5  # 1.3G
-|-- amplify-me-hub-is_talking_preprocessed.h5 #
+|-- amplify-me-hub_talking_preprocessed.h5 # 1.7G
 |-- AmplifyMeHub_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
 '-- AmplifyMeHub_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+|-- TheWellnessTheory_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+'-- TheWellnessTheory_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
 ```
 
 #### Dataset Sizes
 | Dataset | File Size | Description |
 |---------|-----------|-------------|
 | **Inference Data** | 64M | Pre-processed inference samples |
-| **Hallo3** | 25G | Hallo3 dataset |
-| **HDTF** | 2.6G | High-Definition Talking Face dataset |
+| **Hallo3** | 23G | Hallo3 dataset |
+| **HDTF** | 3.1G | High-Definition Talking Face dataset |
 | **RAVDESS** | 415M | Ryerson Audio-Visual Database of Emotional Speech and Song |
-| **The Skin Deep Listening** | 4.0G | The Skin Deep conversation dataset (listening-only) |
-| **The Skin Deep Talking** | 5.7G | The Skin Deep conversation dataset (talking-only) |
 | **TFHP** | 2.1G | Talking Face with Head Poses dataset |
+| **TheSkinDeepListening** | 4.0G | The Skin Deep conversation dataset (listening-only) |
+| **TheSkinDeepTalking** | 5.7G | The Skin Deep conversation dataset (talking-only) |
+| **PsychologyIsListening** | 2.2G | Psychology Is conversation dataset (listening-only) |
+| **PsychologyIsTalking** | 2.6G | Psychology Is conversation dataset (talking-only) |
+| **AmplifyMeHubListening** | 1.3G | AmplifyMe Hub conversation dataset (listening-only) |
+| **AmplifyMeHubTalking** | 1.7G | AmplifyMe Hub conversation dataset (talking-only) |
+| **TheWellnessTheoryListening** | 318M | The Wellness Theory conversation dataset (listening-only) |
+| **TheWellnessTheoryTalking** | 1.5G | The Wellness Theory conversation dataset (talking-only) |
 
-The hdf5 file structure:
-Each hdf5 file contains the following main groups:
+#### The hdf5 file structure
+
+**Common Structure:**
+All datasets share the same high-level HDF5 structure:
+
 ```bash
 ./data/{dataset}_preprocessed.h5
-├── r_s/                        # Motion representations/latents
-│   ├── RAVDESS (flat):
-│   │   ├── Actor_01_01-01-01-01-01-01-01    # Motion latents (shape: [num_frames, motion_dim])
-│   │   ├── Actor_01_01-01-01-01-01-02-01
-│   │   └── ...
-│   ├── HDTF (nested by actor):
-│   │   ├── RD_Radio10_000/
-│   │   │   ├── chunk_000       # Motion latents (shape: [60, motion_dim])
-│   │   │   ├── chunk_001
-│   │   │   └── ...
-│   │   └── RD_Radio11_000/
-│   │       └── ...
-│   ├── The Skin Deep (nested by video):
-│   │   ├── video_000/
-│   │   │   ├── listener_8      # Motion latents (shape: [num_frames, motion_dim])
-│   │   │   │   ├── chunk_000   # Motion latents (shape: [60, motion_dim])
-│   │   │   │   ├── chunk_001
-│   │   │   │   └── ...
-│   │   │   ├── listener_9
-│   │   │   └── ...
-│   │   └── video_001/
-│   │       ├── listener_1
-│   │       └── ...
-│   │
-│   ├── TFHP (nested by sample/subdir):
-│   │   ├── video_id1/
-│   │   │   ├── subdir_1/
-│   │   │   │   ├── chunk_000   # Motion latents (shape: [60, motion_dim])
-│   │   │   │   ├── chunk_001
-│   │   │   │   └── ...
-│   │   │   └── subdir_2/
-│   │   │       └── ...
-│   │   └── video_id2/
-│   │       └── ...
-│   │
-│   └── Hallo3 (flat):
-│       ├── sample_id_1         # Motion latents (shape: [num_frames, motion_dim])
-│       ├── sample_id_2
-│       └── ...
-│
+├── r_s/                        # 🎯 Motion representations/latents (dataset-specific organization)
 ├── audio/                      # 🎵 Normalized audio data (same structure as r_s)
-│                               # Audio shape: [num_audio_samples] for full sequences, [audio_samples_per_chunk] for chunks
-└── metadata/                   # Metadata for each sample (same structure as r_s)
+└── metadata/                   # 📊 Metadata for each sample (same structure as r_s)
     └── */                     # Groups containing metadata attributes
         └── num_frame          # Number of frames in the video chunk (Unused)
 ```
 
+**Dataset-Specific r_s/ Organization:**
+
+| Dataset | Structure | r_s/ Organization Example |
+|---------|-----------|---------------------------|
+| **RAVDESS** | Flat | `Actor_01_01-01-01-01-01-01-01` <br> `Actor_01_01-01-01-01-01-02-01` |
+| **HDTF** | Nested (video → chunks) | `RD_Radio10_000/chunk_000` <br> `RD_Radio10_000/chunk_001` |
+| **TFHP** | Nested (video → subdir → chunks) | `video_id1/subdir_1/chunk_000` <br> `video_id1/subdir_1/chunk_001` |
+| **Hallo3** | Flat | `sample_id_1` <br> `sample_id_2` |
+| **The Skin Deep** | Flat | `sample_id_1` <br> `sample_id_2` |
+| **Psychology Is** | Flat | `sample_id_1` <br> `sample_id_2` |
+| **AmplifyMe Hub** | Flat | `sample_id_1` <br> `sample_id_2` |
+| **The Wellness Theory** | Flat | `sample_id_1` <br> `sample_id_2` |
+
 ### Notes
 - **Storage:** All data is stored in half precision (float16) with gzip compression
 - **Audio:** Sample rate: 16kHz, processed through wav2vec2 feature extractor
-
-### Sample ID Formats
-| Dataset | Structure | Sample ID Format |
-|---------|-----------|------------------|
-| **RAVDESS** | Flat | `Actor_XX_video-name` |
-| **HDTF** | Nested (video_id → chunks) | `video_id/chunk_XXX` |
-| **The Skin Deep** | Nested (video → listener → chunks) | `video_XXX/listener_XXX/chunk_XXX` |
-| **TFHP** | Nested (sample → subdir → chunks) | `video_id/subdir/chunk_XXX` |
-| **Hallo3** | Flat | `sample_id` |
+- **Motion latents:** Shape varies by dataset structure:
+  - Flat datasets: `[num_frames, motion_dim]` 
+  - Chunked datasets: `[60, motion_dim]` per chunk
 
 ### Dataset Preprocessing Scripts
 > **Note:** You may need to modify paths in these scripts according to your specific setup
@@ -184,7 +162,7 @@ Edit `scripts/train_multigpu.sh` to set your training configuration:
 | `gpus` | GPU IDs to use | `gpus=0,1` or `gpus=3,4` |
 | `epoch` | Number of training epochs | `epoch=350` |
 | `batch_size` | Total batch size (will be divided by the number of GPUs) | `batch_size=128` |
-| `lr` | Learning rate | `lr=1e-4` |
+| `lr` | Learning rate | `lr=1e-3` |
 | `gc` | Gradient clipping threshold | `gc=1.0` |
 | `data_root_dir` | Path to your data folder | `/path/to/your/data/` |
 
@@ -235,14 +213,16 @@ We keep utility scripts in the `tools/` directory.
 # Validate individual datasets
 PYTHONPATH=./ python tools/validate_dataset.py RAVDESS
 PYTHONPATH=./ python tools/validate_dataset.py HDTF
-PYTHONPATH=./ python tools/validate_dataset.py Hallo3
 PYTHONPATH=./ python tools/validate_dataset.py TFHP
+PYTHONPATH=./ python tools/validate_dataset.py Hallo3
 PYTHONPATH=./ python tools/validate_dataset.py TheSkinDeepListening
 PYTHONPATH=./ python tools/validate_dataset.py TheSkinDeepTalking
 PYTHONPATH=./ python tools/validate_dataset.py PsychologyIsListening
 PYTHONPATH=./ python tools/validate_dataset.py PsychologyIsTalking
 PYTHONPATH=./ python tools/validate_dataset.py AmplifyMeHubListening
 PYTHONPATH=./ python tools/validate_dataset.py AmplifyMeHubTalking
+PYTHONPATH=./ python tools/validate_dataset.py TheWellnessTheoryListening
+PYTHONPATH=./ python tools/validate_dataset.py TheWellnessTheoryTalking
 ```
 
 ### Model Tools
