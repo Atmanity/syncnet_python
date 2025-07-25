@@ -202,6 +202,12 @@ class TheSkinDeepListeningDataset(VideoDataset):
         item['is_speaking'] = False
         return item
 
+class TheSkinDeepListeningZeroAudioDataset(TheSkinDeepListeningDataset):
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['audio'] = torch.zeros_like(item['audio'])
+        return item
+
 class TheSkinDeepTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
@@ -236,6 +242,12 @@ class PsychologyIsListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
+        return item
+
+class PsychologyIsListeningZeroAudioDataset(PsychologyIsListeningDataset):
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['audio'] = torch.zeros_like(item['audio'])
         return item
 
 class PsychologyIsTalkingDataset(VideoDataset):
@@ -273,6 +285,12 @@ class AmplifyMeHubListeningDataset(VideoDataset):
         item['is_speaking'] = False
         return item
 
+class AmplifyMeHubListeningZeroAudioDataset(AmplifyMeHubListeningDataset):
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['audio'] = torch.zeros_like(item['audio'])
+        return item
+
 class AmplifyMeHubTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
@@ -306,6 +324,12 @@ class TheWellnessTheoryListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
+        return item
+
+class TheWellnessTheoryListeningZeroAudioDataset(TheWellnessTheoryListeningDataset):
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['audio'] = torch.zeros_like(item['audio'])
         return item
 
 class TheWellnessTheoryTalkingDataset(VideoDataset):

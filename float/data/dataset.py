@@ -5,10 +5,10 @@ from .RAVDESS import RAVDESSDataset
 from .HDTF import HDTFDataset
 from .TFHP import TFHPDataset
 from .Hallo3 import Hallo3Dataset
-from .VideoDataset import (TheSkinDeepListeningDataset, TheSkinDeepTalkingDataset,
-                            PsychologyIsListeningDataset, PsychologyIsTalkingDataset, 
-                            AmplifyMeHubListeningDataset, AmplifyMeHubTalkingDataset,
-                            TheWellnessTheoryListeningDataset, TheWellnessTheoryTalkingDataset)
+from .VideoDataset import (TheSkinDeepListeningDataset, TheSkinDeepListeningZeroAudioDataset, TheSkinDeepTalkingDataset,
+                            PsychologyIsListeningDataset, PsychologyIsListeningZeroAudioDataset, PsychologyIsTalkingDataset, 
+                            AmplifyMeHubListeningDataset, AmplifyMeHubListeningZeroAudioDataset, AmplifyMeHubTalkingDataset,
+                            TheWellnessTheoryListeningDataset, TheWellnessTheoryListeningZeroAudioDataset, TheWellnessTheoryTalkingDataset)
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
@@ -58,12 +58,16 @@ def build_dataset(
         "TFHP": TFHPDataset,
         "Hallo3": Hallo3Dataset,
         "TheSkinDeepListening": TheSkinDeepListeningDataset,
+        "TheSkinDeepListeningZeroAudio": TheSkinDeepListeningZeroAudioDataset,
         "TheSkinDeepTalking": TheSkinDeepTalkingDataset,
         "PsychologyIsListening": PsychologyIsListeningDataset,
+        "PsychologyIsListeningZeroAudio": PsychologyIsListeningZeroAudioDataset,
         "PsychologyIsTalking": PsychologyIsTalkingDataset,
         "AmplifyMeHubListening": AmplifyMeHubListeningDataset,
+        "AmplifyMeHubListeningZeroAudio": AmplifyMeHubListeningZeroAudioDataset,
         "AmplifyMeHubTalking": AmplifyMeHubTalkingDataset,
         "TheWellnessTheoryListening": TheWellnessTheoryListeningDataset,
+        "TheWellnessTheoryListeningZeroAudio": TheWellnessTheoryListeningZeroAudioDataset,
         "TheWellnessTheoryTalking": TheWellnessTheoryTalkingDataset,
     }
 
