@@ -17,6 +17,7 @@ TARGET_SR = 16_000                         # sample‑rate expected by the model
 # dataset_name = "psychology_is"
 # dataset_name = "amplify_me_hub"
 dataset_name = "the_wellness_theory"
+dataset_name_kebab = dataset_name.replace("_", "-")
 dataset_name_capitalized = "".join([p.capitalize() for p in dataset_name.split("_")])
 ROOT_DIR  = f"/mnt/wd1/data/youtube_zikai/{dataset_name}/"
 LISTENING_TXT = f"{dataset_name_capitalized}_listening_video_paths.txt"
@@ -123,17 +124,17 @@ with ProcessPoolExecutor(max_workers=NUM_WORKERS, initializer=init_worker) as ex
             pbar.update(1)
 
 # Write results
-with open(f"{dataset_name}_more_than_one.txt", "w") as f:
+with open(f"{dataset_name_kebab}_more_than_one.txt", "w") as f:
     f.write("\n".join(more_than_one))
 
 # Write failed files for review
 if failed_files:
-    with open(f"{dataset_name}_failed.txt", "w") as f:
+    with open(f"{dataset_name_kebab}_failed.txt", "w") as f:
         f.write("\n".join(failed_files))
-    print(f"\n{len(failed_files)} files failed to process. See {dataset_name}_failed.txt")
+    print(f"\n{len(failed_files)} files failed to process. See {dataset_name_kebab}_failed.txt")
 
 print(f"\nSummary:")
 print(f"  Total files: {len(media_files)}")
 print(f"  Multiple speakers: {len(more_than_one)}")
 print(f"  Failed: {len(failed_files)}")
-print(f"  Results written to: {dataset_name}_more_than_one.txt")
+print(f"  Results written to: {dataset_name_kebab}_more_than_one.txt")

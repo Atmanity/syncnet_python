@@ -4,10 +4,14 @@ import random
 from pathlib import Path
 from loguru import logger
 import h5py
+import os
 
 def get_video_id_from_rel_video_path(rel_video_path):
     # return rel_video_path.split("/")[0] + "/" + rel_video_path.split("/")[-1].split(".")[0]
     return rel_video_path.split("/")[-1].split(".")[0]
+
+def read_lines(path):
+    return [line.strip() for line in open(path, "r").readlines()]
 
 class VideoDataset(BaseDataset):
     def __init__(
@@ -179,8 +183,18 @@ class TheSkinDeepListeningDataset(VideoDataset):
         root_dir = kwargs.get("root_dir")
         self.hdf5_path = Path(root_dir) / 'the-skin-deep_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'TheSkinDeep_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~30%
+        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'the-skin-deep_more_than_one.txt')
+        self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        self.video_ids = [
+            get_video_id_from_rel_video_path(rel_video_path)
+            for rel_video_path in self.rel_video_paths
+            if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths
+        ]
+        logger.info(f"len(more_than_one_person_paths): {len(list(self.more_than_one_person_paths))}")
+        logger.info(f"more_than_one_person_paths: {list(self.more_than_one_person_paths)[:10]}")
+        logger.info(f"rel_video_paths: {self.rel_video_paths[:10]}")
+        logger.info(f"TheSkinDeepListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -207,8 +221,16 @@ class PsychologyIsListeningDataset(VideoDataset):
         root_dir = kwargs.get("root_dir")
         self.hdf5_path = Path(root_dir) / 'psychology-is_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'PsychologyIs_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~37%
+        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'psychology-is_more_than_one.txt')
+        self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        self.video_ids = [
+            get_video_id_from_rel_video_path(rel_video_path)
+            for rel_video_path in self.rel_video_paths
+            if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths and
+            "ge7P5zl5koY" not in rel_video_path #
+        ]
+        logger.info(f"PsychologyIsListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -235,8 +257,15 @@ class AmplifyMeHubListeningDataset(VideoDataset):
         root_dir = kwargs.get("root_dir")
         self.hdf5_path = Path(root_dir) / 'amplify-me-hub_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'AmplifyMeHub_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~66%
+        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'amplify-me-hub_more_than_one.txt')
+        self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        self.video_ids = [
+            get_video_id_from_rel_video_path(rel_video_path)
+            for rel_video_path in self.rel_video_paths
+            if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths
+        ]
+        logger.info(f"AmplifyMeHubListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -263,8 +292,15 @@ class TheWellnessTheoryListeningDataset(VideoDataset):
         root_dir = kwargs.get("root_dir")
         self.hdf5_path = Path(root_dir) / 'the-wellness-theory_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'TheWellnessTheory_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
+        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'the-wellness-theory_more_than_one.txt')
+        self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        self.video_ids = [
+            get_video_id_from_rel_video_path(rel_video_path)
+            for rel_video_path in self.rel_video_paths
+            if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths
+        ]
+        logger.info(f"TheWellnessTheoryListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
