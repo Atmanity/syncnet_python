@@ -218,8 +218,17 @@ class FLOAT(BaseModel):
             we = F.one_hot(torch.tensor(emo_idx, device = a.device), num_classes = self.opt.dim_e).unsqueeze(0).unsqueeze(0)
         # we: (B, 1, 7)
 
-        sample = []
-        print(f"T: {T}. self.num_frames_for_clip: {self.num_frames_for_clip}")
+        if 'prev_r_s' in data:
+            prev_r_s = data['prev_r_s'].to(self.opt.rank)
+            prev_a = data['prev_a'].to(self.opt.rank)
+            T_prev = int(prev_a.shape[-1] * self.opt.fps / self.opt.sampling_rate)
+            prev_wa = self.audio_encoder.inference(prev_a.to(self.opt.rank), seq_len=T_prev)
+            sample = [prev_r_s]
+        else:
+            sample = []
+            T_prev = 0
+        print(f"T: {T}. T_prev: {T_prev}. self.num_frames_for_clip: {self.num_frames_for_clip}")
+
         # sampleing chunk by chunk
         for t in range(0, int(math.ceil(T / self.num_frames_for_clip))):
             torch.cuda.synchronize()
@@ -233,8 +242,13 @@ class FLOAT(BaseModel):
                 x0 = torch.randn(B, self.num_frames_for_clip, self.opt.dim_w, device = self.opt.rank)
 
             if t == 0: # should define the previous
-                prev_x_t = torch.zeros(B, self.num_prev_frames, self.opt.dim_w).to(self.opt.rank)
-                prev_wa_t = torch.zeros(B, self.num_prev_frames, self.opt.dim_w).to(self.opt.rank)
+                if T_prev > 0:
+                    prev_x_t = prev_r_s[:, -self.num_prev_frames:]
+                    prev_wa_t = prev_wa[:, -self.num_prev_frames:]
+                    logger.info(f"prev_x_t.shape: {prev_x_t.shape}, prev_wa_t.shape: {prev_wa_t.shape}")
+                else:
+                    prev_x_t = torch.zeros(B, self.num_prev_frames, self.opt.dim_w).to(self.opt.rank)
+                    prev_wa_t = torch.zeros(B, self.num_prev_frames, self.opt.dim_a).to(self.opt.rank)
             else:
                 prev_x_t = sample_t[:, -self.num_prev_frames:]
                 prev_wa_t = wa_t[:, -self.num_prev_frames:]
@@ -267,7 +281,7 @@ class FLOAT(BaseModel):
             sample.append(sample_t)
             torch.cuda.synchronize()
             print(f"{t}-th chunk inference took: {time_.time() - start_time} sec")
-        sample = torch.cat(sample, dim=1)[:, :T]
+        sample = torch.cat(sample, dim=1)[:, :T + T_prev]
         return sample
 
     @torch.no_grad()
@@ -281,7 +295,6 @@ class FLOAT(BaseModel):
         nfe            = 10,
         seed        = None,
     ) -> dict:
-
 
         torch.cuda.synchronize()
         start_time = time_.time()

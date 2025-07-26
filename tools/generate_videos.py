@@ -100,6 +100,8 @@ if __name__ == '__main__':
                 res_video_path,
                 ref_path,
                 aud_path,
+                prev_r_s_path = opt.prev_r_s_path,
+                prev_video_path = opt.prev_video_path,
                 a_cfg_scale = opt.a_cfg_scale,
                 r_cfg_scale = opt.r_cfg_scale,
                 e_cfg_scale = opt.e_cfg_scale,
@@ -107,7 +109,8 @@ if __name__ == '__main__':
                 nfe         = opt.nfe,
                 no_crop     = opt.no_crop,
                 seed        = opt.seed,
-                verbose     = True
+                verbose     = True,
+                save_latent = opt.save_latent
             )
             print(f"  ✓ Successfully generated: {res_video_path}")
             successful += 1

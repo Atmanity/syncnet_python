@@ -69,7 +69,14 @@ class DataProcessor:
         speech_array, sampling_rate = librosa.load(path, sr = self.sampling_rate)
         return self.wav2vec_preprocessor(speech_array, sampling_rate = sampling_rate, return_tensors = 'pt').input_values[0]
 
-    def preprocess(self, ref_path:str, audio_path:str, prev_r_s_path:str = None, prev_video_path:str = None, no_crop:bool = False) -> dict:
+    def preprocess(
+        self,
+        ref_path:str,
+        audio_path:str,
+        prev_r_s_path:str = None,
+        prev_video_path:str = None,
+        no_crop:bool = False,
+    ) -> dict:
         s = self.default_img_loader(ref_path)
         if not no_crop:
             s = self.process_img(s)
@@ -80,9 +87,9 @@ class DataProcessor:
             print(f"prev_r_s_path: {prev_r_s_path}")
             prev_r_s = torch.load(prev_r_s_path)
             prev_a = self.default_aud_loader(prev_video_path).unsqueeze(0)
-            num_frame = min(prev_r_s.shape[0], 60)
-            start_frame = max(0, prev_r_s.shape[0] - num_frame)
-            prev_r_s = prev_r_s[start_frame:]
+            num_frame = min(prev_r_s.shape[1], 60)
+            start_frame = max(0, prev_r_s.shape[1] - num_frame)
+            prev_r_s = prev_r_s[:, start_frame:]
             prev_a = prev_a[:, int(start_frame * self.sampling_rate / self.fps):] # (1, T, 512)
             # Pad or trim prev_a to match the length of prev_s
             T = int(num_frame * self.sampling_rate / self.fps)
@@ -151,7 +158,13 @@ class InferenceAgent:
 
         del checkpoint, state_dict
 
-    def save_video(self, vid_target_recon: torch.Tensor, video_path: str, audio_path: str, prev_video_path: str = None) -> str:
+    def save_video(
+        self,
+        vid_target_recon: torch.Tensor,
+        video_path: str,
+        audio_path: str,
+        prev_video_path: str = None,
+    ) -> str:
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
             temp_filename = temp_video.name
             vid = vid_target_recon.permute(0, 2, 3, 1)
@@ -226,7 +239,9 @@ class InferenceAgent:
         save_latent: bool     = False
     ) -> str:
 
-        data = self.data_processor.preprocess(ref_path, audio_path, prev_r_s_path = prev_r_s_path, no_crop = no_crop)
+        data = self.data_processor.preprocess(
+            ref_path, audio_path, prev_r_s_path = prev_r_s_path, prev_video_path = prev_video_path, no_crop = no_crop
+        )
         if verbose: print(f"> [Done] Preprocess.")
 
         # inference
@@ -268,6 +283,8 @@ class InferenceOptions(BaseOptions):
                 default=None, type=str,help='ref')
         parser.add_argument('--aud_path',
                 default=None, type=str, help='audio')
+        parser.add_argument('--prev_r_s_path',
+                default=None, type=str, help='prev r_s')
         parser.add_argument('--prev_video_path',
                 default=None, type=str, help='prev video')
         parser.add_argument('--emo',
@@ -309,6 +326,7 @@ if __name__ == '__main__':
         res_video_path,
         ref_path,
         aud_path,
+        prev_r_s_path = opt.prev_r_s_path,
         prev_video_path = opt.prev_video_path,
         a_cfg_scale = opt.a_cfg_scale,
         r_cfg_scale = opt.r_cfg_scale,
