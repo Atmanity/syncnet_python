@@ -1,7 +1,7 @@
 """
     Inference Stage 2
 """
-
+from typing import List
 import os, torch, random, cv2, torchvision, subprocess, librosa, datetime, tempfile, face_alignment
 import numpy as np
 import time
@@ -69,20 +69,44 @@ class DataProcessor:
         speech_array, sampling_rate = librosa.load(path, sr = self.sampling_rate)
         return self.wav2vec_preprocessor(speech_array, sampling_rate = sampling_rate, return_tensors = 'pt').input_values[0]
 
-
-    def preprocess(self, ref_path:str, audio_path:str, no_crop:bool) -> dict:
+    def preprocess(self, ref_path:str, audio_path:str, prev_r_s_path:str = None, prev_video_path:str = None, no_crop:bool = False) -> dict:
         s = self.default_img_loader(ref_path)
         if not no_crop:
             s = self.process_img(s)
         s = self.transform(image=s)['image'].unsqueeze(0)
         a = self.default_aud_loader(audio_path).unsqueeze(0)
+        if prev_r_s_path is not None:
+            assert prev_video_path is not None, "prev_video_path is required when prev_r_s_path is provided"
+            print(f"prev_r_s_path: {prev_r_s_path}")
+            prev_r_s = torch.load(prev_r_s_path)
+            prev_a = self.default_aud_loader(prev_video_path).unsqueeze(0)
+            num_frame = min(prev_r_s.shape[0], 60)
+            start_frame = max(0, prev_r_s.shape[0] - num_frame)
+            prev_r_s = prev_r_s[start_frame:]
+            prev_a = prev_a[:, int(start_frame * self.sampling_rate / self.fps):] # (1, T, 512)
+            # Pad or trim prev_a to match the length of prev_s
+            T = int(num_frame * self.sampling_rate / self.fps)
+            if prev_a.shape[1] < T:
+                prev_a = torch.cat([prev_a, torch.zeros(1, T - prev_a.shape[1])], dim=1)
+            elif prev_a.shape[1] > T:
+                prev_a = prev_a[:, :T]
+        else:
+            prev_r_s = None
+            prev_a = None
 
         print(f"s.shape: {s.shape}, a.shape: {a.shape}")
         print(f"s.min(): {s.min()}, s.max(): {s.max()}")
         print(f"a.min(): {a.min()}, a.max(): {a.max()}")
         print(f"s.mean(): {s.mean()}, s.std(): {s.std()}")
         print(f"a.mean(): {a.mean()}, a.std(): {a.std()}")
-        return {'s': s, 'a': a, 'p': None, 'e': None}
+        if prev_r_s is not None:
+            print(f"prev_r_s.shape: {prev_r_s.shape}")
+            print(f"prev_r_s.min(): {prev_r_s.min()}, prev_r_s.max(): {prev_r_s.max()}")
+            print(f"prev_r_s.mean(): {prev_r_s.mean()}, prev_r_s.std(): {prev_r_s.std()}")
+            print(f"prev_a.shape: {prev_a.shape}")
+            print(f"prev_a.min(): {prev_a.min()}, prev_a.max(): {prev_a.max()}")
+            print(f"prev_a.mean(): {prev_a.mean()}, prev_a.std(): {prev_a.std()}")
+        return {'s': s, 'a': a, 'p': None, 'e': None, 'prev_r_s': prev_r_s, 'prev_a': prev_a}
 
 
 class InferenceAgent:
@@ -127,7 +151,7 @@ class InferenceAgent:
 
         del checkpoint, state_dict
 
-    def save_video(self, vid_target_recon: torch.Tensor, video_path: str, audio_path: str) -> str:
+    def save_video(self, vid_target_recon: torch.Tensor, video_path: str, audio_path: str, prev_video_path: str = None) -> str:
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
             temp_filename = temp_video.name
             vid = vid_target_recon.permute(0, 2, 3, 1)
@@ -135,9 +159,48 @@ class InferenceAgent:
             vid = ((vid + 1) / 2 * 255).type('torch.ByteTensor')
             torchvision.io.write_video(temp_filename, vid, fps=self.opt.fps)
             if audio_path is not None:
-                with open(os.devnull, 'wb') as f:
-                    command =  "ffmpeg -i {} -i {} -c:v copy -c:a aac {} -y".format(temp_filename, audio_path, video_path)
-                    subprocess.call(command, shell=True, stdout=f, stderr=f)
+                if prev_video_path is not None:
+                    # Create temporary files for audio processing
+                    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as temp_audio1:
+                        temp_audio1_filename = temp_audio1.name
+                    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as temp_audio2:
+                        temp_audio2_filename = temp_audio2.name
+
+                    with open(os.devnull, 'wb') as f:
+                        # Get video duration and extract last 60 frames (2.4 seconds at 25fps)
+                        last_frames_duration = 60 / self.opt.fps  # 60 frames duration in seconds
+
+                        # Get total duration of the video
+                        command = 'ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 {}'.format(prev_video_path)
+                        result = subprocess.run(command, shell=True, capture_output=True, text=True)
+                        total_duration = float(result.stdout.strip())
+
+                        # Calculate start time for last 60 frames
+                        start_time = max(0, total_duration - last_frames_duration)
+
+                        # Extract audio from the last 60 frames only
+                        command = "ffmpeg -ss {} -i {} -t {} -vn -acodec pcm_s16le -ar 16000 -ac 1 {} -y".format(
+                            start_time, prev_video_path, last_frames_duration, temp_audio1_filename)
+                        subprocess.call(command, shell=True, stdout=f, stderr=f)
+
+                        # Concatenate the two audio files
+                        command = "ffmpeg -i {} -i {} -filter_complex '[0:0][1:0]concat=n=2:v=0:a=1[out]' -map '[out]' {} -y".format(
+                            temp_audio1_filename, audio_path, temp_audio2_filename)
+                        subprocess.call(command, shell=True, stdout=f, stderr=f)
+
+                        # Combine the concatenated audio with the video
+                        command = "ffmpeg -i {} -i {} -c:v copy -c:a aac -shortest {} -y".format(
+                            temp_filename, temp_audio2_filename, video_path)
+                        subprocess.call(command, shell=True, stdout=f, stderr=f)
+
+                    # Clean up temporary audio files
+                    for temp_file in [temp_audio1_filename, temp_audio2_filename]:
+                        if os.path.exists(temp_file):
+                            os.remove(temp_file)
+                else:
+                    with open(os.devnull, 'wb') as f:
+                        command =  "ffmpeg -i {} -i {} -c:v copy -c:a aac {} -y".format(temp_filename, audio_path, video_path)
+                        subprocess.call(command, shell=True, stdout=f, stderr=f)
                 if os.path.exists(video_path):
                     os.remove(temp_filename)
             else:
@@ -150,6 +213,8 @@ class InferenceAgent:
         res_video_path: str,
         ref_path: str,
         audio_path: str,
+        prev_r_s_path: str = None,
+        prev_video_path: str = None,
         a_cfg_scale: float    = 2.0,
         r_cfg_scale: float    = 1.0,
         e_cfg_scale: float    = 1.0,
@@ -157,16 +222,17 @@ class InferenceAgent:
         nfe: int            = 10,
         no_crop: bool         = False,
         seed: int            = 25,
-        verbose: bool         = False
+        verbose: bool         = False,
+        save_latent: bool     = False
     ) -> str:
 
-        data = self.data_processor.preprocess(ref_path, audio_path, no_crop = no_crop)
+        data = self.data_processor.preprocess(ref_path, audio_path, prev_r_s_path = prev_r_s_path, no_crop = no_crop)
         if verbose: print(f"> [Done] Preprocess.")
 
         # inference
         torch.cuda.synchronize()
         start_time = time.time()
-        d_hat = self.G.inference(
+        output = self.G.inference(
             data         = data,
             a_cfg_scale = a_cfg_scale,
             r_cfg_scale = r_cfg_scale,
@@ -174,12 +240,21 @@ class InferenceAgent:
             emo         = emo,
             nfe            = nfe,
             seed        = seed
-            )['d_hat']
+        )
+        d_hat = output['d_hat']
+        if save_latent:
+            r_d = output['r_d']
         torch.cuda.synchronize()
         print(f"inference took: {time.time() - start_time} sec", flush=True)
 
-        res_video_path = self.save_video(d_hat, res_video_path, audio_path)
-        if verbose: print(f"> [Done] result saved at {res_video_path}")
+        res_video_path = self.save_video(d_hat, res_video_path, audio_path, prev_video_path)
+        if save_latent:
+            latent_path = res_video_path.replace(".mp4", "_latent.pt")
+            torch.save(r_d.cpu(), latent_path)
+        if verbose:
+            print(f"> [Done] result saved at {res_video_path}")
+            if save_latent:
+                print(f"> [Done] latent saved at {latent_path}")
         return res_video_path
 
 
@@ -193,6 +268,8 @@ class InferenceOptions(BaseOptions):
                 default=None, type=str,help='ref')
         parser.add_argument('--aud_path',
                 default=None, type=str, help='audio')
+        parser.add_argument('--prev_video_path',
+                default=None, type=str, help='prev video')
         parser.add_argument('--emo',
                 default=None, type=str, help='emotion', choices=['angry', 'disgust', 'fear', 'happy', 'neutral', 'sad', 'surprise'])
         parser.add_argument('--no_crop',
@@ -203,6 +280,8 @@ class InferenceOptions(BaseOptions):
                 default="/home/nvadmin/workspace/taek/float-pytorch/checkpoints/float.pth", type=str, help='checkpoint path')
         parser.add_argument('--res_dir',
                 default="./results", type=str, help='result dir')
+        parser.add_argument('--save_latent',
+                action = 'store_true', help = 'save latent')
         return parser
 
 
@@ -230,14 +309,16 @@ if __name__ == '__main__':
         res_video_path,
         ref_path,
         aud_path,
+        prev_video_path = opt.prev_video_path,
         a_cfg_scale = opt.a_cfg_scale,
         r_cfg_scale = opt.r_cfg_scale,
         e_cfg_scale = opt.e_cfg_scale,
         emo         = opt.emo,
         nfe            = opt.nfe,
         no_crop     = opt.no_crop,
-        seed         = opt.seed
-        )
+        seed         = opt.seed,
+        save_latent = opt.save_latent
+    )
 
     ### For debugging
     # transform = transforms.Compose([

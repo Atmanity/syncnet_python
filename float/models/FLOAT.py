@@ -311,6 +311,7 @@ class FLOAT(BaseModel):
         print(f"sampling time: {time_.time() - start_time}")
         start_time = time_.time()
         data_out = self.decode_latent_into_image(s_r = s_r, s_r_feats = s_r_feats, r_d = sample)
+        data_out['r_d'] = sample
         torch.cuda.synchronize()
         print(f"decodingtime: {time_.time() - start_time}")
         start_time = time_.time()
