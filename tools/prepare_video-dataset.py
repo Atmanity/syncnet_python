@@ -69,11 +69,14 @@ def save_preprocessed_data_hdf5(
 
         print(f"Processing {len(video_paths)} videos...")
 
+        def get_videoid(video_path):
+            video_id = video_path.parts[-1].split(".")[0]
+            return video_id
+        
         for video_path in tqdm(video_paths):
             
-            batch_id = video_path.parts[-5]
-            video_id = video_path.name.split(".")[0]  # Get the video directory name from Path
-            print(f"video_id: {batch_id}/{video_id}")
+            video_id = get_videoid(video_path)
+            print(f"video_id: {video_id}")
 
             try:
                 # Extract audio directly from video file
@@ -133,18 +136,12 @@ def save_preprocessed_data_hdf5(
 
                 chunk_name = f"chunk_{i:03d}"
                 chunk_rs = video_rs[i * window_size : (i + 1) * window_size]
-                print(f"Chunk {batch_id}/{video_id}/{chunk_name} has shape {chunk_rs.shape}")
+                print(f"Chunk {video_id}/{chunk_name} has shape {chunk_rs.shape}")
                 
-                # Create nested group structure for r_s
-                if batch_id not in r_s_group:
-                    batch_group_rs = r_s_group.create_group(batch_id)
+                if video_id not in r_s_group:
+                    video_group_rs = r_s_group.create_group(video_id)
                 else:
-                    batch_group_rs = r_s_group[batch_id]
-                    
-                if video_id not in batch_group_rs:
-                    video_group_rs = batch_group_rs.create_group(video_id)
-                else:
-                    video_group_rs = batch_group_rs[video_id]
+                    video_group_rs = r_s_group[video_id]
                 
                 video_group_rs.create_dataset(
                     chunk_name,
@@ -153,16 +150,10 @@ def save_preprocessed_data_hdf5(
                     compression_opts=6
                 )
                 
-                # Create nested group structure for audio
-                if batch_id not in audio_group:
-                    batch_group_audio = audio_group.create_group(batch_id)
+                if video_id not in audio_group:
+                    video_group_audio = audio_group.create_group(video_id)
                 else:
-                    batch_group_audio = audio_group[batch_id]
-                    
-                if video_id not in batch_group_audio:
-                    video_group_audio = batch_group_audio.create_group(video_id)
-                else:
-                    video_group_audio = batch_group_audio[video_id]
+                    video_group_audio = audio_group[video_id]
                 
                 video_group_audio.create_dataset(
                     chunk_name,
@@ -170,23 +161,16 @@ def save_preprocessed_data_hdf5(
                     compression='gzip',
                     compression_opts=6
                 )
-                
-                # Create nested group structure for metadata
-                if batch_id not in metadata_group:
-                    batch_group_meta = metadata_group.create_group(batch_id)
-                else:
-                    batch_group_meta = metadata_group[batch_id]
                     
-                if video_id not in batch_group_meta:
-                    video_group_meta = batch_group_meta.create_group(video_id)
+                if video_id not in metadata_group:
+                    video_group_meta = metadata_group.create_group(video_id)
                 else:
-                    video_group_meta = batch_group_meta[video_id]
+                    video_group_meta = metadata_group[video_id]
                 
                 chunk_meta_group = video_group_meta.create_group(chunk_name)
                 chunk_meta_group.attrs.update({
                     'num_frame': window_size,
                     'video_id': video_id,
-                    'batch_id': batch_id,
                     'audio_path': str(video_path)
                 })
 
