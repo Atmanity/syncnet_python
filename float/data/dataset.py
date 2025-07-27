@@ -8,7 +8,8 @@ from .Hallo3 import Hallo3Dataset
 from .VideoDataset import (TheSkinDeepListeningDataset, TheSkinDeepListeningZeroAudioDataset, TheSkinDeepTalkingDataset,
                             PsychologyIsListeningDataset, PsychologyIsListeningZeroAudioDataset, PsychologyIsTalkingDataset, 
                             AmplifyMeHubListeningDataset, AmplifyMeHubListeningZeroAudioDataset, AmplifyMeHubTalkingDataset,
-                            TheWellnessTheoryListeningDataset, TheWellnessTheoryListeningZeroAudioDataset, TheWellnessTheoryTalkingDataset)
+                            TheWellnessTheoryListeningDataset, TheWellnessTheoryListeningZeroAudioDataset, TheWellnessTheoryTalkingDataset,
+                            PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset)
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
@@ -69,6 +70,8 @@ def build_dataset(
         "TheWellnessTheoryListening": TheWellnessTheoryListeningDataset,
         "TheWellnessTheoryListeningZeroAudio": TheWellnessTheoryListeningZeroAudioDataset,
         "TheWellnessTheoryTalking": TheWellnessTheoryTalkingDataset,
+        "PhilHellmuthTalking": PhilHellmuthTalkingDataset,
+        "PhilHellmuthListening": PhilHellmuthListeningDataset,
     }
 
     if isinstance(dataset_names, str):

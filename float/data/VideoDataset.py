@@ -76,9 +76,10 @@ class VideoDataset(BaseDataset):
 
         with h5py.File(self.hdf5_path, 'r') as f:
             # Iterate through all chunk paths in the flat structure
-            # Parse chunk_path like "{DatasetName}_batch_000/video_id_000/chunk_000"
+            # Parse chunk_path like "video_id_000/chunk_000"
             for video_id in f['r_s'].keys():
                 if f"{video_id}" not in self.video_ids:
+                    logger.info(f"video_id: {video_id} not in self.video_ids")
                     continue
                 for chunk_id in f['r_s'][video_id].keys():
                     chunk_path = f"{video_id}/{chunk_id}"
@@ -344,4 +345,34 @@ class TheWellnessTheoryTalkingDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = True
+        return item
+
+class PhilHellmuthTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'phil-hellmuth_talking_preprocessed.h5'
+        self.pseudo_label_path = Path(root_dir) / 'PhilHellmuth_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
+        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        logger.info(f"PhilHellmuthTalkingDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+
+class PhilHellmuthListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'phil-hellmuth_listening_preprocessed.h5'
+        self.pseudo_label_path = Path(root_dir) / 'PhilHellmuth_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
+        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        logger.info(f"PhilHellmuthListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
         return item
