@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-multi_gpu_faces.py  –  InsightFace "buffalo_l" on all GPUs
+detect_faces_video.py  –  InsightFace "buffalo_l" on all GPUs
                        • JSON per input frame
                        • aligned face crops
 """
@@ -99,17 +99,20 @@ def main():
     # first_frame_paths = sorted([os.path.join(args.video_dir, video_id, "00001.jpg") for video_id in video_ids])
     # if not first_frame_paths:
     #     raise SystemExit(f"No videos match {args.video_dir}")
-    
-    
+
+
     # Get all listening and speaking videos
+    ### with batch subfolder
     batch_dirs = [x for x in glob(os.path.join(args.video_dir, '*')) if os.path.isdir(x)]
     video_dirs = [x for batch_dir in batch_dirs for x in glob(os.path.join(batch_dir, '*')) if os.path.isdir(x)]
+    ### without batch subfolder
+    # video_dirs = [x for x in glob(os.path.join(args.video_dir, '*')) if os.path.isdir(x)]
     segments = [x for video_dir in video_dirs for x in glob(os.path.join(video_dir, 'segment'))  if os.path.isdir(x)]
     listening_segments = [x for segment in segments for x in glob(os.path.join(segment, 'listening', '*.mp4')) if os.path.isfile(x)]
     speaking_segments = [x for segment in segments for x in glob(os.path.join(segment, 'talking', '*.mp4')) if os.path.isfile(x)]
     all_segments = sorted(listening_segments + speaking_segments)
     print(f"🚀🚀🚀 Found {len(all_segments)} segments")
-    
+
 
     # Use GPU IDs from command line arguments
     gpu_ids = args.gpu_ids
@@ -136,21 +139,21 @@ def main():
         p.start()
     for p in procs:
         p.join()
-    
-    
+
+
     all_json_files = glob(os.path.join(args.output_dir, '*.json'))
     total_json = []
     for json_file in all_json_files:
         with open(json_file, 'r') as f:
             total_json.extend(json.load(f))
-    
+
     # save to json
     with open(os.path.join(args.output_dir, 'all_json.json'), 'w') as f:
         json.dump(total_json, f, ensure_ascii=False, indent=2)
-    
+
     # for json_file in all_json_files:
     #     os.remove(json_file)
-    
+
 
 if __name__ == "__main__":
     main()
