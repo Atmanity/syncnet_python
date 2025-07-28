@@ -218,7 +218,7 @@ class FLOAT(BaseModel):
             we = F.one_hot(torch.tensor(emo_idx, device = a.device), num_classes = self.opt.dim_e).unsqueeze(0).unsqueeze(0)
         # we: (B, 1, 7)
 
-        if 'prev_r_s' in data:
+        if 'prev_r_s' in data and data['prev_r_s'] is not None:
             prev_r_s = data['prev_r_s'].to(self.opt.rank)
             prev_a = data['prev_a'].to(self.opt.rank)
             T_prev = int(prev_a.shape[-1] * self.opt.fps / self.opt.sampling_rate)
