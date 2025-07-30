@@ -12,6 +12,7 @@ from pathlib import Path
 from tqdm import tqdm
 from insightface.app import FaceAnalysis
 from insightface.utils import face_align
+from float.utils import read_txt
 
 # ---------------- helpers -----------------------------------------------------
 def chunked(it, size):
@@ -88,29 +89,26 @@ def main():
                         help="GPU IDs to use (default: [0]). Example: --gpu_ids 0 1 2 3")
     parser.add_argument("--video_dir", type=str, default="/mnt/wd1/data/youtube/the_wellness_theory/",
                         help="Directory containing video folders where each folder contains extracted frames")
-    # parser.add_argument("--video_list", type=str, default="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/video_files.txt",
-    #                     help="File containing video IDs without the .mp4 extension")
+    parser.add_argument("--video_list", type=str, default=None,
+                        help="File containing relative video paths")
     parser.add_argument("--output_dir", type=str, default="./detections_json_wellness",
                         help="Directory to save detection JSON files")
     args = parser.parse_args()
 
-    # with open(args.video_list, "r") as f:
-    #     video_ids = [line.rstrip() for line in f.readlines()]
-    # first_frame_paths = sorted([os.path.join(args.video_dir, video_id, "00001.jpg") for video_id in video_ids])
-    # if not first_frame_paths:
-    #     raise SystemExit(f"No videos match {args.video_dir}")
-
-
     # Get all listening and speaking videos
-    ### with batch subfolder
-    batch_dirs = [x for x in glob(os.path.join(args.video_dir, '*')) if os.path.isdir(x)]
-    video_dirs = [x for batch_dir in batch_dirs for x in glob(os.path.join(batch_dir, '*')) if os.path.isdir(x)]
-    ### without batch subfolder
-    # video_dirs = [x for x in glob(os.path.join(args.video_dir, '*')) if os.path.isdir(x)]
-    segments = [x for video_dir in video_dirs for x in glob(os.path.join(video_dir, 'segment'))  if os.path.isdir(x)]
-    listening_segments = [x for segment in segments for x in glob(os.path.join(segment, 'listening', '*.mp4')) if os.path.isfile(x)]
-    speaking_segments = [x for segment in segments for x in glob(os.path.join(segment, 'talking', '*.mp4')) if os.path.isfile(x)]
-    all_segments = sorted(listening_segments + speaking_segments)
+    if args.video_list:
+        all_segments = read_txt(args.video_list)
+        all_segments = [os.path.join(args.video_dir, segment) for segment in all_segments]
+    else:
+        ### with batch subfolder
+        batch_dirs = [x for x in glob(os.path.join(args.video_dir, '*')) if os.path.isdir(x)]
+        video_dirs = [x for batch_dir in batch_dirs for x in glob(os.path.join(batch_dir, '*')) if os.path.isdir(x)]
+        ### without batch subfolder
+        # video_dirs = [x for x in glob(os.path.join(args.video_dir, '*')) if os.path.isdir(x)]
+        segments = [x for video_dir in video_dirs for x in glob(os.path.join(video_dir, 'segment'))  if os.path.isdir(x)]
+        listening_segments = [x for segment in segments for x in glob(os.path.join(segment, 'listening', '*.mp4')) if os.path.isfile(x)]
+        speaking_segments = [x for segment in segments for x in glob(os.path.join(segment, 'talking', '*.mp4')) if os.path.isfile(x)]
+        all_segments = sorted(listening_segments + speaking_segments)
     print(f"🚀🚀🚀 Found {len(all_segments)} segments")
 
 

@@ -207,6 +207,10 @@ def read_json(json_path):
     with open(json_path, 'r') as f:
         return json.load(f)
 
+def read_txt(txt_path):
+    with open(txt_path, 'r') as f:
+        return [line.rstrip() for line in f.readlines()]
+
 def get_landmarks_relative_to_bbox(bbox_first_frame, detection_json):
     x_min, y_min, x_max, y_max = bbox_first_frame
     landmarks_relative = []
