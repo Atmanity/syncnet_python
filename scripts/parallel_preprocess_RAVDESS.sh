@@ -38,7 +38,7 @@ for ((i=0; i<$NUM_GPUS; i++)); do
     gpu_id=${GPU_ARRAY[$i]}
     rank=$i
     echo "Starting GPU $gpu_id (rank $rank)..."
-    CUDA_VISIBLE_DEVICES=$gpu_id python tools/extract_motion_latents_RAVDESS.py \
+    PYTHONPATH=./ CUDA_VISIBLE_DEVICES=$gpu_id python tools/extract_motion_latents_RAVDESS.py \
         --rank $rank \
         --world_size $NUM_GPUS \
         --root_dir "${ROOT_DIR}/cropped_highres" \
