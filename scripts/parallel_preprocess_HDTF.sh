@@ -1,15 +1,16 @@
 #!/bin/bash
 
 # Parallel preprocessing script for HDTF dataset
-# Usage: ./scripts/parallel_preprocess_HDTF.sh [gpu_list] [root_dir] [batch_size] [latents_output_name] [h5_output_name]
+# Usage: ./scripts/parallel_preprocess_HDTF.sh [gpu_list] [root_dir] [batch_size] [float_path] [latents_output_name] [h5_output_name]
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
 ROOT_DIR=${2:-"/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/"}
-BATCH_SIZE=${3:-32} # 128 for a2, 64 for a1
+BATCH_SIZE=${3:-32} #
+FLOAT_PATH=${4:-"checkpoints/float.pth"}
+LATENTS_OUTPUT_NAME=${5:-"HDTF_latents_finetuned-lia.pth"}
+H5_OUTPUT_NAME=${6:-"HDTF_preprocessed_finetuned-lia.h5"}
 JSON_DIR="./detections_json_HDTF"
-LATENTS_OUTPUT_NAME=${4:-"HDTF_latents_newdet.pth"}
-H5_OUTPUT_NAME=${5:-"HDTF_preprocessed_newdet.h5"}
 
 # Parse GPU list into array
 IFS=',' read -ra GPU_ARRAY <<< "$GPU_LIST"
@@ -55,7 +56,8 @@ for ((i=0; i<$NUM_GPUS; i++)); do
         --world_size $NUM_GPUS \
         --root_dir "${ROOT_DIR}" \
         --output_path "$LATENTS_OUTPUT_NAME" \
-        --batch_size $BATCH_SIZE &
+        --batch_size $BATCH_SIZE \
+        --float_path $FLOAT_PATH &
 
     # Store the process ID
     pids+=($!)

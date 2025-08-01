@@ -55,7 +55,7 @@ class WarmupCosineScheduler:
     def get_last_lr(self):
         return [self.optimizer.param_groups[0]['lr']]
 
-def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int = 0, world_size: int = 1):
+def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int = 0, world_size: int = 1, float_path: str = "checkpoints/float.pth"):
     """
     Extract motion latents from a dataset using the FLOAT motion autoencoder.
     
@@ -66,7 +66,8 @@ def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int 
         rank (int): Current GPU rank (0-indexed)
         world_size (int): Total number of GPUs
     """
-    state_dict = torch.load("checkpoints/float.pth")
+    state_dict = torch.load(float_path)
+    print(f"Rank {rank}: Loaded float checkpoint from {float_path}")
 
     motion_autoencoder = Generator(size=512, style_dim=512, motion_dim=20)
     motion_autoencoder_state_dict = {k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
