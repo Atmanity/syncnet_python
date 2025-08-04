@@ -1,14 +1,15 @@
 #!/bin/bash
 
 # Parallel preprocessing script for The Skin Deep dataset
-# Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [mode] [batch_size] [video_list_file]
-# Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "/home/ysuh/code/float/PsychologyIs_video_paths_listening.txt"
+# Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [mode] [batch_size] [video_list_file] [float_path]
+# Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "/home/ysuh/code/float/PsychologyIs_video_paths_listening.txt" "checkpoints/float.pth"
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
 DATASET_NAME=${2:-"PsychologyIs"}
 MODE=${3:-"listening"}
 BATCH_SIZE=${4:-64}
+FLOAT_PATH=${5:-"checkpoints/float.pth"}
 if [ "$MODE" == "listening" ]; then
     RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_listening_video_paths.txt"}
 elif [ "$MODE" == "talking" ]; then
@@ -36,6 +37,7 @@ OUTPUT_NAME="${DATASET_KEBAB}_latents.pth"
 ROOT_DIR="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/${DATASET_FOLDER_NAME}"
 # A2
 ROOT_DIR="/mnt/wd1/data/youtube/${DATASET_FOLDER_NAME}/processed"
+# ROOT_DIR="/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped"
 
 
 # Parse GPU list into array
@@ -55,13 +57,14 @@ for ((i=0; i<$NUM_GPUS; i++)); do
     gpu_id=${GPU_ARRAY[$i]}
     rank=$i
     echo "Starting GPU $gpu_id (rank $rank)..."
-    CUDA_VISIBLE_DEVICES=$gpu_id python tools/extract_motion_latents_video.py \
+    PYTHONPATH=./ CUDA_VISIBLE_DEVICES=$gpu_id python tools/extract_motion_latents_video.py \
         --rank $rank \
         --world_size $NUM_GPUS \
         --root_dir "${ROOT_DIR}" \
         --video_list_file "${RELATIVE_VIDEO_LIST_FILE}" \
         --output_path "$OUTPUT_NAME" \
-        --batch_size $BATCH_SIZE &
+        --batch_size $BATCH_SIZE \
+        --float_path "$FLOAT_PATH" &
 
     # Store the process ID
     pids+=($!)

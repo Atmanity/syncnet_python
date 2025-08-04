@@ -149,10 +149,10 @@ class VideoDatasetPreprocess(Dataset):
         if self.current_video_cap is not None:
             self.current_video_cap.release()
 
-def extract_latents_video(root_dir: str, video_list_file: str, output_path: str, batch_size: int = 128, rank: int = 0, world_size: int = 1):
+def extract_latents_video(root_dir: str, video_list_file: str, output_path: str, batch_size: int = 128, rank: int = 0, world_size: int = 1, float_path: str = "checkpoints/float.pth"):
     """Wrapper function that creates TheSkinDeep dataset and calls the shared extract_latents function."""
     dataset = VideoDatasetPreprocess(root_dir, video_list_file, rank=rank, world_size=world_size)
-    extract_latents(dataset, output_path, batch_size, rank, world_size)
+    extract_latents(dataset, output_path, batch_size, rank, world_size, float_path)
 
 if __name__ == "__main__":
     import argparse
@@ -170,7 +170,8 @@ if __name__ == "__main__":
                         help='Current GPU rank (0-indexed)')
     parser.add_argument('--world_size', type=int, default=1,
                         help='Total number of GPUs')
-
+    parser.add_argument('--float_path', type=str, default="checkpoints/float.pth",
+                        help='Path to float model')
     args = parser.parse_args()
 
     extract_latents_video(
@@ -180,4 +181,5 @@ if __name__ == "__main__":
         batch_size=args.batch_size,
         rank=args.rank,
         world_size=args.world_size,
+        float_path=args.float_path,
     )
