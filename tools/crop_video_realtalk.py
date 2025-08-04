@@ -234,16 +234,21 @@ def extract_listener_clips(
     curr_speaker_list: List[int],
     listener_bbox_list: List[Optional[List[float]]],
     listener_scores_list: List[Optional[float]],
-    clip_length: int = 60
+    min_clip_length: int = 60
 ) -> Tuple[Dict[int, List[List[float]]], Dict[int, Tuple[int, int]], Dict[int, List[float]]]:
     """
-    Extract clips of listener segments during consistent speaker periods from video frame data.
+    Extract the longest possible listener clips during continuous speaker periods from video frame data.
+    
+    Creates variable-length clips that span the entire duration when:
+    - The same person is speaking continuously 
+    - The listener's bounding box remains stable (IoU >= 0.5 between consecutive frames)
+    - The clip is at least min_clip_length frames long (filters out very short clips)
     
     Args:
         curr_speaker_list: List of speaker IDs for each frame (0=p0, 1=p1, 2=None)
         listener_bbox_list: List of listener bounding boxes for each frame (can contain None)
         listener_scores_list: List of listener scores for each frame (can contain None)
-        clip_length: Length of each clip in frames (default: 60)
+        min_clip_length: Minimum length of each clip in frames (default: 60)
     
     Returns:
         Tuple containing:
@@ -274,57 +279,87 @@ def extract_listener_clips(
             if (listener_bbox_list[frame_idx] is not None and 
                 listener_scores_list[frame_idx] is not None):
                 
-                # Check if bbox area doesn't change abruptly compared to previous frame
+                # Check if bbox doesn't change abruptly compared to previous frame using IoU
                 current_bbox = listener_bbox_list[frame_idx]
-                bbox_area_ok = True
+                bbox_iou_ok = True
                 
                 if len(clip_bbox_list) > 0:  # If we have a previous bbox to compare
                     prev_bbox = clip_bbox_list[-1]
                     
-                    # Calculate areas
-                    current_area = (current_bbox[2] - current_bbox[0]) * (current_bbox[3] - current_bbox[1])
-                    prev_area = (prev_bbox[2] - prev_bbox[0]) * (prev_bbox[3] - prev_bbox[1])
+                    # Calculate IoU between current and previous bbox
+                    iou = calculate_iou(current_bbox, prev_bbox)
                     
-                    # Check if area change is within acceptable bounds (e.g., not more than 50% change)
-                    if prev_area > 0:
-                        area_ratio = current_area / prev_area
-                        bbox_area_ok = 0.5 <= area_ratio <= 2.0  # Allow 50% shrink to 100% growth
+                    # Check if IoU is above threshold (0.5 indicates good overlap)
+                    bbox_iou_ok = iou >= 0.5  # Require at least 50% overlap
                 
-                if bbox_area_ok:
+                if bbox_iou_ok:
                     curr_clip_len += 1
                     clip_bbox_list.append(listener_bbox_list[frame_idx])
                     clip_scores_list.append(listener_scores_list[frame_idx])
-                    
-                    # If we've reached the target clip length, save the clip
-                    if curr_clip_len == clip_length:
-                        clip_idx_to_bbox[clip_cnt] = clip_bbox_list.copy()
-                        clip_idx_to_frame[clip_cnt] = (frame_idx - clip_length + 1, frame_idx)
-                        clip_idx_to_scores[clip_cnt] = clip_scores_list.copy()
-                        
-                        # Reset for next clip
-                        clip_cnt += 1
-                        curr_clip_len = 0
-                        clip_bbox_list = []
-                        clip_scores_list = []
                 else:
-                    # Bbox changed too abruptly, reset current clip
+                    # Bbox changed too abruptly (low IoU), reset current clip
                     curr_clip_len = 0
                     clip_bbox_list = []
                     clip_scores_list = []
-            else:
-                # Missing listener data, reset current clip
-                curr_clip_len = 0
-                clip_bbox_list = []
-                clip_scores_list = []
         else:
             # Speaker changed or is None, reset current clip
+            if curr_clip_len > min_clip_length:
+                clip_idx_to_bbox[clip_cnt] = clip_bbox_list.copy()
+                clip_idx_to_frame[clip_cnt] = (frame_idx - curr_clip_len, frame_idx)
+                clip_idx_to_scores[clip_cnt] = clip_scores_list.copy()
+                clip_cnt += 1
+            
+            # Reset for next clip
+            # clip_cnt += 1 # buggy, but works. Keep it here for reproducibility.
             curr_clip_len = 0
             clip_bbox_list = []
             clip_scores_list = []
         
         prev_speaker = curr_speaker
     
+    # Handle the final clip if video ends while someone is speaking
+    if curr_clip_len > min_clip_length:
+        clip_idx_to_bbox[clip_cnt] = clip_bbox_list.copy()
+        clip_idx_to_frame[clip_cnt] = (num_frame - curr_clip_len, num_frame)
+        clip_idx_to_scores[clip_cnt] = clip_scores_list.copy()
+    
     return clip_idx_to_bbox, clip_idx_to_frame, clip_idx_to_scores
+
+def calculate_iou(bbox1, bbox2):
+    """
+    Calculate Intersection over Union (IoU) between two bounding boxes.
+    
+    Args:
+        bbox1, bbox2: List of [x1, y1, x2, y2] coordinates
+        
+    Returns:
+        float: IoU value between 0 and 1
+    """
+    # Calculate intersection coordinates
+    x1_inter = max(bbox1[0], bbox2[0])
+    y1_inter = max(bbox1[1], bbox2[1])
+    x2_inter = min(bbox1[2], bbox2[2])
+    y2_inter = min(bbox1[3], bbox2[3])
+    
+    # Check if there's any intersection
+    if x1_inter >= x2_inter or y1_inter >= y2_inter:
+        return 0.0
+    
+    # Calculate intersection area
+    intersection_area = (x2_inter - x1_inter) * (y2_inter - y1_inter)
+    
+    # Calculate areas of both bounding boxes
+    area1 = (bbox1[2] - bbox1[0]) * (bbox1[3] - bbox1[1])
+    area2 = (bbox2[2] - bbox2[0]) * (bbox2[3] - bbox2[1])
+    
+    # Calculate union area
+    union_area = area1 + area2 - intersection_area
+    
+    # Avoid division by zero
+    if union_area == 0:
+        return 0.0
+    
+    return intersection_area / union_area
 
 def crop_video_realtalk(
     video_path,
@@ -397,9 +432,9 @@ def crop_video_realtalk(
             # Crop only frames from first_frame to last_frame (inclusive)
             # Use ffmpeg's -ss and -to options to specify the time range
             # Note: frame indices are 0-based; ffmpeg -ss/-to expects seconds
-            # We assume input video is 25 fps (as output is forced to 25 fps)
-            ss_time = first_frame / 25.0
-            to_time = (last_frame + 1) / 25.0  # +1 to include last_frame
+            # Use actual video fps for time calculations (output is forced to 25 fps)
+            ss_time = first_frame / fps
+            to_time = (last_frame) / fps
             cmd = (
                 f"ffmpeg -ss {ss_time:.3f} -to {to_time:.3f} -i {video_path} "
                 f"-vf \"{vf_str}\" -r 25 -c:v libx264 -crf 18 -preset veryfast "
@@ -428,11 +463,14 @@ def crop_video_realtalk_single(
     output_dir,
     enlargement_factor: float = 1.6,
     max_size: int = 512,
-    clip_length: int = 60,
+    min_clip_length: int = 60,
     lazy_loading: bool = False
 ):
     """
     Process a single RealTalk video to extract and crop listener clips
+    
+    Automatically extracts the longest possible listener clips based on continuous
+    speaking periods and stable listener bounding boxes.
     
     Args:
         video_id: video identifier
@@ -441,7 +479,6 @@ def crop_video_realtalk_single(
         output_dir: directory to save cropped clips
         enlargement_factor: factor to enlarge bounding box
         max_size: maximum size of output frames
-        clip_length: length of each clip in frames
         lazy_loading: whether to load JSON on demand
         
     Returns:
@@ -481,9 +518,9 @@ def crop_video_realtalk_single(
         # Process the JSON data to extract speaker and listener information
         curr_speaker_list, listener_bbox_list, listener_scores_list = process_realtalk_json(json_data)
         
-        # Extract listener clips
+        # Extract listener clips (longest possible duration per speaker)
         clip_idx_to_bbox, clip_idx_to_frame, clip_idx_to_scores = extract_listener_clips(
-            curr_speaker_list, listener_bbox_list, listener_scores_list, clip_length
+            curr_speaker_list, listener_bbox_list, listener_scores_list, min_clip_length
         )
         
         if not clip_idx_to_bbox:
@@ -515,11 +552,18 @@ def worker_realtalk_optimized(
     output_dir,
     enlargement_factor,
     max_size=512,
-    clip_length=60,
+    min_clip_length=60,
     resume_status=None,
     shared_stats=None,
     lazy_loading=False):
     """Optimized worker function for RealTalk video processing"""
+    # Debug: Print parameter types to identify mismatch
+    print(f"Worker {worker_id} - Parameter types:")
+    print(f"  max_size: {type(max_size)} = {max_size}")
+    print(f"  min_clip_length: {type(min_clip_length)} = {min_clip_length}")
+    print(f"  resume_status: {type(resume_status)}")
+    print(f"  shared_stats: {type(shared_stats)}")
+    print(f"  lazy_loading: {type(lazy_loading)} = {lazy_loading}")
     local_stats = {
         'processed': 0,
         'skipped': 0,
@@ -545,7 +589,7 @@ def worker_realtalk_optimized(
 
         success = crop_video_realtalk_single(
             video_id, json_data_or_dir, videos_dir, output_dir, 
-            enlargement_factor, max_size, clip_length, lazy_loading
+            enlargement_factor, max_size, min_clip_length, lazy_loading
         )
 
         if success:
