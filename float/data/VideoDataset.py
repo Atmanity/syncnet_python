@@ -189,7 +189,7 @@ class VideoDataset(BaseDataset):
         }
         if 'speak_scores' in locals():
             # logger.info(f"speak_scores: {speak_scores}")
-            item['speak_scores'] = speak_scores # [T]
+            item['speak_scores'] = speak_scores.unsqueeze(1) # [T, 1]
         else:
             item['speak_scores'] = None
         return item
@@ -221,7 +221,7 @@ class TheSkinDeepListeningDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = False
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class TheSkinDeepListeningZeroAudioDataset(TheSkinDeepListeningDataset):
@@ -229,7 +229,7 @@ class TheSkinDeepListeningZeroAudioDataset(TheSkinDeepListeningDataset):
         item = super().__getitem__(index)
         item['audio'] = torch.zeros_like(item['audio'])
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class TheSkinDeepTalkingDataset(VideoDataset):
@@ -245,7 +245,7 @@ class TheSkinDeepTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class PsychologyIsListeningDataset(VideoDataset):
@@ -269,7 +269,7 @@ class PsychologyIsListeningDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = False
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class PsychologyIsListeningZeroAudioDataset(PsychologyIsListeningDataset):
@@ -277,7 +277,7 @@ class PsychologyIsListeningZeroAudioDataset(PsychologyIsListeningDataset):
         item = super().__getitem__(index)
         item['audio'] = torch.zeros_like(item['audio'])
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class PsychologyIsTalkingDataset(VideoDataset):
@@ -293,7 +293,7 @@ class PsychologyIsTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class AmplifyMeHubListeningDataset(VideoDataset):
@@ -316,7 +316,7 @@ class AmplifyMeHubListeningDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = False
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class AmplifyMeHubListeningZeroAudioDataset(AmplifyMeHubListeningDataset):
@@ -324,7 +324,7 @@ class AmplifyMeHubListeningZeroAudioDataset(AmplifyMeHubListeningDataset):
         item = super().__getitem__(index)
         item['audio'] = torch.zeros_like(item['audio'])
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class AmplifyMeHubTalkingDataset(VideoDataset):
@@ -371,7 +371,7 @@ class TheWellnessTheoryListeningZeroAudioDataset(TheWellnessTheoryListeningDatas
         item = super().__getitem__(index)
         item['audio'] = torch.zeros_like(item['audio'])
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class TheWellnessTheoryTalkingDataset(VideoDataset):
@@ -387,7 +387,7 @@ class TheWellnessTheoryTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = torch.ones_like(item['r_s'][:, 0])
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, :, 0])
         return item
 
 class PhilHellmuthTalkingDataset(VideoDataset):
