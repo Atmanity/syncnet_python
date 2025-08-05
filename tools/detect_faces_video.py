@@ -81,6 +81,9 @@ def worker(gpu_id: int, video_paths, output_dir, batch: int = 128):  # 32
             (json_dir / f"{Path(video_path).stem}.json").write_text(
                 json.dumps(records, ensure_ascii=False, indent=2)
             )
+            # (json_dir / f"{Path(video_path).parent.name}_{Path(video_path).stem}.json").write_text(
+            #     json.dumps(records, ensure_ascii=False, indent=2)
+            # ) # for RealTalk
 
 # ---------------- main --------------------------------------------------------
 def main():

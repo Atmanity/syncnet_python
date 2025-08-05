@@ -89,6 +89,7 @@ def save_preprocessed_data_hdf5(
         for video_path in tqdm(video_paths):
             
             video_id = get_videoid(video_path)
+            clip_idx = video_path.parts[-1].split(".")[0]
             scores = get_scores(video_path)
             print(f"video_id: {video_id}, scores: {scores}")
 
@@ -197,7 +198,8 @@ def save_preprocessed_data_hdf5(
                 chunk_meta_group.attrs.update({
                     'num_frame': window_size,
                     'video_id': video_id,
-                    'audio_path': str(video_path)
+                    'audio_path': str(video_path),
+                    'score_path': str(video_path.parent / "scores" / f"{clip_idx}_scores.json")
                 })
 
     print(f"Successfully processed data!")

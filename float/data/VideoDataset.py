@@ -7,7 +7,6 @@ import h5py
 import os
 
 def get_video_id_from_rel_video_path(rel_video_path):
-    # return rel_video_path.split("/")[0] + "/" + rel_video_path.split("/")[-1].split(".")[0]
     return rel_video_path.split("/")[-1].split(".")[0]
 
 def read_lines(path):
@@ -26,6 +25,7 @@ class VideoDataset(BaseDataset):
         train_ratio=0.9,  # Ratio for train split
         random_seed=42,  # For reproducible splits
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
+        use_speaking_scores=False,
     ):
         """
         Args:
@@ -53,6 +53,7 @@ class VideoDataset(BaseDataset):
             wav2vec_model_path,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
+        self.use_speaking_scores = use_speaking_scores
 
 
     def index_dataset(self):
@@ -79,7 +80,7 @@ class VideoDataset(BaseDataset):
             # Parse chunk_path like "video_id_000/chunk_000"
             for video_id in f['r_s'].keys():
                 if f"{video_id}" not in self.video_ids:
-                    logger.info(f"video_id: {video_id} not in self.video_ids")
+                    # logger.debug(f"video_id: {video_id} not in self.video_ids")
                     continue
                 for chunk_id in f['r_s'][video_id].keys():
                     chunk_path = f"{video_id}/{chunk_id}"
@@ -134,6 +135,9 @@ class VideoDataset(BaseDataset):
                 audio = torch.from_numpy(audio).float().squeeze(0)
                 r_s = f[f'r_s/{chunk_path}'][:]
                 r_s = torch.from_numpy(r_s).float()
+                if f'scores/{chunk_path}' in f:
+                    speak_scores = f[f'scores/{chunk_path}'][:]
+                    speak_scores = torch.from_numpy(speak_scores).float()
         else:
             # Use two consecutive chunks
             next_chunk_path = f"{video_id}/chunk_{chunk_id + 1:03d}"
@@ -143,19 +147,29 @@ class VideoDataset(BaseDataset):
                 audio1 = torch.from_numpy(audio1).float().squeeze(0)
                 r_s1 = f[f'r_s/{chunk_path}'][:]
                 r_s1 = torch.from_numpy(r_s1).float()
+                if f'scores/{chunk_path}' in f:
+                    speak_scores1 = f[f'scores/{chunk_path}'][:]
+                    speak_scores1 = torch.from_numpy(speak_scores1).float()
 
                 # 2nd chunk
                 audio2 = f[f'audio/{next_chunk_path}'][:]
                 audio2 = torch.from_numpy(audio2).float().squeeze(0)
                 r_s2 = f[f'r_s/{next_chunk_path}'][:]
                 r_s2 = torch.from_numpy(r_s2).float()
+                if f'scores/{next_chunk_path}' in f:
+                    speak_scores2 = f[f'scores/{next_chunk_path}'][:]
+                    speak_scores2 = torch.from_numpy(speak_scores2).float()
 
                 audio = torch.cat([audio1, audio2], dim=0)
                 r_s = torch.cat([r_s1, r_s2], dim=0)
+                if f'scores/{chunk_path}' in f and f'scores/{next_chunk_path}' in f:
+                    speak_scores = torch.cat([speak_scores1, speak_scores2], dim=0)
 
                 start_frame = random.randint(0, r_s.shape[0] - self.window_size)
                 end_frame = start_frame + self.window_size
                 r_s = r_s[start_frame:end_frame, :]
+                if f'scores/{chunk_path}' in f and f'scores/{next_chunk_path}' in f:
+                    speak_scores = speak_scores[start_frame:end_frame]
 
                 audio_start = start_frame * self.audio_sample_rate // self.fps
                 audio_end = audio_start + self.window_size * self.audio_sample_rate // self.fps
@@ -173,6 +187,11 @@ class VideoDataset(BaseDataset):
                 'num_frame': r_s.shape[0],
             }
         }
+        if 'speak_scores' in locals():
+            # logger.info(f"speak_scores: {speak_scores}")
+            item['speak_scores'] = speak_scores # [T]
+        else:
+            item['speak_scores'] = None
         return item
 
     def get_metadata(self, subdir):
@@ -201,12 +220,16 @@ class TheSkinDeepListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item
 
 class TheSkinDeepListeningZeroAudioDataset(TheSkinDeepListeningDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['audio'] = torch.zeros_like(item['audio'])
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item
 
 class TheSkinDeepTalkingDataset(VideoDataset):
@@ -221,6 +244,8 @@ class TheSkinDeepTalkingDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = True
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, 0])
         return item
 
 class PsychologyIsListeningDataset(VideoDataset):
@@ -243,12 +268,16 @@ class PsychologyIsListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item
 
 class PsychologyIsListeningZeroAudioDataset(PsychologyIsListeningDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['audio'] = torch.zeros_like(item['audio'])
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item
 
 class PsychologyIsTalkingDataset(VideoDataset):
@@ -263,6 +292,8 @@ class PsychologyIsTalkingDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = True
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, 0])
         return item
 
 class AmplifyMeHubListeningDataset(VideoDataset):
@@ -284,12 +315,16 @@ class AmplifyMeHubListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item
 
 class AmplifyMeHubListeningZeroAudioDataset(AmplifyMeHubListeningDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['audio'] = torch.zeros_like(item['audio'])
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item
 
 class AmplifyMeHubTalkingDataset(VideoDataset):
@@ -304,6 +339,8 @@ class AmplifyMeHubTalkingDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = True
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, 0])
         return item
 
 class TheWellnessTheoryListeningDataset(VideoDataset):
@@ -325,12 +362,16 @@ class TheWellnessTheoryListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item
 
 class TheWellnessTheoryListeningZeroAudioDataset(TheWellnessTheoryListeningDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['audio'] = torch.zeros_like(item['audio'])
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item
 
 class TheWellnessTheoryTalkingDataset(VideoDataset):
@@ -345,6 +386,8 @@ class TheWellnessTheoryTalkingDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = True
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, 0])
         return item
 
 class PhilHellmuthTalkingDataset(VideoDataset):
@@ -375,4 +418,28 @@ class PhilHellmuthListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
+        return item
+
+class RealTalkListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'real-talk_listening_preprocessed.h5'
+        self.pseudo_label_path = Path(root_dir) / 'RealTalk_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
+        if self.pseudo_label_path is not None:
+            self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+        else:
+            self.rel_video_paths = [line.strip() for line in open('RealTalk_listening_video_paths.txt', "r").readlines()]
+        def get_video_id_from_rel_video_path_realtalk(rel_video_path):
+            return rel_video_path.split("/")[0] + "_" + rel_video_path.split("/")[-1].split(".")[0]
+        self.video_ids = [get_video_id_from_rel_video_path_realtalk(rel_video_path) for rel_video_path in self.rel_video_paths]
+        print(f"video_ids: {self.video_ids[:10]}")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, 0])
         return item

@@ -38,6 +38,7 @@ def test_dataset(dataset_name):
         audio_sample_rate=16000,
         fps=25,
         split='train',
+        use_speaking_scores=True,
     )
     idx = -1
     print(f"✓ {dataset_name} dataset initialization successful")
@@ -65,7 +66,8 @@ if __name__ == "__main__":
         "AmplifyMeHubListening",
         "AmplifyMeHubTalking",
         "TheWellnessTheoryListening",
-        "TheWellnessTheoryTalking"
+        "TheWellnessTheoryTalking",
+        "RealTalkListening",
     ]:
         test_dataset(dataset_name)
         print()

@@ -151,12 +151,14 @@ if __name__ == "__main__":
                                'PsychologyIsListening', 'PsychologyIsTalking',
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
-                               'PhilHellmuthTalking', 'PhilHellmuthListening'],
+                               'PhilHellmuthTalking', 'PhilHellmuthListening',
+                               'RealTalkListening'
+                               ],
                        help='Dataset name (RAVDESS, HDTF, TFHP, Hallo3, TheSkinDeepListening, '
                             'TheSkinDeepTalking, PsychologyIsListening, PsychologyIsTalking, '
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
-                            'PhilHellmuthTalking, PhilHellmuthListening)')
+                            'PhilHellmuthTalking, PhilHellmuthListening, RealTalkListening)')
     parser.add_argument('--window_size', type=int, default=60,
                        help='Number of frames in each sample (default: 60)')
     parser.add_argument('--split', type=str, choices=['train', 'val'], default='train',

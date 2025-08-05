@@ -9,7 +9,7 @@ from .VideoDataset import (TheSkinDeepListeningDataset, TheSkinDeepListeningZero
                             PsychologyIsListeningDataset, PsychologyIsListeningZeroAudioDataset, PsychologyIsTalkingDataset, 
                             AmplifyMeHubListeningDataset, AmplifyMeHubListeningZeroAudioDataset, AmplifyMeHubTalkingDataset,
                             TheWellnessTheoryListeningDataset, TheWellnessTheoryListeningZeroAudioDataset, TheWellnessTheoryTalkingDataset,
-                            PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset)
+                            PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset, RealTalkListeningDataset)
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
@@ -36,6 +36,7 @@ def build_dataset(
     audio_sample_rate=16000,
     fps=25,
     wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
+    use_speaking_scores=False,
 ):
     """
     Build a combined dataset from multiple datasets with weighted sampling.
@@ -72,6 +73,7 @@ def build_dataset(
         "TheWellnessTheoryTalking": TheWellnessTheoryTalkingDataset,
         "PhilHellmuthTalking": PhilHellmuthTalkingDataset,
         "PhilHellmuthListening": PhilHellmuthListeningDataset,
+        "RealTalkListening": RealTalkListeningDataset,
     }
 
     if isinstance(dataset_names, str):
@@ -87,6 +89,7 @@ def build_dataset(
         'audio_sample_rate': audio_sample_rate,
         'fps': fps,
         'wav2vec_model_path': wav2vec_model_path,
+        'use_speaking_scores': use_speaking_scores,
     }
 
     datasets = []

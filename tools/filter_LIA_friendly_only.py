@@ -21,6 +21,7 @@ THE_SKIN_DEEP_ROOT_DIR = "/mnt/wd1/data/youtube_zikai_relink/the_skin_deep"
 PSYCHOLOGY_IS_ROOT_DIR = "/mnt/wd1/data/youtube_zikai_relink/psychology_is"
 AMPLIFY_ME_HUB_ROOT_DIR = "/mnt/wd1/data/youtube_zikai_relink/amplify_me_hub"
 THE_WELLNESS_THEORY_ROOT_DIR = "/mnt/wd1/data/youtube_zikai_relink/the_wellness_theory"
+REAL_TALK_ROOT_DIR = "/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_2p5xlarge_cropagain/"
 
 # Features for quality classifier (must match training)
 def dataset_to_numpy(ds, batch=512):
@@ -183,6 +184,13 @@ class PhilHellmuthDatasetForQualityClassifier_whole(DatasetForQualityClassifier_
         self.detection_json_dir = "detections_json_phil-hellmuth_for_filtering"
         super().__init__()
 
+class RealTalkDatasetForQualityClassifier_whole(DatasetForQualityClassifier_whole):
+    def __init__(self, mode):
+        self.root_dir = REAL_TALK_ROOT_DIR
+        self.rel_video_paths = [line.strip() for line in open(f"RealTalk_{mode}_video_paths.txt", "r").readlines()]
+        self.detection_json_dir = "detections_json_real-talk_for_filtering"
+        super().__init__()
+
 if __name__ == "__main__":
     # ---------------------------------------------------------------------------
     # 6. Pseudo-labelling
@@ -197,6 +205,7 @@ if __name__ == "__main__":
         "AmplifyMeHub": AmplifyMeHubDatasetForQualityClassifier_whole,
         "TheWellnessTheory": TheWellnessTheoryDatasetForQualityClassifier_whole,
         "PhilHellmuth": PhilHellmuthDatasetForQualityClassifier_whole,
+        "RealTalk": RealTalkDatasetForQualityClassifier_whole,
     }
 
     ### Load dataset to label
