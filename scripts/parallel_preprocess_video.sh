@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Parallel preprocessing script for The Skin Deep dataset
-# Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [mode] [batch_size] [video_list_file] [float_path]
+# Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [mode] [batch_size] [float_path] [video_list_file]
 # Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "/home/ysuh/code/float/PsychologyIs_video_paths_listening.txt" "checkpoints/float.pth"
 
 # Default values
@@ -11,9 +11,9 @@ MODE=${3:-"listening"}
 BATCH_SIZE=${4:-64}
 FLOAT_PATH=${5:-"checkpoints/float.pth"}
 if [ "$MODE" == "listening" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_listening_video_paths.txt"}
+    RELATIVE_VIDEO_LIST_FILE=${6:-"/home/ysuh/code/float/${DATASET_NAME}_listening_video_paths.txt"}
 elif [ "$MODE" == "talking" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${5:-"/home/ysuh/code/float/${DATASET_NAME}_talking_video_paths.txt"}
+    RELATIVE_VIDEO_LIST_FILE=${6:-"/home/ysuh/code/float/${DATASET_NAME}_talking_video_paths.txt"}
 else
     echo "Invalid mode: $MODE"
     exit 1
@@ -37,7 +37,7 @@ OUTPUT_NAME="${DATASET_KEBAB}_latents.pth"
 ROOT_DIR="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/${DATASET_FOLDER_NAME}"
 # A2
 ROOT_DIR="/mnt/wd1/data/youtube/${DATASET_FOLDER_NAME}/processed"
-# ROOT_DIR="/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped"
+# ROOT_DIR="/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_2p5xlarge_cropagain/"
 
 
 # Parse GPU list into array
@@ -98,6 +98,7 @@ echo "Final output saved to: $OUTPUT_NAME"
 
 # Create final h5py dataset file from concatenated latents
 echo "Creating h5py dataset file..."
+# python tools/prepare_video-dataset-with-speaking-scores.py \
 python tools/prepare_video-dataset.py \
     --root_dir "$ROOT_DIR" \
     --video_list_file "$RELATIVE_VIDEO_LIST_FILE" \
