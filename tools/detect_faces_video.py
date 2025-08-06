@@ -91,9 +91,9 @@ def main():
     parser.add_argument("--gpu_ids", type=int, nargs="+", default=[0,1],
                         help="GPU IDs to use (default: [0]). Example: --gpu_ids 0 1 2 3")
     parser.add_argument("--video_dir", type=str, default="/mnt/wd1/data/youtube/the_wellness_theory/",
-                        help="Directory containing video folders where each folder contains extracted frames")
+                        help="Root directory of the videos")
     parser.add_argument("--video_list", type=str, default=None,
-                        help="File containing relative video paths")
+                        help="File containing relative video paths with respect to the video_dir")
     parser.add_argument("--output_dir", type=str, default="./detections_json_wellness",
                         help="Directory to save detection JSON files")
     args = parser.parse_args()
