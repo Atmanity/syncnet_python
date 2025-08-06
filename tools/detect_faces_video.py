@@ -1,8 +1,59 @@
 #!/usr/bin/env python
 """
-detect_faces_video.py  –  InsightFace "buffalo_l" on all GPUs
-                       • JSON per input frame
-                       • aligned face crops
+detect_faces_video.py - Face detection using InsightFace "buffalo_l" model on multiple GPUs
+
+DESCRIPTION:
+    Detects faces in video files using InsightFace and extracts facial landmarks, 
+    age, and gender information. Processes videos in parallel across multiple GPUs
+    and selects the best face based on detection confidence and relative size.
+
+USAGE:
+    python detect_faces_video.py [OPTIONS]
+    
+    Options:
+        --gpu_ids GPU_IDS [GPU_IDS ...]
+                        GPU IDs to use (default: [0,1]). Example: --gpu_ids 0 1 2 3
+        --video_dir VIDEO_DIR
+                        Root directory of the videos (default: /mnt/wd1/data/youtube/the_wellness_theory/)
+        --video_list VIDEO_LIST
+                        File containing relative video paths with respect to the video_dir
+        --output_dir OUTPUT_DIR
+                        Directory to save detection JSON files (default: ./detections_json_wellness)
+
+EXAMPLES:
+    # Use specific GPUs and custom directories
+    python detect_faces_video.py --gpu_ids 0 1 2 3 --video_dir /path/to/videos --output_dir ./output
+    
+    # Use video list file
+    python detect_faces_video.py --gpu_ids 0 1 2 3 --video_list video_paths.txt --video_dir /base/path --output_dir ./output
+
+    # HDTF
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 0 1 4 --video_list HDTF_video_paths.txt --video_dir /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/clipped_segments --output_dir ./detections_json_HDTF_new/
+    
+INPUT FORMAT:
+    Videos: MP4 files organized in directory structure:
+        - With batch subfolders: video_dir/batch_*/video_*/segment/listening|talking/*.mp4
+        - Or from video list: text file with one video path per line (relative to video_dir)
+
+OUTPUT FORMAT:
+    Individual JSON files (one per video):
+        {
+          "path": "/path/to/video.mp4",
+          "bbox": [x1, y1, x2, y2],
+          "landmark_68": [[x, y], ...],  // 68 facial landmarks
+          "gender": 0|1,                 // 0=female, 1=male
+          "age": integer
+        }
+    
+    Aggregated results:
+        - all_json.json: Combined results from all processed videos
+
+RESULTS:
+    - Detects the single best face per video based on detection confidence and relative size
+    - Extracts 68 facial landmarks in 2D coordinates
+    - Provides age and gender predictions
+    - Processes videos in parallel across specified GPUs for faster execution
+    - Skips unreadable video files and reports them
 """
 import os, cv2, json, torch, argparse
 from glob import glob

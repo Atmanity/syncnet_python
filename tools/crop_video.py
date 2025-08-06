@@ -1,22 +1,51 @@
 #!/usr/bin/env python
 """
-crop_frames.py - Crop video frames using bbox information from detection JSON files
+crop_video.py - Crop videos using bbox information from detection JSON files
+
+This script processes videos in parallel using multiprocessing to crop faces based on 
+bounding box coordinates from detection JSON files.
+
+INPUT FORMAT:
+- Detection JSON files: Array format with required fields:
+  * "path": "/full/path/to/video.mp4" 
+  * "bbox": [x1, y1, x2, y2] (face bounding box coordinates)
+- Video files: Original videos referenced in the JSON detection files
+
+COMMAND USAGE:
+python crop_video.py --json_dir detections_json_HDTF_new/ \
+                     --data_root /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/clipped_segments \
+                     --output_dir /mnt/disk/video_data/HDTF/clipped_segments_cropped_highres \
+                     --enlargement_factor 1.6 \
+                     --max_size 512 \
+                     --num_workers 12 \
+                     --lazy_json_loading
+
+OUTPUT:
+- Cropped videos with face regions enlarged by specified factor
+- Square aspect ratio maintained with specified max_size
+- High-quality H.264 encoding (CRF 15, slower preset)
+- Preserves original directory structure in output
+
+ARGUMENTS:
+- --json_dir: Directory containing detection JSON files
+- --data_root: Root directory to preserve relative paths in output structure
+- --output_dir: Directory to save cropped videos
+- --enlargement_factor: Factor to enlarge bounding box (default: 1.6)
+- --max_size: Target size for cropped videos in pixels (default: 512)
+- --num_workers: Number of parallel processing workers (default: 8)
+- --lazy_json_loading: Load JSON files on-demand (for large datasets)
 """
 import os
 import cv2
 import json
 import argparse
-import glob
 import signal
 import sys
 from pathlib import Path
-from numpy.matlib import False_
 from tqdm import tqdm
-from multiprocessing import Process, Pool, Manager, set_start_method
-from itertools import islice
-import numpy as np
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from multiprocessing import Process, Manager, set_start_method
 import subprocess
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # Global flag for graceful termination
 TERMINATE_FLAG = False
@@ -33,12 +62,6 @@ def setup_signal_handlers():
     """Setup signal handlers for graceful termination"""
     signal.signal(signal.SIGINT, signal_handler)   # Ctrl+C
     signal.signal(signal.SIGTERM, signal_handler)  # Kill signal
-
-def chunked(it, size):
-    """Split iterable into chunks of given size"""
-    it = iter(it)
-    while (chunk := list(islice(it, size))):
-        yield chunk
 
 def ensure_dir(path: Path):
     """Create directory if it doesn't exist"""
@@ -85,191 +108,6 @@ def batch_load_json_files(json_dir, video_ids):
     print(f"📋 Loaded {loaded_count}/{len(video_ids)} JSON files")
 
     return json_data
-
-
-
-def fast_get_frame_paths(video_dir, video_id):
-    """
-    Fast way to get frame paths using os.scandir instead of glob
-
-    Args:
-        video_dir: directory containing video folders
-        video_id: video identifier
-
-    Returns:
-        list: sorted frame paths
-    """
-    video_frames_dir = Path(video_dir) / video_id
-    if not video_frames_dir.exists():
-        return []
-
-    try:
-        # Use os.scandir for faster directory traversal
-        with os.scandir(video_frames_dir) as entries:
-            frame_paths = [
-                str(video_frames_dir / entry.name)
-                for entry in entries
-                if entry.is_file() and entry.name.lower().endswith('.jpg')
-            ]
-        return sorted(frame_paths)
-    except Exception:
-        return []
-
-def validate_image(image_path, quick_check=True):
-    """
-    Validate if an image file is valid and not corrupted
-
-    Args:
-        image_path: path to image file
-        quick_check: if True, only check file size and existence (much faster)
-
-    Returns:
-        bool: True if valid, False otherwise
-    """
-    try:
-        # Quick validation - just check file existence and size
-        if quick_check:
-            if not os.path.exists(image_path):
-                return False
-            file_size = os.path.getsize(image_path)
-            # Check if file size is reasonable (> 1KB and < 10MB)
-            return 1024 < file_size < 10485760
-
-        # Full validation - read the image (slower but more thorough)
-        img = cv2.imread(str(image_path))
-        if img is None:
-            return False
-
-        # Check if image has valid dimensions
-        h, w = img.shape[:2]
-        if h <= 0 or w <= 0:
-            return False
-
-        # Check file size (should be > 0)
-        if os.path.getsize(image_path) <= 0:
-            return False
-
-        return True
-    except Exception:
-        return False
-
-def check_video_completion_fast(video_id, video_dir, output_dir):
-    """
-    Fast video completion check using optimized file operations
-
-    Args:
-        video_id: video identifier
-        video_dir: directory containing video frames
-        output_dir: directory containing cropped frames
-
-    Returns:
-        tuple: (is_complete, processed_frames, total_frames, resume_from_frame)
-    """
-    # Get input frames using fast method
-    input_frames = fast_get_frame_paths(video_dir, video_id)
-    total_frames = len(input_frames)
-
-    if total_frames == 0:
-        return False, 0, 0, 0
-
-    # Check output directory
-    output_video_dir = Path(output_dir) / video_id
-    if not output_video_dir.exists():
-        return False, 0, total_frames, 0
-
-    # Fast validation using os.scandir
-    valid_frames = 0
-    last_valid_frame_idx = -1
-
-    # Create mapping of frame names to indices
-    input_frame_names = [Path(f).name for f in input_frames]
-
-    # Check files in batches for better I/O performance
-    for i, frame_name in enumerate(input_frame_names):
-        output_frame_path = output_video_dir / frame_name
-
-        if output_frame_path.exists() and validate_image(output_frame_path, quick_check=True):
-            valid_frames += 1
-            last_valid_frame_idx = i
-        else:
-            # Found first missing/invalid frame
-            break
-
-    is_complete = valid_frames == total_frames
-    resume_from_frame = last_valid_frame_idx + 1 if last_valid_frame_idx >= 0 else 0
-
-    return is_complete, valid_frames, total_frames, resume_from_frame
-
-def check_video_completion_wrapper(args):
-    """Wrapper for parallel processing of video completion check"""
-    video_id, video_dir, output_dir = args
-    return video_id, check_video_completion_fast(video_id, video_dir, output_dir)
-
-
-
-def get_resume_status_simple(video_ids, video_dir, output_dir):
-    resume_status = {}
-    remaining_videos = [
-        ''
-    ]
-    return resume_status
-
-
-
-def get_resume_status(video_ids, video_dir, output_dir):
-    """
-    Get resume status for all videos (parallelized for speed)
-
-    Args:
-        video_ids: list of video identifiers
-        video_dir: directory containing video frames
-        output_dir: directory containing cropped frames
-
-    Returns:
-        dict: video_id -> (is_complete, processed_frames, total_frames, resume_from_frame)
-    """
-    resume_status = {}
-    completed_videos = []
-    partial_videos = []
-    new_videos = []
-
-    print("🔍 Checking existing output files for resume...")
-
-    # Use parallel processing for faster resume checking
-    from concurrent.futures import ThreadPoolExecutor, as_completed
-
-    # Prepare arguments for parallel processing
-    check_args = [(video_id, video_dir, output_dir) for video_id in video_ids]
-
-    # Process in parallel with progress bar
-    with ThreadPoolExecutor(max_workers=min(24, len(video_ids))) as executor:
-        futures = [executor.submit(check_video_completion_wrapper, args) for args in check_args]
-
-        for future in tqdm(as_completed(futures), total=len(futures), desc="Checking completion status"):
-            video_id, (is_complete, processed, total, resume_from) = future.result()
-            resume_status[video_id] = (is_complete, processed, total, resume_from)
-
-            if is_complete:
-                completed_videos.append(video_id)
-            elif processed > 0:
-                partial_videos.append(video_id)
-            else:
-                new_videos.append(video_id)
-
-    print(f"\n📊 Resume Status Summary:")
-    print(f"✅ Completed videos: {len(completed_videos)}")
-    print(f"🔄 Partially processed videos: {len(partial_videos)}")
-    print(f"🆕 New videos: {len(new_videos)}")
-
-    if partial_videos:
-        print(f"\n🔄 Partially processed videos will be resumed:")
-        for video_id in partial_videos[:5]:  # Show first 5
-            _, processed, total, resume_from = resume_status[video_id]
-            print(f"  {video_id}: {processed}/{total} frames, resuming from frame {resume_from}")
-        if len(partial_videos) > 5:
-            print(f"  ... and {len(partial_videos) - 5} more")
-
-    return resume_status
 
 def enlarge_bbox(bbox, enlargement_factor, img_width, img_height):
     """
@@ -337,10 +175,6 @@ def enlarge_bbox(bbox, enlargement_factor, img_width, img_height):
 
     return [new_x1, new_y1, new_x2, new_y2]
 
-
-
-
-
 def load_single_json_lazy(json_dir, video_id):
     """
     Load a single JSON file on demand (memory-efficient for large datasets)
@@ -363,17 +197,13 @@ def load_single_json_lazy(json_dir, video_id):
         print(f"Error loading {json_path}: {e}")
         return None
 
-
 def crop_video(
     video_id,
-    dataset_name,
     json_data_or_dir,
-    video_dir,
+    data_root,
     output_dir,
     enlargement_factor,
     max_size,
-    frame_workers=4,
-    resume_from_frame=0,
     lazy_loading=False):
 
     # Get detection data (either from cache or load on demand)
@@ -395,12 +225,19 @@ def crop_video(
 
     # Get the video path
     video_path = detections[0]['path']
-    video_id = Path(video_path).stem.split('_')[0]
-    mode = Path(video_path).stem.split('_')[-1]
-    whole_video_name = Path(video_path).stem
-    if dataset_name in video_path.split('/'):
-        dataset_str_index = video_path.split('/').index(dataset_name)
-        output_video_suffix = "/".join(video_path.split('/')[dataset_str_index:])
+    video_path_obj = Path(video_path)
+    
+    # Calculate relative path from data_root to preserve directory structure
+    try:
+        # Try to find relative path from data_root
+        data_root_path = Path(data_root).resolve()
+        video_path_resolved = video_path_obj.resolve()
+        relative_path = video_path_resolved.relative_to(data_root_path)
+        output_video_path = Path(output_dir) / relative_path
+    except ValueError:
+        # If video path is not under data_root, use just the filename
+        print(f"Warning: Video path {video_path} is not under data_root {data_root}")
+        output_video_path = Path(output_dir) / video_path_obj.name
 
     # Get bbox from first detection (assuming one face per video)
     bbox = detections[0]['bbox']
@@ -410,10 +247,6 @@ def crop_video(
 
     # Calculate enlarged bbox once for all frames
     enlarged_bbox = enlarge_bbox(bbox, enlargement_factor, vid_width, vid_height)
-
-    # Create output directory for this video
-    # output_video_dir = ensure_dir(Path(output_dir) / dataset_name / video_id / mode)
-    output_video_path = Path(output_dir) / output_video_suffix
     output_video_dir = ensure_dir(output_video_path.parent)
 
     # Using FFMPEG to crop the video
@@ -433,8 +266,9 @@ def crop_video(
             scale_filter = f",scale={max_size}:{max_size}:flags={interp_flag}"
         # Always set output fps to 25
         vf_str = f"crop={crop_w}:{crop_h}:{enlarged_bbox[0]}:{enlarged_bbox[1]}{scale_filter}"
-        # cmd = f"ffmpeg -i {video_path} -vf \"{vf_str}\" -r 25 -c:v libx264 -crf 18 -preset veryfast -c:a aac -b:a 128k {output_video_dir}/{whole_video_name}.mp4"
-        cmd = f"ffmpeg -i {video_path} -vf \"{vf_str}\" -r 25 -c:v libx264 -crf 18 -preset veryfast -c:a aac -b:a 128k {output_video_path}"
+        # Use highest quality settings: CRF 15 (near-lossless), slower preset for better compression,
+        # high-quality audio with 192k bitrate, and additional quality flags
+        cmd = f"ffmpeg -i {video_path} -vf \"{vf_str}\" -r 25 -c:v libx264 -crf 15 -preset slower -tune film -profile:v high -level 4.1 -pix_fmt yuv420p -c:a aac -b:a 192k -ac 2 {output_video_path}"
 
         subprocess.run(cmd,
                        shell=True,
@@ -447,27 +281,20 @@ def crop_video(
 
     return success
 
-
-
-
 def worker_optimized(
     worker_id,
     video_ids,
     json_data_or_dir,
-    dataset_name,
-    video_dir,
+    data_root,
     output_dir,
     enlargement_factor,
     max_size=512,
-    frame_workers=4,
-    resume_status=None,
     shared_stats=None,
     lazy_loading=False):
 
-    """Optimized worker function with batch operations"""
+    """Optimized worker function for video processing"""
     local_stats = {
         'processed': 0,
-        'skipped': 0,
         'failed': 0,
         'terminated': 0
     }
@@ -478,18 +305,7 @@ def worker_optimized(
             local_stats['terminated'] += len(video_ids) - i
             break
 
-        # Check if video is already complete
-        if resume_status and video_id in resume_status:
-            is_complete, processed, total, resume_from = resume_status[video_id]
-            if is_complete:
-                print(f"✅ Skipping {video_id} (already complete: {processed}/{total})")
-                local_stats['skipped'] += 1
-                continue
-        else:
-            resume_from = 0
-
-        success = crop_video(video_id, dataset_name, json_data_or_dir, video_dir, output_dir, enlargement_factor, max_size, frame_workers, resume_from, lazy_loading
-        )
+        success = crop_video(video_id, json_data_or_dir, data_root, output_dir, enlargement_factor, max_size, lazy_loading)
 
         if success:
             local_stats['processed'] += 1
@@ -508,44 +324,34 @@ def main():
     # Setup signal handlers for graceful termination
     setup_signal_handlers()
 
-    parser = argparse.ArgumentParser(description="Crop video frames using bbox information from detection JSON files")
+    parser = argparse.ArgumentParser(description="Crop videos using bbox information from detection JSON files")
     parser.add_argument("--json_dir",
                         type=str,
-                        # default="detections_json_psychology",
                         default="detections_json_wellness",
                         help="Directory containing detection JSON files")
     parser.add_argument("--data_root",
                         type=str,
-                        # default="/mnt/wd1/data/youtube/psychology_is/processed/",
                         default='/mnt/wd1/data/youtube/the_wellness_theory',
-                        help="Directory containing video folders where each folder contains extracted frames. This directory is the 'right before the batch folders' one. For example, if the data is in /mnt/wd1/data/youtube/the_wellness_theory/batch_000/xxxx/segment/listening/xxxx.mp4, then the data_root is /mnt/wd1/data/youtube/the_wellness_theory")
+                        help="Directory containing video folders where each folder contains videos. This directory is the 'right before the batch folders' one. For example, if the data is in /mnt/wd1/data/youtube/the_wellness_theory/batch_000/xxxx/segment/listening/xxxx.mp4, then the data_root is /mnt/wd1/data/youtube/the_wellness_theory")
     parser.add_argument("--output_dir",
                         type=str,
-                        # default="/mnt/wd1/data/youtube/psychology_is/processed/",
                         default='/home/zliao/Data',
-                        help="Directory to save cropped frames while preserving the folder structure")
+                        help="Directory to save cropped videos while preserving the folder structure")
     parser.add_argument("--enlargement_factor",
                         type=float,
                         default=1.6,
                         help="Factor to enlarge bounding box (e.g., 1.6)")
     parser.add_argument("--num_workers",
                         type=int,
-                        default=8,  # 8
+                        default=8,
                         help="Number of parallel workers for video processing")
-    parser.add_argument("--frame_workers",
-                        type=int,
-                        default=4,
-                        help="Number of parallel workers for frame processing within each video")
     parser.add_argument("--max_size",
                         type=int,
                         default=512,
-                        help="Maximum size of cropped frames (e.g., 512)")
-    parser.add_argument("--no_resume",
+                        help="Maximum size of cropped videos (e.g., 512)")
+    parser.add_argument("--force_square",
                         action="store_true",
-                        help="Disable resume functionality and start from scratch")
-    parser.add_argument("--skip_resume_check",
-                        action="store_true",
-                        help="Skip resume status checking (faster startup, but no resume info)")
+                        help="Force output to exactly 512x512 pixels (overrides max_size)")
     parser.add_argument("--lazy_json_loading",
                         action="store_true",
                         help="Load JSON files on demand (lower memory usage for large datasets)")
@@ -553,20 +359,11 @@ def main():
     args = parser.parse_args()
 
     # Get list of video IDs to process
-    # with open(args.video_list, 'r') as f:
-    #     video_ids = [line.strip() for line in f.readlines()]
     video_ids = [x.stem for x in Path(args.json_dir).glob('*.json')]
-    # dataset_name = args.json_dir.split('_')[-1]
-    dataset_name = args.data_root.split('/')[-1]
 
     print(f"🎬 Processing {len(video_ids)} videos with enlargement factor {args.enlargement_factor}")
-    print(f"⚡ Using {args.num_workers} video workers and {args.frame_workers} frame workers per video")
+    print(f"⚡ Using {args.num_workers} video workers")
     print(f"📁 Output directory: {args.output_dir}")
-
-    if args.skip_resume_check:
-        print("🔄 Resume functionality: Enabled (status checking skipped for faster startup)")
-    else:
-        print(f"🔄 Resume functionality: {'Disabled' if args.no_resume else 'Enabled'}")
 
     # Create output directory
     ensure_dir(Path(args.output_dir))
@@ -587,34 +384,10 @@ def main():
         json_data_or_dir = batch_load_json_files(args.json_dir, video_ids)
         lazy_loading = False
 
-    # Check resume status
-    resume_status = None
-    total_videos_in_dataset = len(video_ids)
-    previously_completed = 0
-
-    if not args.no_resume and not args.skip_resume_check:
-        resume_status = get_resume_status(video_ids, args.data_root, args.output_dir)
-
-        # Count previously completed videos
-        previously_completed = sum(1 for vid in video_ids if resume_status.get(vid, (False, 0, 0, 0))[0])
-
-        # Filter out completed videos
-        remaining_videos = [vid for vid in video_ids if not resume_status.get(vid, (False, 0, 0, 0))[0]]
-        print(f"📋 Remaining videos to process: {len(remaining_videos)}")
-        video_ids = remaining_videos
-
-        if len(video_ids) == 0:
-            print("🎉 All videos are already completed!")
-            return
-    elif args.skip_resume_check and not args.no_resume:
-        print("⚠️  Resume status checking skipped - individual frame skipping still enabled")
-        resume_status = {}
-
     # Initialize statistics tracking
     manager = Manager()
     shared_stats = manager.dict({
         'processed': 0,
-        'skipped': 0,
         'failed': 0,
         'terminated': 0
     })
@@ -628,13 +401,10 @@ def main():
             i,
             split,
             json_data_or_dir,
-            dataset_name,
             args.data_root,
             args.output_dir,
             args.enlargement_factor,
             args.max_size,
-            args.frame_workers,
-            resume_status,
             shared_stats,
             lazy_loading))
         for i, split in enumerate(splits)]
@@ -657,13 +427,10 @@ def main():
             0,
             video_ids,
             json_data_or_dir,
-            dataset_name,
             args.data_root,
             args.output_dir,
             args.enlargement_factor,
             args.max_size,
-            args.frame_workers,
-            resume_status,
             shared_stats,
             lazy_loading
         )
@@ -672,23 +439,17 @@ def main():
     print("\n" + "="*60)
     print("📊 FINAL PROCESSING STATISTICS")
     print("="*60)
-    print(f"📁 Total videos in dataset: {total_videos_in_dataset}")
-    print(f"✅ Successfully processed (this run): {shared_stats['processed']} videos")
-    print(f"🔄 Previously completed (resumed): {previously_completed} videos")
-    print(f"⏭️  Skipped (already complete): {shared_stats['skipped']} videos")
+    print(f"📁 Total videos in dataset: {len(video_ids)}")
+    print(f"✅ Successfully processed: {shared_stats['processed']} videos")
     print(f"❌ Failed: {shared_stats['failed']} videos")
     if shared_stats['terminated'] > 0:
         print(f"🛑 Terminated early: {shared_stats['terminated']} videos")
 
-    # Calculate overall completion status
-    total_completed = shared_stats['processed'] + previously_completed
-    total_attempted_this_run = shared_stats['processed'] + shared_stats['failed']
-
-    print(f"📈 Overall completion: {total_completed}/{total_videos_in_dataset} videos ({(total_completed/total_videos_in_dataset)*100:.1f}%)")
-
-    if total_attempted_this_run > 0:
-        success_rate_this_run = (shared_stats['processed'] / total_attempted_this_run) * 100
-        print(f"📊 Success rate (this run): {success_rate_this_run:.1f}%")
+    # Calculate success rate
+    total_attempted = shared_stats['processed'] + shared_stats['failed']
+    if total_attempted > 0:
+        success_rate = (shared_stats['processed'] / total_attempted) * 100
+        print(f"📊 Success rate: {success_rate:.1f}%")
 
     print("="*60)
 
@@ -696,9 +457,9 @@ def main():
         print("🛑 Process terminated gracefully. You can resume by running the same command again.")
     else:
         if shared_stats['failed'] > 0:
-            print(f"⚠️  Cropping completed with {shared_stats['failed']} failures. Check logs above for details.")
+            print(f"⚠️  Video cropping completed with {shared_stats['failed']} failures. Check logs above for details.")
         else:
-            print("🎉 Cropping completed successfully!")
+            print("🎉 Video cropping completed successfully!")
 
 if __name__ == "__main__":
     main()
