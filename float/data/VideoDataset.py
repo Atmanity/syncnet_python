@@ -187,11 +187,12 @@ class VideoDataset(BaseDataset):
                 'num_frame': r_s.shape[0],
             }
         }
-        if 'speak_scores' in locals():
-            # logger.info(f"speak_scores: {speak_scores}")
-            item['speak_scores'] = speak_scores.unsqueeze(1) # [T, 1]
-        else:
-            item['speak_scores'] = None
+        if self.use_speaking_scores:
+            if 'speak_scores' in locals():
+                # logger.info(f"speak_scores: {speak_scores}")
+                item['speak_scores'] = speak_scores.unsqueeze(1) # [T, 1]
+            else:
+                item['speak_scores'] = None
         return item
 
     def get_metadata(self, subdir):
