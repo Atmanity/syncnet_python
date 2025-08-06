@@ -4,14 +4,16 @@
 # Usage: bash ./extract_frames.sh <video_dir> <output_dir> [num_jobs] [quality_mode] [resize]
 
 # Examples:
-# bash ./scripts/extract_frames_HDTF.sh /path/to/videos /path/to/output 8 fast
-# bash ./scripts/extract_frames_HDTF.sh /path/to/videos /path/to/output 16 fastest  # For quick testing
-# bash ./scripts/extract_frames_HDTF.sh /path/to/videos /path/to/output 8 lossless  # Maximum quality
-# bash ./scripts/extract_frames_HDTF.sh /path/to/videos /path/to/output 8 lossless 512x512  # Maximum quality with 512x512 resize
+# bash ./scripts/extract_frames.sh /path/to/videos /path/to/output 8 fast
+# bash ./scripts/extract_frames.sh /path/to/videos /path/to/output 16 fastest  # For quick testing
+# bash ./scripts/extract_frames.sh /path/to/videos /path/to/output 8 lossless  # Maximum quality
+# bash ./scripts/extract_frames.sh /path/to/videos /path/to/output 8 lossless 512x512  # Maximum quality with 512x512 resize
+
+# bash ./scripts/extract_frames.sh /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/cropped_highres_new_extracted 8 lossless 512x512  # Maximum quality with 512x512 resize
 
 # Quality modes:
 # - fastest: JPEG quality 8 (preview/testing) - ~10x faster than PNG
-# - fast: JPEG quality 2 (high quality) - ~8x faster than PNG  
+# - fast: JPEG quality 2 (high quality) - ~8x faster than PNG
 # - balanced: JPEG quality 1 (maximum JPEG) - ~6x faster than PNG
 # - quality: PNG with compression (lossless) - good balance
 # - lossless: PNG uncompressed (maximum quality) - slowest
@@ -72,7 +74,7 @@ if [ "$NUM_JOBS" = "auto" ]; then
             ;;
         "quality"|"lossless")
             # PNG modes are more CPU intensive
-            NUM_JOBS=$((CPU_CORES * 3 / 4))  # 0.75x cores  
+            NUM_JOBS=$((CPU_CORES * 3 / 4))  # 0.75x cores
             ;;
     esac
     echo "Auto-detected optimal workers: $NUM_JOBS (based on $CPU_CORES cores and $QUALITY_MODE mode)"
@@ -196,38 +198,38 @@ process_video() {
     local audio_sample_rate="$5"
     local processed_count_file="$6"
     local failed_count_file="$7"
-    
+
     # Get relative path from VIDEO_DIR
     local rel_path="${video_file#$video_dir_base/}"
-    
+
     # Get directory and filename without extension
     local video_dir=$(dirname "$rel_path")
     local video_name=$(basename "$rel_path" .mp4)
-    
+
     # Create corresponding paths in output directory
     local output_subdir="$output_dir_base/$video_dir"
     local frame_output_dir="$output_subdir/$video_name"
     local audio_output_path="$output_subdir/${video_name}.wav"
-    
+
     # Progress indicator
     local current_processed=$(flock "$processed_count_file" sh -c 'count=$(cat "$1"); echo $((count + 1)) > "$1"; echo $count' "$processed_count_file")
-    
+
     echo "[Job $$] Processing: $rel_path ($current_processed/???)"
-    
+
     # Check if file actually exists
     if [ ! -f "$video_file" ]; then
         echo "[Job $$] ERROR: Video file does not exist: '$video_file'"
         flock "$failed_count_file" sh -c 'count=$(cat "$1"); echo $((count + 1)) > "$1"' "$failed_count_file"
         return 1
     fi
-    
+
     # Create output directories
     mkdir -p "$frame_output_dir"
     mkdir -p "$output_subdir"
-    
+
     local frame_success=true
     local audio_success=true
-    
+
     # Check if frames already exist (skip if already processed)
     if [ -d "$frame_output_dir" ] && [ "$(ls -A "$frame_output_dir" 2>/dev/null | wc -l)" -gt 0 ]; then
         echo "[Job $$]   Frames already exist, skipping frame extraction..."
@@ -243,7 +245,7 @@ process_video() {
             frame_success=false
         fi
     fi
-    
+
     # Check if audio already exists (skip if already processed)
     if [ -f "$audio_output_path" ]; then
         echo "[Job $$]   Audio already exists, skipping audio extraction..."
@@ -258,7 +260,7 @@ process_video() {
             audio_success=false
         fi
     fi
-    
+
     if [ "$frame_success" = false ] || [ "$audio_success" = false ]; then
         flock "$failed_count_file" sh -c 'count=$(cat "$1"); echo $((count + 1)) > "$1"' "$failed_count_file"
         echo "[Job $$]   FAILED: $rel_path"

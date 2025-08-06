@@ -3,13 +3,13 @@
 detect_faces_video.py - Face detection using InsightFace "buffalo_l" model on multiple GPUs
 
 DESCRIPTION:
-    Detects faces in video files using InsightFace and extracts facial landmarks, 
+    Detects faces in video files using InsightFace and extracts facial landmarks,
     age, and gender information. Processes videos in parallel across multiple GPUs
     and selects the best face based on detection confidence and relative size.
 
 USAGE:
     python detect_faces_video.py [OPTIONS]
-    
+
     Options:
         --gpu_ids GPU_IDS [GPU_IDS ...]
                         GPU IDs to use (default: [0,1]). Example: --gpu_ids 0 1 2 3
@@ -23,13 +23,15 @@ USAGE:
 EXAMPLES:
     # Use specific GPUs and custom directories
     python detect_faces_video.py --gpu_ids 0 1 2 3 --video_dir /path/to/videos --output_dir ./output
-    
+
     # Use video list file
     python detect_faces_video.py --gpu_ids 0 1 2 3 --video_list video_paths.txt --video_dir /base/path --output_dir ./output
 
     # HDTF
     PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 0 1 4 --video_list HDTF_video_paths.txt --video_dir /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/clipped_segments --output_dir ./detections_json_HDTF_new/
-    
+    # RAVDESS
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list RAVDESS_video_paths.txt --video_dir /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/ --output_dir ./detections_json_RAVDESS_new/
+
 INPUT FORMAT:
     Videos: MP4 files organized in directory structure:
         - With batch subfolders: video_dir/batch_*/video_*/segment/listening|talking/*.mp4
@@ -44,7 +46,7 @@ OUTPUT FORMAT:
           "gender": 0|1,                 // 0=female, 1=male
           "age": integer
         }
-    
+
     Aggregated results:
         - all_json.json: Combined results from all processed videos
 

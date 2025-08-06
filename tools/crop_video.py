@@ -2,19 +2,28 @@
 """
 crop_video.py - Crop videos using bbox information from detection JSON files
 
-This script processes videos in parallel using multiprocessing to crop faces based on 
+This script processes videos in parallel using multiprocessing to crop faces based on
 bounding box coordinates from detection JSON files.
 
 INPUT FORMAT:
 - Detection JSON files: Array format with required fields:
-  * "path": "/full/path/to/video.mp4" 
+  * "path": "/full/path/to/video.mp4"
   * "bbox": [x1, y1, x2, y2] (face bounding box coordinates)
 - Video files: Original videos referenced in the JSON detection files
 
 COMMAND USAGE:
+# HDTF
 python crop_video.py --json_dir detections_json_HDTF_new/ \
                      --data_root /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/clipped_segments \
                      --output_dir /mnt/disk/video_data/HDTF/clipped_segments_cropped_highres \
+                     --enlargement_factor 1.6 \
+                     --max_size 512 \
+                     --num_workers 12 \
+                     --lazy_json_loading
+# RAVDESS
+python crop_video.py --json_dir detections_json_HDTF_new/ \
+                     --data_root /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS \
+                     --output_dir  /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/cropped_highres_new \
                      --enlargement_factor 1.6 \
                      --max_size 512 \
                      --num_workers 12 \
@@ -226,7 +235,7 @@ def crop_video(
     # Get the video path
     video_path = detections[0]['path']
     video_path_obj = Path(video_path)
-    
+
     # Calculate relative path from data_root to preserve directory structure
     try:
         # Try to find relative path from data_root
