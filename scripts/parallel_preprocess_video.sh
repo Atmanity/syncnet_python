@@ -1,8 +1,9 @@
 #!/bin/bash
 
 # Parallel preprocessing script for The Skin Deep dataset
-# Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [mode] [batch_size] [float_path] [video_list_file]
-# Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "/home/ysuh/code/float/PsychologyIs_video_paths_listening.txt" "checkpoints/float.pth"
+# Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [mode] [batch_size] [float_path]
+# Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "checkpoints/float.pth"
+# Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RAVDESS talking 128 checkpoints/float.pth
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
@@ -28,24 +29,28 @@ pascal_to_folder_name() {
 }
 
 ### A1
-if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" ] || [ "$DATASET_NAME" == "TheSkinDeep" ] || [ "$DATASET_NAME" == "TheWellnessTheory" ]; then
-    DATASET_FOLDER_NAME=$(pascal_to_folder_name "$DATASET_NAME")
-    echo "High resolution version of $DATASET_NAME is not available yet"
-    exit 1
-    # DATASET_ROOT_DIR="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/${DATASET_FOLDER_NAME}"
-elif [ "$DATASET_NAME" == "HDTF" ]; then
-    DATASET_ROOT_DIR="/mnt/disk/video_data/HDTF/clipped_segments_cropped_highres"
-elif [ "$DATASET_NAME" == "Hallo3" ]; then
-    echo "High resolution version of $DATASET_NAME is not available yet"
-    exit 1
-else
-    echo "Dataset $DATASET_NAME not available in A1"
-fi
-### A2
-# if [ "$DATASET_NAME" == "RAVDESS" ]; then
-#     echo "RAVDESS dataset processing"
-#     # TODO: Add RAVDESS specific logic here
+# if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" ] || [ "$DATASET_NAME" == "TheSkinDeep" ] || [ "$DATASET_NAME" == "TheWellnessTheory" ]; then
+#     DATASET_FOLDER_NAME=$(pascal_to_folder_name "$DATASET_NAME")
+#     echo "High resolution version of $DATASET_NAME is not available yet"
+#     exit 1
+#     # DATASET_ROOT_DIR="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/${DATASET_FOLDER_NAME}"
+# elif [ "$DATASET_NAME" == "HDTF" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/HDTF/clipped_segments_cropped_highres"
+# elif [ "$DATASET_NAME" == "Hallo3" ]; then
+#     echo "High resolution version of $DATASET_NAME is not available yet"
+#     exit 1
+# else
+#     echo "Dataset $DATASET_NAME not available in A1"
 # fi
+### A2
+if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" ] || [ "$DATASET_NAME" == "TheSkinDeep" ] || [ "$DATASET_NAME" == "TheWellnessTheory" ]; then
+    DATASET_ROOT_DIR="/data/$DATASET_NAME/cropped_highres"
+elif [ "$DATASET_NAME" == "RAVDESS" ]; then
+    DATASET_ROOT_DIR="/data/RAVDESS/cropped_highres_new"
+else
+    echo "Dataset $DATASET_NAME not available in A2"
+    exit 1
+fi
 
 # TODO: RealTalk
 
