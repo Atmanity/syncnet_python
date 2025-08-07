@@ -20,33 +20,48 @@ else
 fi
 
 # Function to convert PascalCase to kebab-case
-pascal_to_kebab() {
-    echo "$1" | sed 's/\([A-Z]\)/-\1/g' | sed 's/^-//' | tr '[:upper:]' '[:lower:]'
-}
+# pascal_to_kebab() {
+#     echo "$1" | sed 's/\([A-Z]\)/-\1/g' | sed 's/^-//' | tr '[:upper:]' '[:lower:]'
+# }
 pascal_to_folder_name() {
     echo "$1" | sed 's/\([A-Z]\)/-\1/g' | sed 's/^-//' | tr '[:upper:]' '[:lower:]' | sed 's/-/_/g'
 }
 
-# Convert dataset name to kebab-case for file names
-DATASET_KEBAB=$(pascal_to_kebab "$DATASET_NAME")
-DATASET_KEBAB=${DATASET_KEBAB}_${MODE}
-DATASET_FOLDER_NAME=$(pascal_to_folder_name "$DATASET_NAME")
+### A1
+if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" ] || [ "$DATASET_NAME" == "TheSkinDeep" ] || [ "$DATASET_NAME" == "TheWellnessTheory" ]; then
+    DATASET_FOLDER_NAME=$(pascal_to_folder_name "$DATASET_NAME")
+    echo "High resolution version of $DATASET_NAME is not available yet"
+    exit 1
+    # DATASET_ROOT_DIR="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/${DATASET_FOLDER_NAME}"
+elif [ "$DATASET_NAME" == "HDTF" ]; then
+    DATASET_ROOT_DIR="/mnt/disk/video_data/HDTF/clipped_segments_cropped_highres"
+elif [ "$DATASET_NAME" == "Hallo3" ]; then
+    echo "High resolution version of $DATASET_NAME is not available yet"
+    exit 1
+else
+    echo "Dataset $DATASET_NAME not available in A1"
+fi
+### A2
+# if [ "$DATASET_NAME" == "RAVDESS" ]; then
+#     echo "RAVDESS dataset processing"
+#     # TODO: Add RAVDESS specific logic here
+# fi
 
-OUTPUT_NAME="${DATASET_KEBAB}_latents.pth"
-# A1
-ROOT_DIR="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/${DATASET_FOLDER_NAME}"
-# A2
-ROOT_DIR="/mnt/wd1/data/youtube/${DATASET_FOLDER_NAME}/processed"
-# ROOT_DIR="/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_2p5xlarge_cropagain/"
+# TODO: RealTalk
 
+mkdir -p ./data/latents_highres
+LATENTS_PATH="./data/latents_highres/${DATASET_NAME}_latents.pth"
+
+mkdir -p ./data/hdf5_highres
+H5_PATH="./data/hdf5_highres/${DATASET_NAME}_preprocessed.h5"
 
 # Parse GPU list into array
 IFS=',' read -ra GPU_ARRAY <<< "$GPU_LIST"
 NUM_GPUS=${#GPU_ARRAY[@]}
 
 echo "Starting parallel preprocessing with $NUM_GPUS GPUs: ${GPU_ARRAY[*]}"
-echo "Root directory: $ROOT_DIR"
-echo "Output name: $OUTPUT_NAME"
+echo "Root directory: $DATASET_ROOT_DIR"
+echo "Latents path: $LATENTS_PATH"
 echo "Batch size: $BATCH_SIZE"
 
 # Create array to store process IDs
@@ -60,9 +75,9 @@ for ((i=0; i<$NUM_GPUS; i++)); do
     PYTHONPATH=./ CUDA_VISIBLE_DEVICES=$gpu_id python tools/extract_motion_latents_video.py \
         --rank $rank \
         --world_size $NUM_GPUS \
-        --root_dir "${ROOT_DIR}" \
+        --root_dir "${DATASET_ROOT_DIR}" \
         --video_list_file "${RELATIVE_VIDEO_LIST_FILE}" \
-        --output_path "$OUTPUT_NAME" \
+        --output_path "$LATENTS_PATH" \
         --batch_size $BATCH_SIZE \
         --float_path "$FLOAT_PATH" &
 
@@ -90,20 +105,20 @@ echo "All preprocessing completed. Concatenating results..."
 
 # Concatenate the results
 python tools/concatenate_latents.py \
-    --output_name "$OUTPUT_NAME" \
+    --output_name "$LATENTS_PATH" \
     --num_gpus $NUM_GPUS
 
 echo "Parallel preprocessing and concatenation completed!"
-echo "Final output saved to: $OUTPUT_NAME"
+echo "Final output saved to: $LATENTS_PATH"
 
 # Create final h5py dataset file from concatenated latents
 echo "Creating h5py dataset file..."
 # python tools/prepare_video-dataset-with-speaking-scores.py \
 python tools/prepare_video-dataset.py \
-    --root_dir "$ROOT_DIR" \
+    --root_dir "$DATASET_ROOT_DIR" \
     --video_list_file "$RELATIVE_VIDEO_LIST_FILE" \
-    --r_s_path "$OUTPUT_NAME" \
-    --h5_path "./data/${DATASET_KEBAB}_preprocessed.h5" \
+    --r_s_path "$LATENTS_PATH" \
+    --h5_path "$H5_PATH" \
     --fps 25 \
     --audio_sample_rate 16000
 
