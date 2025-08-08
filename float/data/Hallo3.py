@@ -18,6 +18,7 @@ class Hallo3Dataset(BaseDataset):
         train_ratio=0.9,  # Ratio for train split
         random_seed=42,  # For reproducible splits
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
+        use_speaking_scores=False,
     ):
         """
         Args:
@@ -32,6 +33,7 @@ class Hallo3Dataset(BaseDataset):
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to the wav2vec model
             video_ids (list): List of video ids to use
+            use_speaking_scores (bool): Whether to use speaking scores (default: False)
         """
         self.hdf5_path = Path(root_dir) / 'hallo3_preprocessed.h5'
         pseudo_label_path = Path(root_dir) / 'hallo3_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.7.csv'
@@ -48,6 +50,7 @@ class Hallo3Dataset(BaseDataset):
             train_ratio,
             random_seed,
             wav2vec_model_path,
+            use_speaking_scores,
         )
 
     def index_dataset(self):
@@ -135,6 +138,8 @@ class Hallo3Dataset(BaseDataset):
                 'num_frame': r_s.shape[0],
             }
         }
+        if self.use_speaking_scores:
+            item['speak_scores'] = torch.ones_like(r_s[:, :1])
         return item
 
     def get_metadata(self, subdir):

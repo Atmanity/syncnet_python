@@ -45,6 +45,7 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
+        use_speaking_scores=opt.use_speaking_scores
     )
     dataloader_train = DataLoader(
         dataset_train,
@@ -64,6 +65,7 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
+        use_speaking_scores=opt.use_speaking_scores
     )
     dataloader_val = DataLoader(
         dataset_val,
