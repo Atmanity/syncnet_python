@@ -202,7 +202,8 @@ class VideoDataset(BaseDataset):
 class TheSkinDeepListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'the-skin-deep_listening_preprocessed.h5'
+        # self.hdf5_path = Path(root_dir) / 'the-skin-deep_listening_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'TheSkinDeep_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'TheSkinDeep_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~30%
         self.more_than_one_person_paths = read_lines(Path(root_dir) / 'the-skin-deep_more_than_one.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
@@ -252,7 +253,8 @@ class TheSkinDeepTalkingDataset(VideoDataset):
 class PsychologyIsListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'psychology-is_listening_preprocessed.h5'
+        # self.hdf5_path = Path(root_dir) / 'psychology-is_listening_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'PsychologyIs_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'PsychologyIs_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~37%
         self.more_than_one_person_paths = read_lines(Path(root_dir) / 'psychology-is_more_than_one.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
@@ -300,7 +302,8 @@ class PsychologyIsTalkingDataset(VideoDataset):
 class AmplifyMeHubListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'amplify-me-hub_listening_preprocessed.h5'
+        # self.hdf5_path = Path(root_dir) / 'amplify-me-hub_listening_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'AmplifyMeHub_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'AmplifyMeHub_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~66%
         self.more_than_one_person_paths = read_lines(Path(root_dir) / 'amplify-me-hub_more_than_one.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
@@ -347,7 +350,8 @@ class AmplifyMeHubTalkingDataset(VideoDataset):
 class TheWellnessTheoryListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'the-wellness-theory_listening_preprocessed.h5'
+        # self.hdf5_path = Path(root_dir) / 'the-wellness-theory_listening_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'TheWellnessTheory_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'TheWellnessTheory_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
         self.more_than_one_person_paths = read_lines(Path(root_dir) / 'the-wellness-theory_more_than_one.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]

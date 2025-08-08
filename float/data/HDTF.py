@@ -17,6 +17,7 @@ class HDTFDataset(BaseDataset):
         train_ratio=0.9,
         random_seed=42,
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
+        use_speaking_scores=False,
     ):
         """
         Args:
@@ -31,7 +32,7 @@ class HDTFDataset(BaseDataset):
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to the wav2vec model
         """
-        self.hdf5_path = Path(root_dir) / 'hdtf_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'HDTF_preprocessed.h5'
         super().__init__(
             root_dir,
             window_size,
@@ -43,6 +44,7 @@ class HDTFDataset(BaseDataset):
             train_ratio,
             random_seed,
             wav2vec_model_path,
+            use_speaking_scores,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
 
@@ -51,24 +53,18 @@ class HDTFDataset(BaseDataset):
 
     def index_dataset(self):
         """
-        Index the HDTF dataset by finding all video subdirectories with sufficient frames.
-        HDTF dataset structure expected:
-        root_dir/
-           ├── cropped_frames/
-           │   ├── video_id_1/
-           │   │   ├── chunk_001/
-           │   │   │   ├── frame1.jpg
-           │   │   │   ├── frame2.jpg
-           │   │   │   └── ...
-           │   │   ├── chunk_002/
-           │   │   ├── ...
-           │   └── ...
-           └── audios/
-               ├── video_id_1/
-               │   ├── chunk_001.wav
-               │   ├── chunk_002.wav
-               │   ├── ...
-               ├── ...
+        Index HDTF dataset by finding all batch-video chunks with sufficient frames.
+        The dataset structure expected:
+        ├── HDTF (flat structure in HDF5):
+        │   ├── r_s/
+        │   │   ├── RD_Radio10_000/chunk_000  # Motion latents (shape: [60, motion_dim])
+        │   │   ├── RD_Radio10_000/chunk_001
+        │   │   ├── RD_Radio10_000/chunk_002
+        │   │   └── ...
+        │   └── audio/
+        │       ├── RD_Radio10_000/chunk_000  # Audio data
+        │       ├── RD_Radio10_000/chunk_001
+        │       └── ...
         """
         all_subdirs = []
         all_identities = []

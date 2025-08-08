@@ -13,7 +13,7 @@ INPUT FORMAT:
 
 COMMAND USAGE:
 # HDTF
-python crop_video.py --json_dir detections_json_HDTF_new/ \
+PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_HDTF_new/ \
                      --data_root /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/clipped_segments \
                      --output_dir /mnt/disk/video_data/HDTF/clipped_segments_cropped_highres \
                      --enlargement_factor 1.6 \
@@ -21,9 +21,54 @@ python crop_video.py --json_dir detections_json_HDTF_new/ \
                      --num_workers 12 \
                      --lazy_json_loading
 # RAVDESS
-python crop_video.py --json_dir detections_json_HDTF_new/ \
+PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_HDTF_new/ \
                      --data_root /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS \
                      --output_dir  /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/cropped_highres_new \
+                     --enlargement_factor 1.6 \
+                     --max_size 512 \
+                     --num_workers 12 \
+                     --lazy_json_loading
+
+# TheSkinDeep
+PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_TheSkinDeep/ \
+                     --data_root /mnt/wd1/data/youtube/the_skin_deep \
+                     --output_dir  /data/TheSkinDeep/cropped_highres \
+                     --enlargement_factor 1.6 \
+                     --max_size 512 \
+                     --num_workers 12 \
+                     --lazy_json_loading
+
+# PsychologyIs
+PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_PsychologyIs/ \
+                     --data_root /mnt/wd1/data/youtube/psychology_is \
+                     --output_dir  /data/PsychologyIs/cropped_highres \
+                     --enlargement_factor 1.6 \
+                     --max_size 512 \
+                     --num_workers 12 \
+                     --lazy_json_loading
+
+# AmplifyMeHub
+PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_AmplifyMeHub/ \
+                     --data_root /mnt/wd1/data/youtube/amplify_me_hub \
+                     --output_dir  /data/AmplifyMeHub/cropped_highres \
+                     --enlargement_factor 1.6 \
+                     --max_size 512 \
+                     --num_workers 12 \
+                     --lazy_json_loading
+
+# TheWellnessTheory
+PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_TheWellnessTheory/ \
+                     --data_root /mnt/wd1/data/youtube/the_wellness_theory \
+                     --output_dir  /data/TheWellnessTheory/cropped_highres \
+                     --enlargement_factor 1.6 \
+                     --max_size 512 \
+                     --num_workers 12 \
+                     --lazy_json_loading
+
+# Hallo3
+PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_Hallo3/ \
+                     --data_root /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/videos/ \
+                     --output_dir  /mnt/disk/video_data/Hallo3/cropped_highres \
                      --enlargement_factor 1.6 \
                      --max_size 512 \
                      --num_workers 12 \

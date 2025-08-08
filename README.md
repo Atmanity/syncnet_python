@@ -69,26 +69,34 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 #### Data Folder Structure
 ```bash
 ./data/
-|-- data_inference.pth            # 64M - inference data
-|-- hallo3_preprocessed.h5        # 23G - Hallo3 dataset
+|-- data_inference.pth                      # 64M - inference data
+|-- hallo3_preprocessed.h5                  # 23G - Hallo3 dataset
 |-- hallo3_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.7.csv # 221K - Hallo3 list of pseudo-labeled clean video ids 
-|-- hdtf_preprocessed.h5          # 3.1G - HDTF dataset
-|-- ravdess_preprocessed.h5       # 415M - RAVDESS dataset
-|-- tfhp_preprocessed.h5          # 2.1G - TFHP dataset
-|-- the-skin-deep_listening_preprocessed.h5 # 4.0G - The Skin Deep Listening dataset
+|-- hdtf_preprocessed.h5                    # 3.1G - HDTF dataset (deprecated)
+|-- ravdess_preprocessed.h5                 # 415M - RAVDESS dataset (deprecated)
+|-- tfhp_preprocessed.h5                    # 2.1G - TFHP dataset
+|-- the-skin-deep_listening_preprocessed.h5 # 4.0G - The Skin Deep Listening dataset (deprecated)
 |-- the-skin-deep_talking_preprocessed.h5   # 5.7G - The Skin Deep Talking dataset
 |-- TheSkinDeep_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv # ~30% of the whole data
 |-- TheSkinDeep_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-|-- psychology-is_listening_preprocessed.h5 # 2.2G
-|-- psychology-is_talking_preprocessed.h5   #
+|-- psychology-is_listening_preprocessed.h5     # 2.2G (deprecated)
+|-- psychology-is_talking_preprocessed.h5       #
 |-- PsychologyIs_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
 |-- PsychologyIs_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-|-- amplify-me-hub_listening_preprocessed.h5  # 1.3G
-|-- amplify-me-hub_talking_preprocessed.h5 # 1.7G
+|-- amplify-me-hub_listening_preprocessed.h5    # 1.3G (deprecated)
+|-- amplify-me-hub_talking_preprocessed.h5      # 1.7G
 |-- AmplifyMeHub_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
 '-- AmplifyMeHub_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+|-- the-wellness-theory_listening_preprocessed.h5 # 318M (deprecated)
 |-- TheWellnessTheory_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-'-- TheWellnessTheory_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+|-- TheWellnessTheory_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+|-- hdf5_highres/HDTF_preprocessed.h5                           # 3.2G (higher resolution)
+|-- hdf5_highres/RAVDESS_preprocessed.h5                        # 534M (higher resolution)
+|-- hdf5_highres/TheSkinDeep_listening_preprocessed.h5          # 4.0G (higher resolution)
+|-- hdf5_highres/PsychologyIs_listening_preprocessed.h5         # 2.2G (higher resolution)
+|-- hdf5_highres/AmplifyMeHub_listening_preprocessed.h5         # 2.4G (higher resolution)
+|-- hdf5_highres/TheWellnessTheory_listening_preprocessed.h5    # 318M (higher resolution)
+'-- 
 ```
 
 #### Dataset Sizes

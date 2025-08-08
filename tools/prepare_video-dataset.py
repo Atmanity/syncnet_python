@@ -70,7 +70,10 @@ def save_preprocessed_data_hdf5(
         print(f"Processing {len(video_paths)} videos...")
 
         def get_videoid(video_path):
-            video_id = video_path.parts[-1].split(".")[0]
+            if "RAVDESS" in str(video_path.resolve()):
+                video_id = video_path.parent.name + "_" + video_path.parts[-1].split(".")[0]
+            else:
+                video_id = video_path.parts[-1].split(".")[0]
             return video_id
         
         for video_path in tqdm(video_paths):

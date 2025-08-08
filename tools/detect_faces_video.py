@@ -28,9 +28,19 @@ EXAMPLES:
     python detect_faces_video.py --gpu_ids 0 1 2 3 --video_list video_paths.txt --video_dir /base/path --output_dir ./output
 
     # HDTF
-    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 0 1 4 --video_list HDTF_video_paths.txt --video_dir /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/clipped_segments --output_dir ./detections_json_HDTF_new/
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 0 1 4 --video_list HDTF_talking_video_paths.txt --video_dir /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/HDTF/clipped_segments --output_dir ./detections_json_HDTF_new/
     # RAVDESS
-    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list RAVDESS_video_paths.txt --video_dir /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/ --output_dir ./detections_json_RAVDESS_new/
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list RAVDESS_talking_video_paths.txt --video_dir /mnt/wwn-0x5002538f34a0a7de/data/RAVDESS/ --output_dir ./detections_json_RAVDESS_new/
+    # TheSkinDeep
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list TheSkinDeep_listening_video_paths.txt --video_dir /mnt/wd1/data/youtube/the_skin_deep/ --output_dir ./detections_json_TheSkinDeep/
+    # PsychologyIs
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list PsychologyIs_listening_video_paths.txt --video_dir /mnt/wd1/data/youtube/psychology_is/ --output_dir ./detections_json_PsychologyIs/
+    # AmplifyMeHub
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list AmplifyMeHub_listening_video_paths.txt --video_dir /mnt/wd1/data/youtube/amplify_me_hub/ --output_dir ./detections_json_AmplifyMeHub/
+    # TheWellnessTheory
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list TheWellnessTheory_listening_video_paths.txt --video_dir /mnt/wd1/data/youtube/the_wellness_theory/ --output_dir ./detections_json_TheWellnessTheory/
+    # Hallo3
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list Hallo3_talking_video_paths.txt --video_dir /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/videos/ --output_dir ./detections_json_Hallo3/
 
 INPUT FORMAT:
     Videos: MP4 files organized in directory structure:
