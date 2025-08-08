@@ -152,18 +152,45 @@ All datasets share the same high-level HDF5 structure:
 ### Dataset Preprocessing Scripts
 > **Note:** You may need to modify paths in these scripts according to your specific setup
 
-#### Generic Preprocessing
-For processing new datasets or custom videos:
+#### Step 1: Face Detection
+**Script:** `tools/detect_faces_video.py`
+
+Detect faces in video files using a face detector. This is necessary to make the crop ratio consistent over the training set. It uses a different detector than the current main data preprocessing pipeline.
+
+#### Step 2: Video Cropping
+**Script:** `tools/crop_video.py`
+
+Crop videos around detected faces using the detection results from Step 1.
+
+#### Step 3: Motion Latent Extraction
+**Script:** `scripts/parallel_preprocess_video.sh`
+
+Extract motion latents from cropped videos and save the processed data to HDF5 files.
+
 ```bash
 bash ./scripts/parallel_preprocess_video.sh 1,2,3 {DATASET_NAME} talking 128 checkpoints/path/to/your/float.pth
 ```
-
 **Parameters:**
 - `1,2,3` - GPU IDs to use for parallel processing
 - `{DATASET_NAME}` - Dataset identifier (HDTF, RAVDESS, RealTalkListening, TheSkinDeep, PsychologyIs, AmplifyMeHub, TheWellnessTheory)
 - `talking` - Processing mode (talking/listening)
 - `128` - Batch size for processing
 - `checkpoints/path/to/your/float.pth` - Path to FLOAT model checkpoint
+
+
+#### Step 4: LIA-Friendly Filtering (Optional)
+**Script:** `tools/filter_LIA_friendly_only.py`
+
+Filter for LIA-friendly samples and generate a CSV file with clean video IDs.
+
+**Prerequisites:**
+- Update the script to include only necessary datasets (modify line 201 in `tools/filter_LIA_friendly_only.py`)
+- Define appropriate dataset classes before running
+- Ensure you have the classifier files:
+  - `hallo3_labler_train_ratio_0.9_val_ratio_0.1.npy`
+  - `hallo3_labler_scaler_stats_train_ratio_0.9_val_ratio_0.1.npz`
+  
+**Classifier Location:** Available at `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/filtering_tools/` on a1 server.
 
 ## Training
 
