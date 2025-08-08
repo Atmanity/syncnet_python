@@ -15,6 +15,7 @@ class BaseDataset(Dataset):
         train_ratio=0.9,  # Ratio for train split
         random_seed=42,  # For reproducible splits
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',  # Make it configurable
+        use_speaking_scores=False,
     ):
         """
         Args:
@@ -28,6 +29,7 @@ class BaseDataset(Dataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to wav2vec2 model checkpoints
+            use_speaking_scores (bool): Whether to use speaking scores (default: False)
         """
         self.root_dir = Path(root_dir)
         self.window_size = window_size
@@ -38,7 +40,7 @@ class BaseDataset(Dataset):
         self.split = split
         self.train_ratio = train_ratio
         self.random_seed = random_seed
-        
+        self.use_speaking_scores = use_speaking_scores
         # Load wav2vec preprocessor with error handling
         try:
             self.wav2vec_preprocessor = Wav2Vec2FeatureExtractor.from_pretrained(

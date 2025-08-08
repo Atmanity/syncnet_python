@@ -17,6 +17,7 @@ class HDTFDataset(BaseDataset):
         train_ratio=0.9,
         random_seed=42,
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
+        use_speaking_scores=False,
     ):
         """
         Args:
@@ -30,6 +31,7 @@ class HDTFDataset(BaseDataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to the wav2vec model
+            use_speaking_scores (bool): Whether to use speaking scores (default: False)
         """
         self.hdf5_path = Path(root_dir) / 'hdtf_preprocessed.h5'
         super().__init__(
@@ -43,6 +45,7 @@ class HDTFDataset(BaseDataset):
             train_ratio,
             random_seed,
             wav2vec_model_path,
+            use_speaking_scores,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
 
@@ -154,6 +157,8 @@ class HDTFDataset(BaseDataset):
                 'num_frame': r_s.shape[0],
             }
         }
+        if self.use_speaking_scores:
+            item['speak_scores'] = torch.ones_like(r_s[:, :1])
         return item
 
     def get_metadata(self, subdir):

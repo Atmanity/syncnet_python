@@ -51,9 +51,9 @@ class VideoDataset(BaseDataset):
             train_ratio,
             random_seed,
             wav2vec_model_path,
+            use_speaking_scores,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
-        self.use_speaking_scores = use_speaking_scores
 
 
     def index_dataset(self):
@@ -441,6 +441,9 @@ class RealTalkListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
+        # if item['speak_scores'].max() > 1.0:
+        #     item['is_speaking'] = True
+        #     logger.info(f"item['speak_scores'].max(): {item['speak_scores'].max()} --> updated to speaking")
         if self.use_speaking_scores and item['speak_scores'] is None:
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
         return item
