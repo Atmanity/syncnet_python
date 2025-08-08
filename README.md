@@ -90,6 +90,7 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 |-- the-wellness-theory_listening_preprocessed.h5 # 318M (deprecated)
 |-- TheWellnessTheory_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
 |-- TheWellnessTheory_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
+|-- real-talk_listening_preprocessed.h5         # 7.0G
 |-- hdf5_highres/HDTF_preprocessed.h5                           # 3.2G (higher resolution)
 |-- hdf5_highres/RAVDESS_preprocessed.h5                        # 534M (higher resolution)
 |-- hdf5_highres/TheSkinDeep_listening_preprocessed.h5          # 4.0G (higher resolution)
@@ -102,19 +103,16 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 #### Dataset Sizes
 | Dataset | File Size | Description |
 |---------|-----------|-------------|
-| **Inference Data** | 64M | Pre-processed inference samples |
 | **Hallo3** | 23G | Hallo3 dataset |
-| **HDTF** | 3.1G | High-Definition Talking Face dataset |
-| **RAVDESS** | 415M | Ryerson Audio-Visual Database of Emotional Speech and Song |
+| **HDTF** | 3.2G | High-Definition Talking Face dataset (higher resolution) |
+| **RAVDESS** | 534M | Ryerson Audio-Visual Database of Emotional Speech and Song (higher resolution) |
 | **TFHP** | 2.1G | Talking Face with Head Poses dataset |
-| **TheSkinDeepListening** | 4.0G | The Skin Deep conversation dataset (listening-only) |
-| **TheSkinDeepTalking** | 5.7G | The Skin Deep conversation dataset (talking-only) |
-| **PsychologyIsListening** | 2.2G | Psychology Is conversation dataset (listening-only) |
-| **PsychologyIsTalking** | 2.6G | Psychology Is conversation dataset (talking-only) |
-| **AmplifyMeHubListening** | 1.3G | AmplifyMe Hub conversation dataset (listening-only) |
-| **AmplifyMeHubTalking** | 1.7G | AmplifyMe Hub conversation dataset (talking-only) |
-| **TheWellnessTheoryListening** | 318M | The Wellness Theory conversation dataset (listening-only) |
-| **TheWellnessTheoryTalking** | 1.5G | The Wellness Theory conversation dataset (talking-only) |
+| **TheSkinDeepListening** | 4.0G | The Skin Deep conversation dataset (listening-only, higher resolution) |
+| **TheSkinDeepTalking** | 5.6G | The Skin Deep conversation dataset (talking-only) |
+| **PsychologyIsListening** | 2.2G | Psychology Is conversation dataset (listening-only, higher resolution) |
+| **AmplifyMeHubListening** | 2.4G | AmplifyMe Hub conversation dataset (listening-only, higher resolution) |
+| **TheWellnessTheoryListening** | 318M | The Wellness Theory conversation dataset (listening-only, higher resolution) |
+| **RealTalkListening** | 7.0G | Real Talk conversation dataset (listening-only) |
 
 #### The hdf5 file structure
 
@@ -122,9 +120,10 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 All datasets share the same high-level HDF5 structure:
 
 ```bash
-./data/{dataset}_preprocessed.h5
+./data/hdf5_highres/{dataset}_preprocessed.h5
 ├── r_s/                        # 🎯 Motion representations/latents (dataset-specific organization)
 ├── audio/                      # 🎵 Normalized audio data (same structure as r_s)
+├── scores/                     # 🎵 Optional speak scores extracted from [TalkNet-ASD](https://github.com/TaoRuijie/TalkNet-ASD) (same structure as r_s)
 └── metadata/                   # 📊 Metadata for each sample (same structure as r_s)
     └── */                     # Groups containing metadata attributes
         └── num_frame          # Number of frames in the video chunk (Unused)
@@ -134,7 +133,7 @@ All datasets share the same high-level HDF5 structure:
 
 | Dataset | Structure | r_s/ Organization Example |
 |---------|-----------|---------------------------|
-| **RAVDESS** | Flat | `Actor_01_01-01-01-01-01-01-01` <br> `Actor_01_01-01-01-01-01-02-01` |
+| **RAVDESS** | Flat | `Actor_01_01-01-01-01-01-01-01/chunk_000` <br> `Actor_01_01-01-01-01-01-02-01/chunk_000` |
 | **HDTF** | Nested (video → chunks) | `RD_Radio10_000/chunk_000` <br> `RD_Radio10_000/chunk_001` |
 | **TFHP** | Nested (video → subdir → chunks) | `video_id1/subdir_1/chunk_000` <br> `video_id1/subdir_1/chunk_001` |
 | **Hallo3** | Flat | `sample_id_1` <br> `sample_id_2` |
@@ -153,12 +152,18 @@ All datasets share the same high-level HDF5 structure:
 ### Dataset Preprocessing Scripts
 > **Note:** You may need to modify paths in these scripts according to your specific setup
 
-| Dataset | Preprocessing Script |
-|---------|---------------------|
-| **RAVDESS** | `bash scripts/parallel_preprocess_RAVDESS.sh` |
-| **HDTF** | `bash scripts/parallel_preprocess_HDTF.sh` |
-| **The Skin Deep** | `bash scripts/parallel_preprocess_the-skin-deep.sh` |
-| **Hallo3** | `bash scripts/parallel_preprocess_hallo3.sh` |
+#### Generic Preprocessing
+For processing new datasets or custom videos:
+```bash
+bash ./scripts/parallel_preprocess_video.sh 1,2,3 {DATASET_NAME} talking 128 checkpoints/path/to/your/float.pth
+```
+
+**Parameters:**
+- `1,2,3` - GPU IDs to use for parallel processing
+- `{DATASET_NAME}` - Dataset identifier (HDTF, RAVDESS, RealTalkListening, TheSkinDeep, PsychologyIs, AmplifyMeHub, TheWellnessTheory)
+- `talking` - Processing mode (talking/listening)
+- `128` - Batch size for processing
+- `checkpoints/path/to/your/float.pth` - Path to FLOAT model checkpoint
 
 ## Training
 
@@ -169,10 +174,18 @@ Edit `scripts/train_multigpu.sh` to set your training configuration:
 |-----------|-------------|---------|
 | `gpus` | GPU IDs to use | `gpus=0,1` or `gpus=3,4` |
 | `epoch` | Number of training epochs | `epoch=350` |
-| `batch_size` | Total batch size (will be divided by the number of GPUs) | `batch_size=128` |
+| `batch_size` | Batch size per GPU (total batchsize will be multiplied by the number of GPUs) | `batch_size=128` |
 | `lr` | Learning rate | `lr=1e-3` |
 | `gc` | Gradient clipping threshold | `gc=1.0` |
 | `data_root_dir` | Path to your data folder | `/path/to/your/data/` |
+
+### Training Output
+Training will save the following results to `./checkpoints/{exp_id}/`:
+
+- **Model Checkpoints**: `{epoch}.pth` - Contains model weights and optimizer states
+- **Inference Results**: `results/*.mp4` - Intermediate validation videos generated during training
+- **Training Logs**: `training.log` - Detailed training progress and metrics
+- **Experiment Tracking**: Wandb logs (if enabled) - Real-time training visualization
 
 ### 2. Start Training
 ```bash
