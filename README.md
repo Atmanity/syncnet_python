@@ -133,14 +133,14 @@ All datasets share the same high-level HDF5 structure:
 
 | Dataset | Structure | r_s/ Organization Example |
 |---------|-----------|---------------------------|
-| **RAVDESS** | Flat | `Actor_01_01-01-01-01-01-01-01/chunk_000` <br> `Actor_01_01-01-01-01-01-02-01/chunk_000` |
+| **RAVDESS** | Nested (video → chunks) | `Actor_01_01-01-01-01-01-01-01/chunk_000` <br> `Actor_01_01-01-01-01-01-02-01/chunk_001` |
 | **HDTF** | Nested (video → chunks) | `RD_Radio10_000/chunk_000` <br> `RD_Radio10_000/chunk_001` |
+| **The Skin Deep** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
+| **Psychology Is** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
+| **AmplifyMe Hub** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
+| **The Wellness Theory** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
 | **TFHP** | Nested (video → subdir → chunks) | `video_id1/subdir_1/chunk_000` <br> `video_id1/subdir_1/chunk_001` |
 | **Hallo3** | Flat | `sample_id_1` <br> `sample_id_2` |
-| **The Skin Deep** | Flat | `sample_id_1` <br> `sample_id_2` |
-| **Psychology Is** | Flat | `sample_id_1` <br> `sample_id_2` |
-| **AmplifyMe Hub** | Flat | `sample_id_1` <br> `sample_id_2` |
-| **The Wellness Theory** | Flat | `sample_id_1` <br> `sample_id_2` |
 
 ### Notes
 - **Storage:** All data is stored in half precision (float16) with gzip compression
@@ -179,18 +179,16 @@ Edit `scripts/train_multigpu.sh` to set your training configuration:
 | `gc` | Gradient clipping threshold | `gc=1.0` |
 | `data_root_dir` | Path to your data folder | `/path/to/your/data/` |
 
-### Training Output
+### 2. Start Training
+```bash
+bash scripts/train_multigpu.sh
+```
 Training will save the following results to `./checkpoints/{exp_id}/`:
 
 - **Model Checkpoints**: `{epoch}.pth` - Contains model weights and optimizer states
 - **Inference Results**: `results/*.mp4` - Intermediate validation videos generated during training
 - **Training Logs**: `training.log` - Detailed training progress and metrics
 - **Experiment Tracking**: Wandb logs (if enabled) - Real-time training visualization
-
-### 2. Start Training
-```bash
-bash scripts/train_multigpu.sh
-```
 
 ## Inference
 
