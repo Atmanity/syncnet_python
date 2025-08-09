@@ -41,6 +41,8 @@ EXAMPLES:
     PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list TheWellnessTheory_listening_video_paths.txt --video_dir /mnt/wd1/data/youtube/the_wellness_theory/ --output_dir ./detections_json_TheWellnessTheory/
     # Hallo3
     PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list Hallo3_talking_video_paths.txt --video_dir /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/hallo3/videos/ --output_dir ./detections_json_Hallo3/
+    # RealTalkListening
+    PYTHONPATH=./ python tools/detect_faces_video.py  --gpu_ids 1 2 3 --video_list RealTalk_listening_video_paths.txt --video_dir /mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_highres_2.5 --output_dir ./detections_json_RealTalk/
 
 INPUT FORMAT:
     Videos: MP4 files organized in directory structure:

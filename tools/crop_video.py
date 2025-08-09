@@ -329,17 +329,24 @@ def crop_video(
             scale_filter = f",scale={max_size}:{max_size}:flags={interp_flag}"
         # Always set output fps to 25
         vf_str = f"crop={crop_w}:{crop_h}:{enlarged_bbox[0]}:{enlarged_bbox[1]}{scale_filter}"
-        # Use highest quality settings: CRF 0 (lossless), veryslow preset for better compression
-        cmd = f"ffmpeg -i {video_path} -vf \"{vf_str}\" -r 25 -c:v libx264 -crf 0 -preset veryslow -tune film -profile:v high -level 4.1 -pix_fmt yuv420p -ac 1 -ar 16000 -b:a 64k  {output_video_path}"
+        # Use high quality settings: CRF 1 (near-lossless), veryslow preset for better compression  
+        cmd = f"ffmpeg -i \"{video_path}\" -vf \"{vf_str}\" -r 25 -c:v libx264 -crf 1 -preset veryslow -tune film -pix_fmt yuv420p -ac 1 -ar 16000 -b:a 64k  \"{output_video_path}\""
 
-        subprocess.run(cmd,
+        result = subprocess.run(cmd,
                        shell=True,
                        input="y\n",  # If the output file already exists, ffmpeg will ask for confirmation to overwrite it
                        text=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except:
+                       capture_output=True)
+        
+        if result.returncode != 0:
+            print(f"FFmpeg failed for {video_path_obj.stem}:")
+            print(f"Command: {cmd}")
+            print(f"Error: {result.stderr}")
+            success = False
+    except Exception as e:
         success = False
-        raise RuntimeError("Error occurred during ffmpeg cropping.")
+        print(f"Exception during ffmpeg cropping for {video_path_obj.stem}: {e}")
+        raise RuntimeError(f"Error occurred during ffmpeg cropping: {e}")
 
     return success
 

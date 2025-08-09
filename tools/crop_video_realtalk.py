@@ -1,3 +1,27 @@
+#!/usr/bin/env python
+"""
+crop_video_realtalk.py - Crop videos based on RealTalk's original given bbox data
+
+This script processes RealTalk videos to extract and crop listener clips during continuous
+speaking periods. It uses speaker/listener information from RealTalk's JSON metadata to
+automatically detect when someone is listening and crops their face region.
+
+Key features:
+- Extracts longest possible listener clips during continuous speaker periods
+- Uses IoU-based bbox stability checking to ensure smooth clips
+- Parallel processing with optimized FFmpeg settings for performance
+- Resume functionality to handle large datasets
+- Graceful termination with signal handlers
+
+INPUT FORMAT:
+- RealTalk JSON metadata files with frame-wise speaker and bbox information
+- Original RealTalk video files
+
+OUTPUT:
+- Cropped listener clips with enlarged and square bounding boxes
+- Score files containing detection confidence scores
+- Organized directory structure by video ID
+"""
 import json
 import cv2
 import numpy as np
@@ -11,9 +35,7 @@ from crop_video import ensure_dir
 from typing import List, Tuple, Dict, Optional, Any
 from tqdm import tqdm
 from multiprocessing import Process, Manager, set_start_method
-from concurrent.futures import ThreadPoolExecutor, as_completed, ProcessPoolExecutor
-import tempfile
-import shlex
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # Global flags for graceful termination
 TERMINATE_FLAG = False
@@ -326,8 +348,6 @@ def process_realtalk_json(json_data: Dict[str, Any]) -> Tuple[List[int], List[Op
         listener_bbox_list.append(listener_bbox)
         listener_scores_list.append(listener_score)
 
-    # print(f"listener_bbox_list: {listener_bbox_list}")
-    # print(f"listener_scores_list: {listener_scores_list}")
     return curr_speaker_list, listener_bbox_list, listener_scores_list
 
 
@@ -462,117 +482,6 @@ def calculate_iou(bbox1, bbox2):
 
     return intersection_area / union_area
 
-def crop_video_realtalk(
-    video_path,
-    output_dir,
-    clip_idx_to_bbox: Dict[int, List[List[float]]],
-    clip_idx_to_frame: Dict[int, Tuple[int, int]],
-    clip_idx_to_scores: Dict[int, List[float]],
-    enlargement_factor: float = 1.6,
-    max_size: int = 512,
-    frame_workers: int = 4,
-    resume_from_frame: int = 0,
-    lazy_loading: bool = False
-):
-    video_id = Path(video_path).stem.split('.')[0]
-
-    # Check if video file exists
-    if not Path(video_path).exists():
-        raise RuntimeError(f"Video file does not exist: {video_path}")
-
-    # Get the video height and width using cv2
-    vid = cv2.VideoCapture(video_path)
-
-    if not vid.isOpened():
-        vid.release()
-        raise RuntimeError(f"Failed to open video file: {video_path}")
-
-    vid_width = int(vid.get(cv2.CAP_PROP_FRAME_WIDTH))
-    vid_height = int(vid.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    frame_count = int(vid.get(cv2.CAP_PROP_FRAME_COUNT))
-    fps = vid.get(cv2.CAP_PROP_FPS)
-
-    vid.release()
-
-    print(f"Video info - Width: {vid_width}, Height: {vid_height}, Frames: {frame_count}, FPS: {fps}")
-
-    if vid_width == 0 or vid_height == 0:
-        raise RuntimeError(f"Got invalid video dimensions: {vid_width}x{vid_height}. "
-                         f"This might be due to codec issues or corrupted video file.")
-
-    for clip_idx, bbox_list in clip_idx_to_bbox.items():
-        first_frame, last_frame = clip_idx_to_frame[clip_idx]
-        scores = clip_idx_to_scores[clip_idx]
-        enlarged_bbox, padding_info = enlarge_bbox(bbox_list[0], enlargement_factor, vid_width, vid_height)
-
-        # Create output directory for this video
-        output_video_path = Path(output_dir) / video_id / f"{clip_idx:04d}.mp4"
-        output_video_dir = ensure_dir(output_video_path.parent)
-        output_video_dir.mkdir(parents=True, exist_ok=True)
-        scores_dir = ensure_dir(output_video_path.parent / "scores")
-        scores_dir.mkdir(parents=True, exist_ok=True)
-
-        print(f"clip_idx: {clip_idx}. first_frame: {first_frame}. last_frame: {last_frame}. enlarged_bbox: {enlarged_bbox}")
-        if padding_info['needs_padding']:
-            print(f"  Padding needed: left={padding_info['pad_left']}, top={padding_info['pad_top']}, "
-                  f"right={padding_info['pad_right']}, bottom={padding_info['pad_bottom']}")
-
-        # Using FFMPEG to crop the video
-        try:
-            crop_w = int(enlarged_bbox[2] - enlarged_bbox[0])
-            crop_h = int(enlarged_bbox[3] - enlarged_bbox[1])
-
-            # Build video filter string
-            vf_filters = []
-
-            # Add padding if needed
-            if padding_info['needs_padding']:
-                # Use black padding (color=black)
-                pad_filter = (f"pad={padding_info['padded_width']}:{padding_info['padded_height']}:"
-                            f"{padding_info['pad_left']}:{padding_info['pad_top']}:black")
-                vf_filters.append(pad_filter)
-
-            # Add crop filter
-            crop_filter = f"crop={crop_w}:{crop_h}:{enlarged_bbox[0]}:{enlarged_bbox[1]}"
-            vf_filters.append(crop_filter)
-
-            # Add scaling if needed
-            if max_size is not None and (crop_w != max_size or crop_h != max_size):
-                # If either dimension is larger, it's downscaling; else upscaling
-                if crop_w > max_size or crop_h > max_size:
-                    interp_flag = 'lanczos'  # Downscaling
-                else:
-                    interp_flag = 'bicubic'  # Upscaling
-                scale_filter = f"scale={max_size}:{max_size}:flags={interp_flag}"
-                vf_filters.append(scale_filter)
-
-            # Combine all filters
-            vf_str = ",".join(vf_filters)
-
-            # Calculate time range
-            ss_time = first_frame / fps
-            to_time = (last_frame) / fps
-            cmd = (
-                f"ffmpeg -ss {ss_time:.3f} -to {to_time:.3f} -i {video_path} "
-                f"-vf \"{vf_str}\" -r 25 -c:v libx264 -crf 18 -preset veryfast "
-                f"-c:a aac -b:a 128k {output_video_path}"
-            )
-            # Save scores to a json file
-            scores_path = scores_dir / f"{clip_idx:04d}_scores.json"
-            with open(scores_path, "w") as f:
-                json.dump(scores, f)
-
-            subprocess.run(cmd,
-                        shell=True,
-                        input="y\n",  # If the output file already exists, ffmpeg will ask for confirmation to overwrite it
-                        text=True,
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except:
-            raise RuntimeError("Error occurred during ffmpeg cropping.")
-
-    return True
-
-
 def crop_video_realtalk_single(
     video_id,
     json_data_or_dir,
@@ -674,7 +583,8 @@ def worker_realtalk_optimized(
     resume_status=None,
     shared_stats=None,
     lazy_loading=False,
-    ffmpeg_workers=4):
+    ffmpeg_workers=4
+):
     """Optimized worker function for RealTalk video processing"""
     # Debug: Print parameter types to identify mismatch
     print(f"Worker {worker_id} - Parameter types:")
@@ -740,13 +650,14 @@ def crop_video_realtalk_batch_optimized(
     max_parallel_ffmpeg: int = 4
 ):
     """
-    Optimized batch video cropping using parallel FFmpeg processes
+    High-quality batch video cropping using parallel FFmpeg processes
 
-    This version is 3-5x faster than the original by:
+    This version provides maximum quality output by:
     1. Running multiple FFmpeg processes in parallel
-    2. Using optimized FFmpeg settings
+    2. Using highest quality FFmpeg settings (veryslow preset, CRF 15)
     3. Avoiding shell=True overhead
     4. Better error handling and resource management
+    Note: Processing will be slower due to high-quality encoding settings
     """
     video_id = Path(video_path).stem.split('.')[0]
 
@@ -863,7 +774,7 @@ def crop_video_realtalk_batch_optimized(
             ss_time = first_frame / fps
             to_time = last_frame / fps
 
-            # Use faster preset and avoid shell=True for better performance
+            # Use absolute maximum quality settings for perfect video quality
             cmd = [
                 "ffmpeg",
                 "-y",  # Overwrite output files without asking
@@ -873,10 +784,21 @@ def crop_video_realtalk_batch_optimized(
                 "-vf", vf_str,
                 "-r", "25",
                 "-c:v", "libx264",
-                "-preset", "superfast",  # Much faster than "veryfast"
-                "-crf", "20",  # Slightly lower quality for speed
-                "-c:a", "aac",
-                "-b:a", "128k",
+                "-preset", "veryslow",  # Highest quality preset (slow but best compression)
+                "-crf", "0",  # Lossless quality (mathematically perfect)
+                "-tune", "film",  # Optimize for film content
+                "-profile:v", "high444",  # High444 profile for lossless support
+                "-level", "4.1",  # H.264 level for compatibility
+                "-pix_fmt", "yuv444p",  # High quality pixel format for lossless
+                "-x264-params", "ref=16:bframes=16:me=umh:subme=11:trellis=2:rc-lookahead=60:partitions=all:direct=auto:mixed-refs=1:8x8dct=1:fast-pskip=0:no-dct-decimate=1:deblock=1,1",  # Maximum quality x264 parameters
+                "-flags", "+cgop+mv4",  # Additional encoding flags for quality
+                "-me_method", "umh",  # Best motion estimation method
+                "-g", "250",  # GOP size for better compression
+                "-bf", "16",  # Maximum B-frames for better compression
+                "-c:a", "aac",  # High-quality compressed audio
+                "-b:a", "320k",  # Very high audio bitrate
+                "-ar", "48000",  # High sample rate
+                "-ac", "2",  # Stereo audio
                 "-movflags", "+faststart",  # Optimize for streaming
                 str(output_path)
             ]
@@ -893,8 +815,8 @@ def crop_video_realtalk_batch_optimized(
             active_processes.append(process)
 
             try:
-                # Wait for process with much shorter timeout (30 seconds per clip)
-                stdout, stderr = process.communicate(timeout=30)
+                # Wait for process with extended timeout for high-quality encoding (300 seconds per clip)
+                stdout, stderr = process.communicate(timeout=300)
 
                 if process.returncode != 0:
                     print(f"FFmpeg error for clip {clip_idx}: {stderr}")
@@ -903,7 +825,7 @@ def crop_video_realtalk_batch_optimized(
                 return True, clip_idx
 
             except subprocess.TimeoutExpired:
-                print(f"Timeout processing clip {clip_idx} (30s limit)")
+                print(f"Timeout processing clip {clip_idx} (300s limit)")
                 process.terminate()
                 try:
                     process.wait(timeout=5)
@@ -966,12 +888,12 @@ def main():
                         help="Directory containing RealTalk video files")
     parser.add_argument("--output_dir",
                         type=str,
-                        default="/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped",
+                        default="/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_highres_2.5",
                         help="Directory to save cropped listener clips")
     parser.add_argument("--enlargement_factor",
                         type=float,
-                        default=1.6,
-                        help="Factor to enlarge bounding box (e.g., 1.6)")
+                        default=2.5,
+                        help="Factor to enlarge bounding box (e.g., 2.5)")
     parser.add_argument("--num_workers",
                         type=int,
                         default=16,
@@ -1162,12 +1084,12 @@ def main():
             print("🎉 Processing completed successfully!")
 
 if __name__ == "__main__":
-    For backward compatibility, allow single video processing if called directly
+    # For backward compatibility, allow single video processing if called directly
     if len(sys.argv) == 1:
         # Original single video processing for testing
         video_id = "09TQJwXkicU"
         videos_dir = "/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/videos"
-        output_dir = "/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped"
+        output_dir = "/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_highres_2.5"
         json_dir = "/mnt/wd1/data/RealTalk/metadata"
 
         json_data = load_single_realtalk_json_lazy(json_dir, video_id)
@@ -1197,3 +1119,4 @@ if __name__ == "__main__":
 #     },
 #     "1": ...
 # }
+
