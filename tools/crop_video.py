@@ -74,10 +74,19 @@ PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_Hallo3/ \
                      --num_workers 12 \
                      --lazy_json_loading
 
+# RealTalk
+PYTHONPATH=./ python tools/crop_video.py --json_dir detections_json_RealTalk/ \
+                     --data_root /mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_highres_2.5/ \
+                     --output_dir /mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_highres_2.5_cropagain \
+                     --enlargement_factor 1.6 \
+                     --max_size 512 \
+                     --num_workers 12 \
+                     --lazy_json_loading
+
 OUTPUT:
 - Cropped videos with face regions enlarged by specified factor
 - Square aspect ratio maintained with specified max_size
-- High-quality H.264 encoding (CRF 15, slower preset)
+- High-quality H.264 encoding (CRF 0, veryslow preset)
 - Preserves original directory structure in output
 
 ARGUMENTS:
@@ -320,9 +329,8 @@ def crop_video(
             scale_filter = f",scale={max_size}:{max_size}:flags={interp_flag}"
         # Always set output fps to 25
         vf_str = f"crop={crop_w}:{crop_h}:{enlarged_bbox[0]}:{enlarged_bbox[1]}{scale_filter}"
-        # Use highest quality settings: CRF 15 (near-lossless), slower preset for better compression,
-        # high-quality audio with 192k bitrate, and additional quality flags
-        cmd = f"ffmpeg -i {video_path} -vf \"{vf_str}\" -r 25 -c:v libx264 -crf 15 -preset slower -tune film -profile:v high -level 4.1 -pix_fmt yuv420p -c:a aac -b:a 192k -ac 2 {output_video_path}"
+        # Use highest quality settings: CRF 0 (lossless), veryslow preset for better compression
+        cmd = f"ffmpeg -i {video_path} -vf \"{vf_str}\" -r 25 -c:v libx264 -crf 0 -preset veryslow -tune film -profile:v high -level 4.1 -pix_fmt yuv420p -ac 1 -ar 16000 -b:a 64k  {output_video_path}"
 
         subprocess.run(cmd,
                        shell=True,
