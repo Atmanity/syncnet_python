@@ -4,6 +4,7 @@
 # Usage: ./scripts/parallel_preprocess_video.sh [gpu_list] [dataset_name] [mode] [batch_size] [float_path]
 # Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "checkpoints/float.pth"
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RAVDESS talking 128 checkpoints/float.pth
+# Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RealTalk listening 128 checkpoints/float.pth
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
@@ -28,7 +29,7 @@ pascal_to_folder_name() {
     echo "$1" | sed 's/\([A-Z]\)/-\1/g' | sed 's/^-//' | tr '[:upper:]' '[:lower:]' | sed 's/-/_/g'
 }
 
-### A1
+# ### A1
 # if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" ] || [ "$DATASET_NAME" == "TheSkinDeep" ] || [ "$DATASET_NAME" == "TheWellnessTheory" ]; then
 #     DATASET_FOLDER_NAME=$(pascal_to_folder_name "$DATASET_NAME")
 #     echo "High resolution version of $DATASET_NAME is not available yet"
@@ -36,9 +37,10 @@ pascal_to_folder_name() {
 #     # DATASET_ROOT_DIR="/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/youtube/${DATASET_FOLDER_NAME}"
 # elif [ "$DATASET_NAME" == "HDTF" ]; then
 #     DATASET_ROOT_DIR="/mnt/disk/video_data/HDTF/clipped_segments_cropped_highres"
+# elif [ "$DATASET_NAME" == "RealTalk" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/RealTalk/cropped_highres_2.5_cropagain"
 # elif [ "$DATASET_NAME" == "Hallo3" ]; then
-#     echo "High resolution version of $DATASET_NAME is not available yet"
-#     exit 1
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/Hallo3/cropped_highres"
 # else
 #     echo "Dataset $DATASET_NAME not available in A1"
 # fi
@@ -47,6 +49,8 @@ if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" 
     DATASET_ROOT_DIR="/data/$DATASET_NAME/cropped_highres"
 elif [ "$DATASET_NAME" == "RAVDESS" ]; then
     DATASET_ROOT_DIR="/data/RAVDESS/cropped_highres_new"
+elif [ "$DATASET_NAME" == "RealTalk" ]; then
+    DATASET_ROOT_DIR="/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_highres_2.5_cropagain/"
 else
     echo "Dataset $DATASET_NAME not available in A2"
     exit 1
