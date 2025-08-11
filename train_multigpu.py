@@ -180,19 +180,23 @@ def log_batch_metrics(accelerator, batch_idx, times, loss_dict, current_lr, grad
         }, step=global_step)
 
 
-def save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir):
+def save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir, e2e=False):
     """Save training checkpoint."""
-    checkpoint_path = f"{checkpoint_dir}/{epoch+1:03d}.pth"
-    checkpoint = {
-        'epoch': epoch,
-        'global_step': global_step,
-        'model_state_dict': accelerator.unwrap_model(model).state_dict(),
-        'optimizer_state_dict': optimizer.state_dict(),
-        'scheduler_state': {'current_step': scheduler.current_step},
-        'opt': opt,
-        'loss': loss.item() if loss is not None else None
-    }
-    torch.save(checkpoint, checkpoint_path)
+    if e2e:
+        checkpoint_path = f"{checkpoint_dir}/e2e.pth"
+        torch.save(accelerator.unwrap_model(model).state_dict(), checkpoint_path)
+    else:
+        checkpoint_path = f"{checkpoint_dir}/{epoch+1:03d}.pth"
+        checkpoint = {
+            'epoch': epoch,
+            'global_step': global_step,
+            'model_state_dict': accelerator.unwrap_model(model).state_dict(),
+            'optimizer_state_dict': optimizer.state_dict(),
+            'scheduler_state': {'current_step': scheduler.current_step},
+            'opt': opt,
+            'loss': loss.item() if loss is not None else None
+        }
+        torch.save(checkpoint, checkpoint_path)
     logger.info(f"Saved checkpoint: {checkpoint_path}")
 
 
@@ -422,6 +426,7 @@ def main():
         # Validation
         run_validation(accelerator, model, dataloader_val, opt, global_step)
         accelerator.wait_for_everyone()
+    save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir, e2e=True)
 
 
 if __name__ == "__main__":
