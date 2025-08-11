@@ -184,7 +184,12 @@ def save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global
     """Save training checkpoint."""
     if e2e:
         checkpoint_path = f"{checkpoint_dir}/e2e.pth"
-        torch.save(accelerator.unwrap_model(model).state_dict(), checkpoint_path)
+        model_state_dict = accelerator.unwrap_model(model).state_dict()
+        model_state_dict_e2e = {
+            k: v for k, v in model_state_dict.items() if
+            k.startswith("fmt") or k.startswith("motion_autoencoder") or k.startswith("audio_encoder.audio_projection")
+        }
+        torch.save(model_state_dict_e2e, checkpoint_path)
     else:
         checkpoint_path = f"{checkpoint_dir}/{epoch+1:03d}.pth"
         checkpoint = {
