@@ -176,6 +176,11 @@ def save_preprocessed_data_hdf5(
                     compression='gzip',
                     compression_opts=6
                 )
+
+                if scores is not None:
+                    if len(scores[i * window_size : (i + 1) * window_size]) != window_size:
+                        print(f"Warning: Scores too short for {video_path} (expected {window_size}, got {len(scores[i * window_size : (i + 1) * window_size])}), using available scores...")
+                        continue
                 
                 if video_id not in scores_group:
                     video_group_scores = scores_group.create_group(video_id)

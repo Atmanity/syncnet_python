@@ -430,7 +430,8 @@ class PhilHellmuthListeningDataset(VideoDataset):
 class RealTalkListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'real-talk_listening_preprocessed.h5'
+        # self.hdf5_path = Path(root_dir) / 'real-talk_listening_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'RealTalk_listening_preprocessed.h5'
         self.pseudo_label_path = Path(root_dir) / 'RealTalk_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
         if self.pseudo_label_path is not None:
             self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]

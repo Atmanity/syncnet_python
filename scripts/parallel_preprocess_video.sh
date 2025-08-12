@@ -120,16 +120,28 @@ python tools/concatenate_latents.py \
 echo "Parallel preprocessing and concatenation completed!"
 echo "Final output saved to: $LATENTS_PATH"
 
+### Need to copy scores files from the original dataset
+# rsync -avR  cropped_highres_2.5/./*/scores/ cropped_highres_2.5_cropagain/
+
 # Create final h5py dataset file from concatenated latents
 echo "Creating h5py dataset file..."
-# python tools/prepare_video-dataset-with-speaking-scores.py \
-python tools/prepare_video-dataset.py \
+if [ "$DATASET_NAME" == "RealTalk" ]; then
+python tools/prepare_video-dataset-with-speaking-scores.py \
     --root_dir "$DATASET_ROOT_DIR" \
     --video_list_file "$RELATIVE_VIDEO_LIST_FILE" \
     --r_s_path "$LATENTS_PATH" \
     --h5_path "$H5_PATH" \
     --fps 25 \
     --audio_sample_rate 16000
+else
+    python tools/prepare_video-dataset.py \
+        --root_dir "$DATASET_ROOT_DIR" \
+        --video_list_file "$RELATIVE_VIDEO_LIST_FILE" \
+        --r_s_path "$LATENTS_PATH" \
+        --h5_path "$H5_PATH" \
+        --fps 25 \
+        --audio_sample_rate 16000
+fi
 
 if [ $? -eq 0 ]; then
     echo "H5py dataset file created successfully"
