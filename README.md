@@ -165,11 +165,18 @@ Crop videos around detected faces using the detection results from Step 1.
 #### Step 3: Motion Latent Extraction
 **Script:** `scripts/parallel_preprocess_video.sh`
 
-Extract motion latents from cropped videos and save the processed data to HDF5 files.
+This step extracts motion latents from cropped videos and saves the processed data to HDF5 files.
 
+**Prerequisites:**
+1. Prepare a text file containing video paths, where each line is the relative file path with respect to `DATASET_ROOT_DIR`
+2. Name the file following the convention: `{DATASET_NAME}_{MODE}_video_paths.txt`
+   - Example: `AmplifyMeHub_listening_video_paths.txt`, `TheSkinDeep_talking_video_paths.txt`
+
+**Usage:**
 ```bash
 bash ./scripts/parallel_preprocess_video.sh 1,2,3 {DATASET_NAME} talking 128 checkpoints/path/to/your/float.pth
 ```
+
 **Parameters:**
 - `1,2,3` - GPU IDs to use for parallel processing
 - `{DATASET_NAME}` - Dataset identifier (HDTF, RAVDESS, RealTalkListening, TheSkinDeep, PsychologyIs, AmplifyMeHub, TheWellnessTheory)

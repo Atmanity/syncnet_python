@@ -13,9 +13,9 @@ MODE=${3:-"listening"}
 BATCH_SIZE=${4:-64}
 FLOAT_PATH=${5:-"checkpoints/float.pth"}
 if [ "$MODE" == "listening" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${6:-"/home/ysuh/code/float/${DATASET_NAME}_listening_video_paths.txt"}
+    RELATIVE_VIDEO_LIST_FILE=${6:-"${DATASET_NAME}_listening_video_paths.txt"}
 elif [ "$MODE" == "talking" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${6:-"/home/ysuh/code/float/${DATASET_NAME}_talking_video_paths.txt"}
+    RELATIVE_VIDEO_LIST_FILE=${6:-"${DATASET_NAME}_talking_video_paths.txt"}
 else
     echo "Invalid mode: $MODE"
     exit 1
@@ -126,13 +126,13 @@ echo "Final output saved to: $LATENTS_PATH"
 # Create final h5py dataset file from concatenated latents
 echo "Creating h5py dataset file..."
 if [ "$DATASET_NAME" == "RealTalk" ]; then
-python tools/prepare_video-dataset-with-speaking-scores.py \
-    --root_dir "$DATASET_ROOT_DIR" \
-    --video_list_file "$RELATIVE_VIDEO_LIST_FILE" \
-    --r_s_path "$LATENTS_PATH" \
-    --h5_path "$H5_PATH" \
-    --fps 25 \
-    --audio_sample_rate 16000
+    python tools/prepare_video-dataset-with-speaking-scores.py \
+        --root_dir "$DATASET_ROOT_DIR" \
+        --video_list_file "$RELATIVE_VIDEO_LIST_FILE" \
+        --r_s_path "$LATENTS_PATH" \
+        --h5_path "$H5_PATH" \
+        --fps 25 \
+        --audio_sample_rate 16000
 else
     python tools/prepare_video-dataset.py \
         --root_dir "$DATASET_ROOT_DIR" \
