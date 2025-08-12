@@ -6,7 +6,7 @@ from .HDTF import HDTFDataset
 from .TFHP import TFHPDataset
 from .Hallo3 import Hallo3Dataset
 from .VideoDataset import (TheSkinDeepListeningDataset, TheSkinDeepListeningZeroAudioDataset, TheSkinDeepTalkingDataset,
-                            PsychologyIsListeningDataset, PsychologyIsListeningZeroAudioDataset, PsychologyIsTalkingDataset, 
+                            PsychologyIsListeningDataset, PsychologyIsListeningZeroAudioDataset, PsychologyIsTalkingDataset,
                             AmplifyMeHubListeningDataset, AmplifyMeHubListeningZeroAudioDataset, AmplifyMeHubTalkingDataset,
                             TheWellnessTheoryListeningDataset, TheWellnessTheoryListeningZeroAudioDataset, TheWellnessTheoryTalkingDataset,
                             PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset, RealTalkListeningDataset)
@@ -24,7 +24,7 @@ class CombinedDataset(BaseDataset):
             if idx < len(dataset):
                 return dataset[idx]
             idx -= len(dataset)
-        raise ValueError(f"Index out of range: {idx}")
+        raise IndexError
 
 def build_dataset(
     root_dir,
@@ -96,8 +96,8 @@ def build_dataset(
     for dataset_name in dataset_names:
         if dataset_name not in dataset_classes:
             raise ValueError(f"Invalid dataset: {dataset_name}")
-        
+
         dataset_class = dataset_classes[dataset_name]
         datasets.append(dataset_class(**common_params))
-    
+
     return CombinedDataset(datasets)
