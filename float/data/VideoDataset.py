@@ -84,6 +84,10 @@ class VideoDataset(BaseDataset):
                     continue
                 for chunk_id in f['r_s'][video_id].keys():
                     chunk_path = f"{video_id}/{chunk_id}"
+                    if f'scores/{chunk_path}' in f:
+                        if f[f'scores/{chunk_path}'][:].shape[0] != 60:
+                            print(f"Warning: Scores too short for {chunk_path} (expected 60, got {f[f'scores/{chunk_path}'][:].shape[0]})")
+                            continue
                     all_subdirs.append(chunk_path)
                 all_videos.append(f"{video_id}")
 
