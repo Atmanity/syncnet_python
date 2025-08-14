@@ -5,6 +5,7 @@ from pathlib import Path
 from loguru import logger
 import h5py
 import os
+import pandas as pd
 
 def get_video_id_from_rel_video_path(rel_video_path):
     return rel_video_path.split("/")[-1].split(".")[0]
@@ -269,6 +270,10 @@ class PsychologyIsListeningDataset(VideoDataset):
             if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths and
             "ge7P5zl5koY" not in rel_video_path #
         ]
+        ### Filter out videos with low visual quality
+        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'PsychologyIs_visual_quality.csv')['video_id'].tolist())
+        self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
+        logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
         logger.info(f"PsychologyIsListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
         super().__init__(*args, **kwargs)
 
@@ -317,6 +322,10 @@ class AmplifyMeHubListeningDataset(VideoDataset):
             for rel_video_path in self.rel_video_paths
             if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths
         ]
+        ### Filter out videos with low visual quality
+        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'AmplifyMeHub_visual_quality.csv')['video_id'].tolist())
+        self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
+        logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
         logger.info(f"AmplifyMeHubListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
         super().__init__(*args, **kwargs)
 
@@ -444,6 +453,10 @@ class RealTalkListeningDataset(VideoDataset):
         def get_video_id_from_rel_video_path_realtalk(rel_video_path):
             return rel_video_path.split("/")[0] + "_" + rel_video_path.split("/")[-1].split(".")[0]
         self.video_ids = [get_video_id_from_rel_video_path_realtalk(rel_video_path) for rel_video_path in self.rel_video_paths]
+        ### Filter out videos with low visual quality
+        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'RealTalk_visual_quality.csv')['video_id'].tolist())
+        self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
+        logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
         print(f"video_ids: {self.video_ids[:10]}")
         super().__init__(*args, **kwargs)
 

@@ -20,3 +20,4 @@ accelerate
 h5py
 insightface
 lightgbm
+pandas

@@ -97,6 +97,11 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 |-- hdf5_highres/PsychologyIs_listening_preprocessed.h5         # 2.2G (higher resolution)
 |-- hdf5_highres/AmplifyMeHub_listening_preprocessed.h5         # 2.4G (higher resolution)
 |-- hdf5_highres/TheWellnessTheory_listening_preprocessed.h5    # 318M (higher resolution)
+|-- csvs_iqa50/Hallo3_visual_quality.csv
+|-- csvs_iqa50/RealTalk_visual_quality.csv
+|-- csvs_iqa50/PsychologyIs_visual_quality.csv
+|-- csvs_iqa50/AmplifyMeHub_visual_quality.csv
+|-- csvs_iqa50/TheWellnessTheory_visual_quality.csv
 '-- 
 ```
 

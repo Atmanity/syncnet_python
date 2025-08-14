@@ -4,6 +4,7 @@ import random
 from pathlib import Path
 from loguru import logger
 import h5py
+import pandas as pd
 
 class Hallo3Dataset(BaseDataset):
     def __init__(
@@ -38,6 +39,9 @@ class Hallo3Dataset(BaseDataset):
         self.hdf5_path = Path(root_dir) / 'hallo3_preprocessed.h5'
         pseudo_label_path = Path(root_dir) / 'hallo3_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.7.csv'
         video_ids = [line.split(",")[0].strip() for line in open(pseudo_label_path, "r").readlines()[1:]]
+        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'Hallo3_visual_quality.csv')['video_id'].tolist())
+        video_ids = [video_id for video_id in video_ids if video_id in selected_video_ids]
+        logger.info(f"Selected {len(video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(video_ids) / len(selected_video_ids) * 100:.2f}%")
         self.video_ids = video_ids
         super().__init__(
             root_dir,
