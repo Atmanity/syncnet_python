@@ -41,6 +41,9 @@ pascal_to_folder_name() {
 #     DATASET_ROOT_DIR="/mnt/disk/video_data/RealTalk/cropped_highres_2.5_cropagain"
 # elif [ "$DATASET_NAME" == "Hallo3" ]; then
 #     DATASET_ROOT_DIR="/mnt/disk/video_data/Hallo3/cropped_highres"
+# elif [ "$DATASET_NAME" == "PhilHellmuth" ]; then
+#     # DATASET_ROOT_DIR="/mnt/ext-hdd/video_data/clean_influencer_data/phil_interview_2_clean/"
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/PhilHellmuth/cropped_highres"
 # else
 #     echo "Dataset $DATASET_NAME not available in A1"
 # fi
@@ -62,7 +65,7 @@ mkdir -p ./data/latents_highres
 LATENTS_PATH="./data/latents_highres/${DATASET_NAME}_latents.pth"
 
 mkdir -p ./data/hdf5_highres
-H5_PATH="./data/hdf5_highres/${DATASET_NAME}_preprocessed.h5"
+H5_PATH="./data/hdf5_highres/${DATASET_NAME}_${MODE}_preprocessed.h5"
 
 # Parse GPU list into array
 IFS=',' read -ra GPU_ARRAY <<< "$GPU_LIST"
