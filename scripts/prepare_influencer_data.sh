@@ -18,7 +18,7 @@ for influencer in "${!video_dir_list[@]}"; do
     VIDEO_DIR="${video_dir_list[$influencer]}"
     echo "Processing $influencer"
     echo "Video directory: $VIDEO_DIR"
-    echo "Video list: PhilHellmuth_talking_video_paths.txt"
+    echo "Video list: ${influencer}_talking_video_paths.txt"
     echo "Output directory: ./detections_json_$influencer"
     echo "GPU IDs: $gpu_ids"
     
@@ -37,4 +37,6 @@ for influencer in "${!video_dir_list[@]}"; do
         --lazy_json_loading
     
     bash scripts/parallel_preprocess_video.sh ${gpu_ids// /,} $influencer talking 64 checkpoints/float.pth
+
+    PYTHONPATH=./ python tools/validate_dataset.py "${influencer}Talking"
 done

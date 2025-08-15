@@ -408,20 +408,6 @@ class TheWellnessTheoryTalkingDataset(VideoDataset):
             item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
         return item
 
-class PhilHellmuthTalkingDataset(VideoDataset):
-    def __init__(self, *args, **kwargs):
-        root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'PhilHellmuth_talking_preprocessed.h5'
-        with h5py.File(self.hdf5_path, 'r') as f:
-            self.video_ids = list(f['r_s'].keys())
-        logger.info(f"PhilHellmuthTalkingDataset: {len(self.video_ids)} videos")
-        super().__init__(*args, **kwargs)
-
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['is_speaking'] = True
-        return item
-
 class PhilHellmuthListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
@@ -467,4 +453,120 @@ class RealTalkListeningDataset(VideoDataset):
         #     logger.info(f"item['speak_scores'].max(): {item['speak_scores'].max()} --> updated to speaking")
         if self.use_speaking_scores and item['speak_scores'] is None:
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
+        return item
+
+########################################################################################
+### Influencers (Talking)
+########################################################################################
+
+class PhilHellmuthTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'PhilHellmuth_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"PhilHellmuthTalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+    
+class CatherineMccordTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'CatherineMccord_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"CatherineMccordTalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+    
+class ChloeTingTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'ChloeTing_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"ChloeTingTalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+    
+class ChristiLukasiakTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'ChristiLukasiak_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"ChristiLukasiakTalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+    
+class GeorgiaHassaratiTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'GeorgiaHassarati_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"GeorgiaHassaratiTalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+    
+class JamieHessTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'JamieHess_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"JamieHessTalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+    
+class JessicaWeissTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'JessicaWeiss_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"JessicaWeissTalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        return item
+    
+class IsabelTimermanTalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'IsabelTimerman_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"IsabelTimermanTalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
         return item

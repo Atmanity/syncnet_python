@@ -9,7 +9,10 @@ from .VideoDataset import (TheSkinDeepListeningDataset, TheSkinDeepListeningZero
                             PsychologyIsListeningDataset, PsychologyIsListeningZeroAudioDataset, PsychologyIsTalkingDataset,
                             AmplifyMeHubListeningDataset, AmplifyMeHubListeningZeroAudioDataset, AmplifyMeHubTalkingDataset,
                             TheWellnessTheoryListeningDataset, TheWellnessTheoryListeningZeroAudioDataset, TheWellnessTheoryTalkingDataset,
-                            PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset, RealTalkListeningDataset)
+                            PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset, RealTalkListeningDataset,
+                            CatherineMccordTalkingDataset, ChloeTingTalkingDataset, ChristiLukasiakTalkingDataset,
+                            GeorgiaHassaratiTalkingDataset, IsabelTimermanTalkingDataset, JamieHessTalkingDataset,
+                            JessicaWeissTalkingDataset)
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
@@ -74,6 +77,13 @@ def build_dataset(
         "PhilHellmuthTalking": PhilHellmuthTalkingDataset,
         "PhilHellmuthListening": PhilHellmuthListeningDataset,
         "RealTalkListening": RealTalkListeningDataset,
+        "CatherineMccordTalking": CatherineMccordTalkingDataset,
+        "ChloeTingTalking": ChloeTingTalkingDataset,
+        "ChristiLukasiakTalking": ChristiLukasiakTalkingDataset,
+        "GeorgiaHassaratiTalking": GeorgiaHassaratiTalkingDataset,
+        "IsabelTimermanTalking": IsabelTimermanTalkingDataset,
+        "JamieHessTalking": JamieHessTalkingDataset,
+        "JessicaWeissTalking": JessicaWeissTalkingDataset,
     }
 
     if isinstance(dataset_names, str):

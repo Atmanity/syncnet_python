@@ -109,7 +109,7 @@ def main(args):
     )
     # random select 5 indicies from the dataset
     print(f"dataset length: {len(dataset)}")
-    idx_list = random.sample(range(len(dataset)), 50)
+    idx_list = random.sample(range(len(dataset)), 20)
 
     os.makedirs(args.output, exist_ok=True)
     for idx in idx_list:
@@ -152,13 +152,19 @@ if __name__ == "__main__":
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
                                'PhilHellmuthTalking', 'PhilHellmuthListening',
-                               'RealTalkListening'
+                               'RealTalkListening',
+                               'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
+                               'GeorgiaHassaratiTalking', 'IsabelTimermanTalking', 'JamieHessTalking',
+                               'JessicaWeissTalking'
                                ],
                        help='Dataset name (RAVDESS, HDTF, TFHP, Hallo3, TheSkinDeepListening, '
                             'TheSkinDeepTalking, PsychologyIsListening, PsychologyIsTalking, '
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
-                            'PhilHellmuthTalking, PhilHellmuthListening, RealTalkListening)')
+                            'PhilHellmuthTalking, PhilHellmuthListening, RealTalkListening, '
+                            'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
+                            'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
+                            'JessicaWeissTalking)')
     parser.add_argument('--window_size', type=int, default=60,
                        help='Number of frames in each sample (default: 60)')
     parser.add_argument('--split', type=str, choices=['train', 'val'], default='train',
