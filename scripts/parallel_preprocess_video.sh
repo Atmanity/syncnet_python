@@ -29,7 +29,7 @@ pascal_to_folder_name() {
     echo "$1" | sed 's/\([A-Z]\)/-\1/g' | sed 's/^-//' | tr '[:upper:]' '[:lower:]' | sed 's/-/_/g'
 }
 
-# ### A1
+### A1
 # if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" ] || [ "$DATASET_NAME" == "TheSkinDeep" ] || [ "$DATASET_NAME" == "TheWellnessTheory" ]; then
 #     DATASET_FOLDER_NAME=$(pascal_to_folder_name "$DATASET_NAME")
 #     echo "High resolution version of $DATASET_NAME is not available yet"
@@ -44,6 +44,20 @@ pascal_to_folder_name() {
 # elif [ "$DATASET_NAME" == "PhilHellmuth" ]; then
 #     # DATASET_ROOT_DIR="/mnt/ext-hdd/video_data/clean_influencer_data/phil_interview_2_clean/"
 #     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/PhilHellmuth/cropped_highres"
+# elif [ "$DATASET_NAME" == "CatherineMccord" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/CatherineMccord/cropped_highres"
+# elif [ "$DATASET_NAME" == "ChloeTing" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/ChloeTing/cropped_highres"
+# elif [ "$DATASET_NAME" == "ChristiLukasiak" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/ChristiLukasiak/cropped_highres"
+# elif [ "$DATASET_NAME" == "GeorgiaHassarati" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/GeorgiaHassarati/cropped_highres"
+# elif [ "$DATASET_NAME" == "IsabelTimerman" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/IsabelTimerman/cropped_highres"
+# elif [ "$DATASET_NAME" == "JamieHess" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/JamieHess/cropped_highres"
+# elif [ "$DATASET_NAME" == "JessicaWeiss" ]; then
+#     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/JessicaWeiss/cropped_highres"
 # else
 #     echo "Dataset $DATASET_NAME not available in A1"
 # fi
