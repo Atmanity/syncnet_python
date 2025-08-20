@@ -12,6 +12,7 @@ from generate import DataProcessor
 from generate import InferenceOptions
 from float.models.FLOAT import FLOAT
 from torchvision.utils import save_image
+from loguru import logger
 
 def save_video_with_audio(vid_tensor: torch.Tensor, video_path: str, audio_tensor: torch.Tensor, fps: float = 25.0, sampling_rate: int = 16000) -> str:
     """
@@ -80,10 +81,11 @@ def main(args):
     data_processor = DataProcessor(opt)
 
     model = FLOAT(opt)
-    state_dict = torch.load("checkpoints/float.pth")
+    state_dict = torch.load(args.lia_path)
     model.motion_autoencoder.load_state_dict({k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")})
     model.cuda()
     model.eval()
+    logger.info(f"Loaded LIA checkpoint from {args.lia_path}")
 
     s = data_processor.default_img_loader(args.ref_path)
     s = data_processor.process_img(s)
@@ -107,9 +109,10 @@ def main(args):
         window_size=args.window_size,
         split=args.split,
     )
+    logger.info(f"Loaded dataset from {args.root_dir}")
     # random select 5 indicies from the dataset
     print(f"dataset length: {len(dataset)}")
-    idx_list = random.sample(range(len(dataset)), 20)
+    idx_list = random.sample(range(len(dataset)), 50)
 
     os.makedirs(args.output, exist_ok=True)
     for idx in idx_list:
@@ -165,14 +168,16 @@ if __name__ == "__main__":
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
                             'JessicaWeissTalking)')
+    parser.add_argument('--lia_path', type=str, default="checkpoints/float.pth",
+                       help='LIA checkpoint path')
+    parser.add_argument('--output', type=str, default=None,
+                       help='Output video path (default: ./dataset_validation/)')
     parser.add_argument('--window_size', type=int, default=60,
                        help='Number of frames in each sample (default: 60)')
     parser.add_argument('--split', type=str, choices=['train', 'val'], default='train',
                        help='Dataset split to use (default: train)')
     parser.add_argument('--root_dir', type=str, default='./data',
                        help='Root directory of the dataset')
-    parser.add_argument('--output', type=str, default=None,
-                       help='Output video path (default: ./dataset_validation/)')
     parser.add_argument('--ref_path', type=str, default="./assets/sam_altman.webp",
                        help='Reference image path')
     args = parser.parse_args()
