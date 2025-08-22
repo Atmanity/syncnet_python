@@ -12,7 +12,6 @@ from float.models.wav2vec2 import Wav2VecModel
 from float.models.wav2vec2_ser import Wav2Vec2ForSpeechClassification
 
 from float.models import BaseModel
-from float.models.generator import Generator
 from float.models.FMT import FlowMatchingTransformer
 
 ######## Main Phase 2 model ########
@@ -25,7 +24,14 @@ class FLOAT(BaseModel):
         self.num_prev_frames = int(self.opt.num_prev_frames)
 
         # motion latent auto-encoder
-        self.motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
+        if opt.LIA_X:
+            from float.models.LIA_X.generator import Generator
+            self.motion_autoencoder = Generator(size = opt.input_size, motion_dim = opt.dim_m, scale=2)
+            self.motion_autoencoder.load_state_dict(torch.load(opt.lia_path, weights_only=True), strict=True)
+            logger.info(f"Rank {opt.rank}: Loaded LIA-X checkpoint from {opt.lia_path}")
+        else:
+            from float.models.generator import Generator
+            self.motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
         self.motion_autoencoder.requires_grad_(False)
 
         # condition encoders
@@ -58,20 +64,28 @@ class FLOAT(BaseModel):
             x_r_lambda: (B, 20) : motion latent
             x_r_feats: list of tensors
         """
-        x_r, _, x_r_feats = self.motion_autoencoder.enc(x, input_target=None)
-        x_r_lambda = self.motion_autoencoder.enc.fc(x_r)
+        if self.opt.LIA_X:
+            x_r, _, x_r_feats = self.motion_autoencoder.enc(x, input_target=None)
+            x_r_lambda = self.motion_autoencoder.enc.enc_r2t(x_r)
+        else:
+            x_r, _, x_r_feats = self.motion_autoencoder.enc(x, input_target=None)
+            x_r_lambda = self.motion_autoencoder.enc.fc(x_r)
         return x_r, x_r_lambda, x_r_feats
 
     @torch.no_grad()
     def encode_identity_into_motion(self, x_r: torch.Tensor) -> torch.Tensor:
         """
         Args:
-            x_r: (B, 20) : motion latent
+            x_r: (B, 512) : appearance latent
         Returns:
             r_x: (B, 512) : motion latent
         """
-        x_r_lambda = self.motion_autoencoder.enc.fc(x_r)
-        r_x = self.motion_autoencoder.dec.direction(x_r_lambda)
+        if self.opt.LIA_X:
+            x_r_lambda = self.motion_autoencoder.enc.enc_r2t(x_r)
+            r_x = self.motion_autoencoder.dec.direction(x_r_lambda)
+        else:
+            x_r_lambda = self.motion_autoencoder.enc.fc(x_r)
+            r_x = self.motion_autoencoder.dec.direction(x_r_lambda)
         return r_x
 
     @torch.no_grad()
@@ -80,7 +94,10 @@ class FLOAT(BaseModel):
         d_hat = []
         for t in range(T):
             s_r_d_t = s_r + r_d[:, t]
-            img_t, _ = self.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+            if self.opt.LIA_X:
+                img_t = self.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+            else:
+                img_t, _ = self.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
             d_hat.append(img_t)
         d_hat = torch.stack(d_hat, dim=1).squeeze()
         return {'d_hat': d_hat}
@@ -387,8 +404,8 @@ class AudioEncoder(BaseModel):
         audio_input_dim = 768 if opt.only_last_features else 12 * 768
 
         self.audio_projection = nn.Sequential(
-            nn.Linear(audio_input_dim, opt.dim_w),
-            nn.LayerNorm(opt.dim_w),
+            nn.Linear(audio_input_dim, opt.dim_a),
+            nn.LayerNorm(opt.dim_a),
             nn.SiLU()
             )
 

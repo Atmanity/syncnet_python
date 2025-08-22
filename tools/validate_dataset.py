@@ -75,14 +75,22 @@ def main(args):
     opt = InferenceOptions().parse(args=[])
     opt.rank, opt.ngpus  = 0, 1
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if args.LIA_X:
+        opt.LIA_X = True
+        opt.dim_m = 40
+        opt.dim_w = 1024
 
     print(opt)
 
     data_processor = DataProcessor(opt)
 
     model = FLOAT(opt)
-    state_dict = torch.load(args.lia_path)
-    model.motion_autoencoder.load_state_dict({k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")})
+    if opt.LIA_X:
+        # pretrained LIA weights are already loaded in FLOAT
+        pass
+    else:
+        state_dict = torch.load(args.lia_path)
+        model.motion_autoencoder.load_state_dict({k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")})
     model.cuda()
     model.eval()
     logger.info(f"Loaded LIA checkpoint from {args.lia_path}")
@@ -127,7 +135,10 @@ def main(args):
         img_recon = []
         for r_s_now in r_s:
             s_r_d_t = s_r + r_s_now.cuda()
-            img_recon_now, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+            if opt.LIA_X:
+                img_recon_now = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+            else:
+                img_recon_now, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
             img_recon.append(img_recon_now)
 
         # Concatenate all frames: result shape (T, C, H, W)
@@ -168,6 +179,8 @@ if __name__ == "__main__":
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
                             'JessicaWeissTalking)')
+    parser.add_argument('--LIA-X', action='store_true',
+                       help='Use LIA-X instead of the original FLOAT LIA')
     parser.add_argument('--lia_path', type=str, default="checkpoints/float.pth",
                        help='LIA checkpoint path')
     parser.add_argument('--output', type=str, default=None,

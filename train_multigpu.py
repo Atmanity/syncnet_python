@@ -87,12 +87,16 @@ def setup_model(opt):
     state_dict = torch.load("checkpoints/float.pth")
 
     # Load and freeze motion autoencoder
-    motion_autoencoder_state_dict = {
-        k.replace("motion_autoencoder.", ""): v 
-        for k, v in state_dict.items() 
-        if k.startswith("motion_autoencoder.")
-    }
-    model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
+    if opt.LIA_X:
+        # pretrained LIA weights are already loaded in FLOAT
+        pass
+    else:
+        motion_autoencoder_state_dict = {
+            k.replace("motion_autoencoder.", ""): v 
+            for k, v in state_dict.items() 
+            if k.startswith("motion_autoencoder.")
+        }
+        model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
     model.motion_autoencoder.requires_grad_(False)
     model.motion_autoencoder.eval()
 
@@ -386,11 +390,13 @@ def main():
     dataloader_train, dataloader_val = setup_datasets_and_dataloaders(opt, transform)
     
     # Load inference data
-    inference_path = Path(opt.root_dir) / "data_inference.pth"
-    if inference_path.is_file():
-        data_inference = torch.load(inference_path, map_location=opt.device)
-    else:
-        raise ValueError("No inference sample found. Run tools/prepare_inference_sample.py to create it.")
+    if opt.save_intermediate_video:
+        inference_path = Path(opt.root_dir) / "data_inference.pth"
+        if inference_path.is_file():
+            data_inference = torch.load(inference_path, map_location=opt.device)
+        else:
+            raise ValueError("No inference sample found. Run tools/prepare_inference_sample.py to create it. "
+                             "Or set --save-intermediate-video to False.")
 
     # Setup model
     model = setup_model(opt)
@@ -424,7 +430,8 @@ def main():
         # Save checkpoint and inference video
         if accelerator.is_main_process and (epoch % opt.save_every_n_epochs == 0 or epoch == opt.epochs - 1):
             save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir)
-            save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch)
+            if opt.save_intermediate_video:
+                save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch)
 
         # Cleanup old checkpoints
         if accelerator.is_main_process:

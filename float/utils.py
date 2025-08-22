@@ -6,10 +6,10 @@ import os
 import math
 from torch.utils.data import DataLoader
 from tqdm import tqdm
-from float.models.FLOAT import Generator
 import time
 import json
 import numpy as np
+from loguru import logger
 
 def save_video(vid_target_recon: torch.Tensor, video_path: str, audio_path: str, fps: int = 25) -> str:
     with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
@@ -55,7 +55,16 @@ class WarmupCosineScheduler:
     def get_last_lr(self):
         return [self.optimizer.param_groups[0]['lr']]
 
-def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int = 0, world_size: int = 1, float_path: str = "checkpoints/float.pth"):
+def extract_latents(
+        dataset,
+        output_path: str,
+        batch_size: int = 256,
+        rank: int = 0,
+        world_size: int = 1,
+        float_path: str = "checkpoints/float.pth",
+        LIA_X: bool = False,
+        lia_path: str = "checkpoints/lia-x.pth"
+    ):
     """
     Extract motion latents from a dataset using the FLOAT motion autoencoder.
     
@@ -67,11 +76,19 @@ def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int 
         world_size (int): Total number of GPUs
     """
     state_dict = torch.load(float_path)
-    print(f"Rank {rank}: Loaded float checkpoint from {float_path}")
+    logger.info(f"Rank {rank}: Loaded float checkpoint from {float_path}")
 
-    motion_autoencoder = Generator(size=512, style_dim=512, motion_dim=20)
-    motion_autoencoder_state_dict = {k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
-    motion_autoencoder.load_state_dict(motion_autoencoder_state_dict)
+    if LIA_X:
+        from float.models.LIA_X.generator import Generator
+        motion_autoencoder = Generator(size=512, motion_dim=40, scale=2)
+        motion_autoencoder.load_state_dict(torch.load(lia_path, weights_only=True), strict=True)
+        logger.info(f"Rank {rank}: Loaded LIA-X checkpoint from {lia_path}")
+    else:
+        from float.models.FLOAT import Generator
+        motion_autoencoder = Generator(size=512, style_dim=512, motion_dim=20)
+        motion_autoencoder_state_dict = {k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
+        motion_autoencoder.load_state_dict(motion_autoencoder_state_dict)
+        logger.info(f"Rank {rank}: Loaded FLOAT checkpoint from {float_path}")
     motion_autoencoder.cuda()
     motion_autoencoder.eval()
 
@@ -88,9 +105,9 @@ def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int 
         drop_last=False
     )
     
-    print(f"Rank {rank}: dataset size: {len(dataset)}")
-    print(f"Rank {rank}: dataloader size: {len(dataloader)}")
-    print(f"Rank {rank}: using {num_workers} workers with prefetch_factor=4")
+    logger.info(f"Rank {rank}: dataset size: {len(dataset)}")
+    logger.info(f"Rank {rank}: dataloader size: {len(dataloader)}")
+    logger.info(f"Rank {rank}: using {num_workers} workers with prefetch_factor=4")
 
     # Modify output path to include rank
     output_base, output_ext = os.path.splitext(output_path)
@@ -156,23 +173,23 @@ def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int 
                 avg_transfer = total_transfer_time / (idx + 1)
                 total_batch_time = avg_data_loading + avg_transfer + avg_gpu_processing
                 
-                print(f"Rank {rank} - Batch {idx}:")
-                print(f"  Data loading: {avg_data_loading*1000:.1f}ms ({avg_data_loading/total_batch_time*100:.1f}%)")
-                print(f"  GPU transfer: {avg_transfer*1000:.1f}ms ({avg_transfer/total_batch_time*100:.1f}%)")
-                print(f"  GPU processing: {avg_gpu_processing*1000:.1f}ms ({avg_gpu_processing/total_batch_time*100:.1f}%)")
-                print(f"  Total per batch: {total_batch_time*1000:.1f}ms")
-                print(f"  Throughput: {batch_size/total_batch_time:.1f} images/sec")
+                logger.info(f"Rank {rank} - Batch {idx}:")
+                logger.info(f"  Data loading: {avg_data_loading*1000:.1f}ms ({avg_data_loading/total_batch_time*100:.1f}%)")
+                logger.info(f"  GPU transfer: {avg_transfer*1000:.1f}ms ({avg_transfer/total_batch_time*100:.1f}%)")
+                logger.info(f"  GPU processing: {avg_gpu_processing*1000:.1f}ms ({avg_gpu_processing/total_batch_time*100:.1f}%)")
+                logger.info(f"  Total per batch: {total_batch_time*1000:.1f}ms")
+                logger.info(f"  Throughput: {batch_size/total_batch_time:.1f} images/sec")
                 
                 # GPU utilization estimate
                 gpu_busy_ratio = avg_gpu_processing / total_batch_time
-                print(f"  GPU busy ratio: {gpu_busy_ratio*100:.1f}%")
+                logger.info(f"  GPU busy ratio: {gpu_busy_ratio*100:.1f}%")
                 if gpu_busy_ratio < 0.8:
-                    print(f"  ⚠️  GPU underutilized - bottleneck in data loading!")
-                print()
+                    logger.info(f"  ⚠️  GPU underutilized - bottleneck in data loading!")
+                logger.info()
             
             # Less frequent intermediate saves to reduce I/O overhead
             if idx % save_interval == 0 and idx > 0:
-                print(f"Rank {rank}: Processed {total_num_frame} frames")
+                logger.info(f"Rank {rank}: Processed {total_num_frame} frames")
                 torch.save(torch.cat(r_s_list, dim=0), rank_output_path)
             
             # Memory management - clear cache periodically
@@ -190,19 +207,19 @@ def extract_latents(dataset, output_path: str, batch_size: int = 256, rank: int 
         avg_transfer = total_transfer_time / total_batches
         total_batch_time = avg_data_loading + avg_transfer + avg_gpu_processing
         
-        print(f"\nRank {rank} - FINAL TIMING REPORT:")
-        print(f"  Total batches: {total_batches}")
-        print(f"  Avg data loading: {avg_data_loading*1000:.1f}ms ({avg_data_loading/total_batch_time*100:.1f}%)")
-        print(f"  Avg GPU transfer: {avg_transfer*1000:.1f}ms ({avg_transfer/total_batch_time*100:.1f}%)")
-        print(f"  Avg GPU processing: {avg_gpu_processing*1000:.1f}ms ({avg_gpu_processing/total_batch_time*100:.1f}%)")
-        print(f"  Avg total per batch: {total_batch_time*1000:.1f}ms")
-        print(f"  Overall throughput: {batch_size/total_batch_time:.1f} images/sec")
-        print(f"  GPU utilization: {avg_gpu_processing/total_batch_time*100:.1f}%")
+        logger.info(f"\nRank {rank} - FINAL TIMING REPORT:")
+        logger.info(f"  Total batches: {total_batches}")
+        logger.info(f"  Avg data loading: {avg_data_loading*1000:.1f}ms ({avg_data_loading/total_batch_time*100:.1f}%)")
+        logger.info(f"  Avg GPU transfer: {avg_transfer*1000:.1f}ms ({avg_transfer/total_batch_time*100:.1f}%)")
+        logger.info(f"  Avg GPU processing: {avg_gpu_processing*1000:.1f}ms ({avg_gpu_processing/total_batch_time*100:.1f}%)")
+        logger.info(f"  Avg total per batch: {total_batch_time*1000:.1f}ms")
+        logger.info(f"  Overall throughput: {batch_size/total_batch_time:.1f} images/sec")
+        logger.info(f"  GPU utilization: {avg_gpu_processing/total_batch_time*100:.1f}%")
 
     r_s = torch.cat(r_s_list, dim=0)
-    print(f"Rank {rank}: Final tensor shape: {r_s.shape}")
+    logger.info(f"Rank {rank}: Final tensor shape: {r_s.shape}")
     torch.save(r_s, rank_output_path)
-    print(f"Rank {rank}: Saved latents to {rank_output_path}")
+    logger.info(f"Rank {rank}: Saved latents to {rank_output_path}")
 
 def read_json(json_path):
     with open(json_path, 'r') as f:

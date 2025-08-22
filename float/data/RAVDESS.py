@@ -43,7 +43,7 @@ class RAVDESSDataset(BaseDataset):
             wav2vec_model_path (str): Path to the wav2vec model
             use_speaking_scores (bool): Whether to use speaking scores (default: False)
         """
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'RAVDESS_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'RAVDESS_talking_preprocessed.h5'
         super().__init__(
             root_dir,
             window_size,

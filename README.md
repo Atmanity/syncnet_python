@@ -12,7 +12,19 @@ sh environments.sh
 pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
 pip install -r requirements.txt
 
-### 3. For detection (optional)
+### 3. For LIA-X
+conda install -y -c nvidia cuda-toolkit=11.8
+conda install -c nvidia/label/cuda-11.8.0 -y cudnn
+conda install -y -c conda-forge ninja
+
+export CUDA_HOME="$CONDA_PREFIX"
+export PATH="$CUDA_HOME/bin:$PATH"
+export CPLUS_INCLUDE_PATH=$CONDA_PREFIX/targets/x86_64-linux/include:$CPLUS_INCLUDE_PATH
+export LIBRARY_PATH=$CONDA_PREFIX/lib:$LIBRARY_PATH
+export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:$LD_LIBRARY_PATH
+conda list | grep cuda # Check this result to make sure that the cuda version matches the cuda version of torch
+
+### 4. For detection (optional)
 pip install onnxruntime-gpu==1.18.0
 
 # Install CUDA runtime
@@ -32,7 +44,8 @@ conda install -c anaconda cudnn=9.1.1.17
 
 #### 1. Download Checkpoints
 
-Download checkpoints manually from this [google-drive](https://drive.google.com/file/d/1rvWuM12cyvNvBQNCLmG4Fr2L1rpjQBF0/view?usp=sharing).
+- Download checkpoints manually from this [google-drive](https://drive.google.com/file/d/1rvWuM12cyvNvBQNCLmG4Fr2L1rpjQBF0/view?usp=sharing).
+- Download LIA-X checkpoint from [huggingface][https://huggingface.co/YaohuiW/LIA-X/tree/main]
 
 #### 2. Checkpoint Organization
 
@@ -41,6 +54,7 @@ The checkpoints should be organized as follows:
 ./checkpoints/
 ├── checkpoints_here
 ├── float.pth                                       # 🎯 main model
+├── lia-x.pt                                        # LIA-X pretrained weights
 ├── wav2vec2-base-960h/                             # 🎵 audio encoder
 │   ├── .gitattributes
 │   ├── config.json
@@ -291,9 +305,29 @@ PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py TheWellnes
 --output dataset_validation_LIA_v3/TheWellnessTheoryListening
 ```
 
+If you are using LIA-X, set `--LIA-X`, `--root-dir`, and `--output` parameters accordingly. Here's an example:
+```bash
+PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \
+--LIA-X \
+--output dataset_validation_LIA-X \
+--root_dir ./data_LIA_X
+```
+
 ### Model Tools
 
 | Tool | Description | Command |
 |------|-------------|---------|
 | **Test Reconstruction** | Test motion autoencoder reconstruction quality | `PYTHONPATH=./ python tools/test_reconstruction.py` |
-| **Prepare Inference Data** | Prepare data for intermediate visualization during training | `PYTHONPATH=./ python tools/prepare_inference_sample.py` |
+| **Prepare Inference Data** | Prepare data for intermediate visualization during training | See examples below |
+
+#### Prepare Inference Data Examples
+
+**Example 1: Original FLOAT with LIA**
+```bash
+PYTHONPATH=./ python tools/prepare_inference_sample.py
+```
+
+**Example 2: LIA-X with Custom Dimensions**
+```bash
+PYTHONPATH=./ python tools/prepare_inference_sample.py --LIA-X --dim_m 40
+```

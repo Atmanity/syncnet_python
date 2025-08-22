@@ -1,3 +1,7 @@
+# Example for the original FLOAT's LIA: PYTHONPATH=./ python tools/prepare_inference_sample.py
+# Example for LIA-X: PYTHONPATH=./ python tools/prepare_inference_sample.py --LIA-X --dim_m 40
+
+
 from generate import DataProcessor
 from generate import InferenceOptions
 from float.models.FLOAT import FLOAT
@@ -16,8 +20,12 @@ def main():
     data = data_processor.preprocess(ref_path, audio_path, no_crop=False)
 
     model = FLOAT(opt)
-    state_dict = torch.load("checkpoints/float.pth")
-    model.motion_autoencoder.load_state_dict({k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")})
+    if opt.LIA_X:
+        # pretrained LIA weights are already loaded in FLOAT
+        pass
+    else:
+        state_dict = torch.load("checkpoints/float.pth")
+        model.motion_autoencoder.load_state_dict({k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")})
     model.cuda()
     model.eval()
 
@@ -25,9 +33,14 @@ def main():
     a = data['a']
 
     with torch.no_grad():
-        s_r, _, s_r_feats = model.motion_autoencoder.enc(s, input_target=None)
-        r_s_lambda = model.motion_autoencoder.enc.fc(s_r)
-        r_s = model.motion_autoencoder.dec.direction(r_s_lambda)
+        if opt.LIA_X:
+            s_r, _, s_r_feats = model.motion_autoencoder.enc(s, input_target=None)
+            r_s_lambda = model.motion_autoencoder.enc.enc_r2t(s_r)
+            r_s = model.motion_autoencoder.dec.direction(r_s_lambda)
+        else:
+            s_r, _, s_r_feats = model.motion_autoencoder.enc(s, input_target=None)
+            r_s_lambda = model.motion_autoencoder.enc.fc(s_r)
+            r_s = model.motion_autoencoder.dec.direction(r_s_lambda)
 
     # sam altman example
     # s_r: torch.Size([1, 512]), r_s_lambda: torch.Size([1, 20]), r_s: torch.Size([1, 512]), a: torch.Size([1, 240640])
