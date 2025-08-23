@@ -295,8 +295,8 @@ If you are using LIA-X, set `--LIA-X`, `--root-dir`, and `--output` parameters a
 ```bash
 PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \
 --LIA-X \
---output dataset_validation_LIA-X \
---root_dir ./data_LIA_X
+--root_dir ./data_LIA_X \
+--output dataset_validation_LIA-X/RAVDESS
 ```
 
 ### Model Tools

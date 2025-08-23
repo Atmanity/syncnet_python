@@ -91,9 +91,9 @@ def main(args):
     else:
         state_dict = torch.load(args.lia_path)
         model.motion_autoencoder.load_state_dict({k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")})
+        logger.info(f"Loaded LIA checkpoint from {args.lia_path}")
     model.cuda()
     model.eval()
-    logger.info(f"Loaded LIA checkpoint from {args.lia_path}")
 
     s = data_processor.default_img_loader(args.ref_path)
     s = data_processor.process_img(s)
