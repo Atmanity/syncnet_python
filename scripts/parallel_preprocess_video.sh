@@ -5,6 +5,7 @@
 # Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "checkpoints/float.pth"
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RAVDESS talking 128 checkpoints/float.pth
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RealTalk listening 128 checkpoints/float.pth
+# Example: bash ./scripts/parallel_preprocess_video.sh 1 PsychologyIs listening 32 checkpoints/lia-x.pt LIA_X
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
@@ -76,11 +77,12 @@ fi
 
 # TODO: RealTalk
 
-mkdir -p ./data/latents_highres
-LATENTS_PATH="./data/latents_highres/${DATASET_NAME}_latents.pth"
 
-mkdir -p ./data/hdf5_highres
-H5_PATH="./data/hdf5_highres/${DATASET_NAME}_${MODE}_preprocessed.h5"
+mkdir -p "./data/latents_${LIA_VERSION}"
+mkdir -p "./data/hdf5_${LIA_VERSION}"
+
+LATENTS_PATH="./data/latents${LIA_VERSION}/${DATASET_NAME}_latents.pth"
+H5_PATH="./data/hdf5_${LIA_VERSION}/${DATASET_NAME}_${MODE}_preprocessed.h5"
 
 # Parse GPU list into array
 IFS=',' read -ra GPU_ARRAY <<< "$GPU_LIST"
