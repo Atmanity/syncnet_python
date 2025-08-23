@@ -78,33 +78,31 @@ The checkpoints should be organized as follows:
 
 
 ### Preparing datasets
-Copy the preprocessed dataset files to your data folder from the corresponding path:
-
-| LIA Version | Path |
-|-------------|------|
-| **Default/FLOAT's LIA** | `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/data/` |
-| **LIA_v3** | `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/data_LIA_v3/` |
-| **LIA-X** | `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/data_LIA_X/` |
+Copy the preprocessed dataset files from `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/data/` in a1 to your local data folder or make a symbolic link.
 
 #### Data Folder Structure
 ```bash
 ./data/
-|-- data_inference_{LIA_version}.pth                                  # 64M - inference data
-|-- hdf5_{LIA_version}/HDTF_talking_preprocessed.h5                   # 3.2G
-|-- hdf5_{LIA_version}/RAVDESS_talking_preprocessed.h5                # 354M
-|-- hdf5_{LIA_version}/Hallo3_talking_preprocessed.h5                 # 20.0G
-|-- hdf5_{LIA_version}/PsychologyIs_listening_preprocessed.h5         # 2.2G
-|-- hdf5_{LIA_version}/AmplifyMeHub_listening_preprocessed.h5         # 1.1G
-|-- hdf5_{LIA_version}/TheWellnessTheory_listening_preprocessed.h5    # 318M
-|-- hdf5_{LIA_version}/RealTalk_listening_preprocessed.h5             # 7.0G
-./csvs_iqa50
-|-- Hallo3_visual_quality.csv
-|-- RealTalk_visual_quality.csv
-|-- PsychologyIs_visual_quality.csv
-|-- AmplifyMeHub_visual_quality.csv
-|-- TheWellnessTheory_visual_quality.csv
-./csvs_iqa40
-'-- 
+|-- data_inference_{LIA_version}.pth 
+|-- hdf5_{LIA_version}/                                # 64M - inference data
+|   |-- HDTF_talking_preprocessed.h5                   # 3.2G
+|   |-- RAVDESS_talking_preprocessed.h5                # 354M
+|   |-- Hallo3_talking_preprocessed.h5                 # 20.0G
+|   |-- PsychologyIs_listening_preprocessed.h5         # 2.2G
+|   |-- AmplifyMeHub_listening_preprocessed.h5         # 1.1G
+|   |-- TheWellnessTheory_listening_preprocessed.h5    # 318M
+|   `-- RealTalk_listening_preprocessed.h5             # 7.0G
+|-- csvs_iqa50/
+|   |-- Hallo3_visual_quality.csv
+|   |-- RealTalk_visual_quality.csv
+|   |-- PsychologyIs_visual_quality.csv
+|   |-- AmplifyMeHub_visual_quality.csv
+|   `--  TheWellnessTheory_visual_quality.csv
+|-- csvs_iqa40/
+`-- more_than_one_speakers/
+    |-- AmplifyMeHub.txt
+    |-- PsychologyIs.txt
+    |-- TheWellnessTheory.txt
 ```
 - `LIA_version` options
   - `highres`: original LIA
