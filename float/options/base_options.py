@@ -13,6 +13,7 @@ class BaseOptions():
 		parser.add_argument('--fix_noise_seed', action='store_true')
 		parser.add_argument('--LIA-X', action='store_true')
 		parser.add_argument('--lia_path', type=str, default='./checkpoints/lia-x.pt')
+		parser.add_argument('--lia_version', type=str, default='highres')
 
 		# video
 		parser.add_argument('--input_size', type=int, default=512, help='input image size')

@@ -40,6 +40,7 @@ def build_dataset(
     fps=25,
     wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
     use_speaking_scores=False,
+    lia_version='highres'
 ):
     """
     Build a combined dataset from multiple datasets with weighted sampling.
@@ -54,6 +55,8 @@ def build_dataset(
         audio_sample_rate (int): Sample rate for audio
         fps (int): Frames per second of the video
         wav2vec_model_path (str): Path to wav2vec2 model checkpoints
+        use_speaking_scores (bool): Whether to use speaking scores
+        lia_version (str): Version of LIA to use
     """
 
     # Mapping of dataset names to their corresponding classes
@@ -90,6 +93,7 @@ def build_dataset(
         'fps': fps,
         'wav2vec_model_path': wav2vec_model_path,
         'use_speaking_scores': use_speaking_scores,
+        'lia_version': lia_version
     }
 
     datasets = []

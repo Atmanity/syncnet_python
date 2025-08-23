@@ -78,7 +78,9 @@ The checkpoints should be organized as follows:
 
 
 ### Preparing datasets
-Copy the preprocessed dataset files from `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/data/` in a1 to your local data folder or make a symbolic link.
+Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/` to your local data folder.
+If you are using a1, you can directly set the data path to the above directory:
+`ln -s /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/ data`
 
 #### Data Folder Structure
 ```bash
@@ -115,7 +117,7 @@ Copy the preprocessed dataset files from `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3697
 All datasets share the same high-level HDF5 structure:
 
 ```bash
-./data/hdf5_highres/{dataset}_preprocessed.h5
+./data/hdf5_{LIA_version}/{dataset}_{mode}_preprocessed.h5
 ├── r_s/                        # 🎯 Motion representations/latents (dataset-specific organization)
 ├── audio/                      # 🎵 Normalized audio data (same structure as r_s)
 ├── scores/                     # 🎵 Optional speak scores extracted from [TalkNet-ASD](https://github.com/TaoRuijie/TalkNet-ASD) (same structure as r_s)
@@ -261,7 +263,6 @@ If you are using your own LIA, set the `--lia_path`, `--root_dir`, and `--output
 ```bash
 PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py TheWellnessTheoryListening \
 --lia_path checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth \
---root_dir ./data_LIA_v3 \
 --output dataset_validation_LIA_v3/TheWellnessTheoryListening
 ```
 
@@ -269,7 +270,6 @@ If you are using LIA-X, set `--LIA-X`, `--root-dir`, and `--output` parameters a
 ```bash
 PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \
 --LIA-X \
---root_dir ./data_LIA_X \
 --output dataset_validation_LIA-X/RAVDESS
 ```
 
