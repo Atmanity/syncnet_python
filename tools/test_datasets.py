@@ -20,7 +20,7 @@ import h5py
 
 def test_dataset(dataset_name, lia_version):
     """Test HDTF dataset initialization"""
-    print(f"Testing {dataset_name} Dataset...")
+    print(f"Testing {dataset_name} {lia_version} Dataset...")
 
     transform = transforms.Compose([
         transforms.Resize((512, 512)),
@@ -46,10 +46,10 @@ def test_dataset(dataset_name, lia_version):
     print(f"train_dataset length: {len(train_dataset)}")
     print(f"train_dataset[{idx}]: {train_dataset[idx]}")
     print(f"r_s_shape: {train_dataset[idx]['r_s'].shape}")
-    print(f"r_s_min: {train_dataset[idx]['r_s'].min(dim=1)}")
-    print(f"r_s_max: {train_dataset[idx]['r_s'].max(dim=1)}")
-    print(f"r_s_mean: {train_dataset[idx]['r_s'].mean(dim=1)}")
-    print(f"r_s_std: {train_dataset[idx]['r_s'].std(dim=1)}")
+    print(f"r_s_min: {train_dataset[idx]['r_s'].min()}")
+    print(f"r_s_max: {train_dataset[idx]['r_s'].max()}")
+    print(f"r_s_mean: {train_dataset[idx]['r_s'].mean()}")
+    print(f"r_s_std: {train_dataset[idx]['r_s'].std()}")
     print(f"audio_max: {train_dataset[idx]['audio'].max()}")
     print(f"audio_min: {train_dataset[idx]['audio'].min()}")
     print(f"audio_mean: {train_dataset[idx]['audio'].mean()}")

@@ -66,7 +66,8 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
-        use_speaking_scores=opt.use_speaking_scores
+        use_speaking_scores=opt.use_speaking_scores,
+        lia_version=opt.lia_version
     )
     dataloader_val = DataLoader(
         dataset_val,
@@ -392,7 +393,7 @@ def main():
     
     # Load inference data
     if opt.save_intermediate_video:
-        inference_path = Path(opt.root_dir) / "data_inference.pth"
+        inference_path = Path(opt.root_dir) / f"data_inference_{opt.lia_version}.pth"
         if inference_path.is_file():
             data_inference = torch.load(inference_path, map_location=opt.device)
         else:

@@ -43,6 +43,7 @@ class BaseOptions():
 		parser.add_argument('--dim_h', type=int, default=1024, help='hidden dimension')
 		parser.add_argument('--dim_m', type=int, default=20, help='dimension of orthogonal basis')
 		parser.add_argument('--dim_e', type=int, default=7, help='emotion dimension')
+		parser.add_argument('--r_s_scale', type=float, default=1.0, help='scale of the motion latent')
 
 		# option for FMT
 		parser.add_argument('--fmt_depth', default=8, type=int)

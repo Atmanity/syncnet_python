@@ -119,6 +119,9 @@ class FLOAT(BaseModel):
                 'loss_vel': loss of velocity
         """
 
+        # Scale the motion latent to match the LIA-X's expected scale
+        r_s = r_s * self.opt.r_s_scale
+
         ### Comment out for validation
         # assert self.fmt.training
         # assert self.audio_encoder.training
@@ -218,6 +221,9 @@ class FLOAT(BaseModel):
         r_s, a = data['r_s'], data['a']
         B = a.shape[0]
 
+        # Scale the motion latent to match the LIA-X's expected scale
+        r_s = r_s * self.opt.r_s_scale
+
         # make time
         time = torch.linspace(0, 1, self.opt.nfe, device=self.opt.rank)
 
@@ -240,7 +246,8 @@ class FLOAT(BaseModel):
             prev_a = data['prev_a'].to(self.opt.rank)
             T_prev = int(prev_a.shape[-1] * self.opt.fps / self.opt.sampling_rate)
             prev_wa = self.audio_encoder.inference(prev_a.to(self.opt.rank), seq_len=T_prev)
-            sample = [prev_r_s]
+            sample = [prev_r_s] # Keep the original scale of the motion latent
+            prev_r_s = prev_r_s * self.opt.r_s_scale
         else:
             sample = []
             T_prev = 0
@@ -262,7 +269,6 @@ class FLOAT(BaseModel):
                 if T_prev > 0:
                     prev_x_t = prev_r_s[:, -self.num_prev_frames:]
                     prev_wa_t = prev_wa[:, -self.num_prev_frames:]
-                    logger.info(f"prev_x_t.shape: {prev_x_t.shape}, prev_wa_t.shape: {prev_wa_t.shape}")
                 else:
                     prev_x_t = torch.zeros(B, self.num_prev_frames, self.opt.dim_w).to(self.opt.rank)
                     prev_wa_t = torch.zeros(B, self.num_prev_frames, self.opt.dim_a).to(self.opt.rank)
@@ -295,7 +301,7 @@ class FLOAT(BaseModel):
             # solve ODE
             trajectory_t = odeint(sample_chunk, x0, time, **self.odeint_kwargs)
             sample_t = trajectory_t[-1]
-            sample.append(sample_t)
+            sample.append(sample_t / self.opt.r_s_scale) # Scale the motion latent back to the original scale
             torch.cuda.synchronize()
             print(f"{t}-th chunk inference took: {time_.time() - start_time} sec")
         sample = torch.cat(sample, dim=1)[:, :T + T_prev]
