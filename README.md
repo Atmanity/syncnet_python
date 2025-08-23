@@ -290,5 +290,5 @@ PYTHONPATH=./ python tools/prepare_inference_sample.py
 
 **Example 2: LIA-X**
 ```bash
-PYTHONPATH=./ python tools/prepare_inference_sample.py --LIA-X --dim_m 40
+PYTHONPATH=./ python tools/prepare_inference_sample.py --lia_version LIA_X --dim_m 40
 ```

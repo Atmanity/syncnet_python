@@ -11,11 +11,12 @@ GPU_LIST=${1:-"0,1,2,3"}
 DATASET_NAME=${2:-"PsychologyIs"}
 MODE=${3:-"listening"}
 BATCH_SIZE=${4:-64}
-FLOAT_PATH=${5:-"checkpoints/float.pth"}
+LIA_PATH=${5:-"checkpoints/float.pth"}
+LIA_VERSION=${6:-"highres"}
 if [ "$MODE" == "listening" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${6:-"${DATASET_NAME}_listening_video_paths.txt"}
+    RELATIVE_VIDEO_LIST_FILE=${7:-"${DATASET_NAME}_listening_video_paths.txt"}
 elif [ "$MODE" == "talking" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${6:-"${DATASET_NAME}_talking_video_paths.txt"}
+    RELATIVE_VIDEO_LIST_FILE=${7:-"${DATASET_NAME}_talking_video_paths.txt"}
 else
     echo "Invalid mode: $MODE"
     exit 1
@@ -105,7 +106,8 @@ for ((i=0; i<$NUM_GPUS; i++)); do
         --video_list_file "${RELATIVE_VIDEO_LIST_FILE}" \
         --output_path "$LATENTS_PATH" \
         --batch_size $BATCH_SIZE \
-        --float_path "$FLOAT_PATH" &
+        --lia_path "$LIA_PATH" \
+        --lia_version "$LIA_VERSION" &
 
     # Store the process ID
     pids+=($!)

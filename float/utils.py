@@ -62,8 +62,8 @@ def extract_latents(
         rank: int = 0,
         world_size: int = 1,
         float_path: str = "checkpoints/float.pth",
-        LIA_X: bool = False,
-        lia_path: str = "checkpoints/lia-x.pth"
+        lia_path: str = "checkpoints/lia-x.pt",
+        lia_version: str = "highres"
     ):
     """
     Extract motion latents from a dataset using the FLOAT motion autoencoder.
@@ -78,7 +78,7 @@ def extract_latents(
     state_dict = torch.load(float_path)
     logger.info(f"Rank {rank}: Loaded float checkpoint from {float_path}")
 
-    if LIA_X:
+    if lia_version == "LIA_X":
         from float.models.LIA_X.generator import Generator
         motion_autoencoder = Generator(size=512, motion_dim=40, scale=2)
         motion_autoencoder.load_state_dict(torch.load(lia_path, weights_only=True), strict=True)
@@ -149,7 +149,11 @@ def extract_latents(
             
             # Measure GPU processing time
             processing_start = time.time()
-            if use_amp:
+            if lia_version == "LIA_X":
+                s_r, _, _ = motion_autoencoder.enc(frames, input_target=None)
+                r_s_lambda = motion_autoencoder.enc.enc_r2t(s_r)
+                r_s = motion_autoencoder.dec.direction(r_s_lambda)
+            elif use_amp:
                 with autocast():
                     s_r, _, _ = motion_autoencoder.enc(frames, input_target=None)
                     r_s_lambda = motion_autoencoder.enc.fc(s_r)

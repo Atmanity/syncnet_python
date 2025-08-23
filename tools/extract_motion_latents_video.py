@@ -149,10 +149,19 @@ class VideoDatasetPreprocess(Dataset):
         if self.current_video_cap is not None:
             self.current_video_cap.release()
 
-def extract_latents_video(root_dir: str, video_list_file: str, output_path: str, batch_size: int = 128, rank: int = 0, world_size: int = 1, float_path: str = "checkpoints/float.pth"):
+def extract_latents_video(
+        root_dir: str,
+        video_list_file: str,
+        output_path: str,
+        batch_size: int = 128,
+        rank: int = 0,
+        world_size: int = 1,
+        lia_path: str = "checkpoints/float.pth",
+        lia_version: str = "highres"
+    ):
     """Wrapper function that creates TheSkinDeep dataset and calls the shared extract_latents function."""
     dataset = VideoDatasetPreprocess(root_dir, video_list_file, rank=rank, world_size=world_size)
-    extract_latents(dataset, output_path, batch_size, rank, world_size, float_path)
+    extract_latents(dataset, output_path, batch_size, rank, world_size, lia_path=lia_path, lia_version=lia_version)
 
 if __name__ == "__main__":
     import argparse
@@ -170,8 +179,10 @@ if __name__ == "__main__":
                         help='Current GPU rank (0-indexed)')
     parser.add_argument('--world_size', type=int, default=1,
                         help='Total number of GPUs')
-    parser.add_argument('--float_path', type=str, default="checkpoints/float.pth",
-                        help='Path to float model')
+    parser.add_argument('--lia_path', type=str, default="checkpoints/float.pth",
+                        help='Path to LIA model')
+    parser.add_argument('--lia_version', type=str, default="highres",
+                        help='Version of LIA model')
     args = parser.parse_args()
 
     extract_latents_video(
@@ -181,5 +192,6 @@ if __name__ == "__main__":
         batch_size=args.batch_size,
         rank=args.rank,
         world_size=args.world_size,
-        float_path=args.float_path,
+        lia_path=args.lia_path,
+        lia_version=args.lia_version,
     )

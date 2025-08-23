@@ -86,10 +86,10 @@ def setup_datasets_and_dataloaders(opt, transform):
 def setup_model(opt):
     """Initialize and configure the model."""
     model = FLOAT(opt)
-    state_dict = torch.load("checkpoints/float.pth")
+    state_dict = torch.load(opt.lia_path)
 
     # Load and freeze motion autoencoder
-    if opt.LIA_X:
+    if opt.lia_version == "LIA_X":
         # pretrained LIA weights are already loaded in FLOAT
         pass
     else:
@@ -99,6 +99,7 @@ def setup_model(opt):
             if k.startswith("motion_autoencoder.")
         }
         model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
+        logger.info(f"Loaded LIA weights from {opt.lia_path}")
     model.motion_autoencoder.requires_grad_(False)
     model.motion_autoencoder.eval()
 

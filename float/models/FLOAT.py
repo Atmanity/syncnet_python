@@ -24,11 +24,11 @@ class FLOAT(BaseModel):
         self.num_prev_frames = int(self.opt.num_prev_frames)
 
         # motion latent auto-encoder
-        if opt.LIA_X:
+        if opt.lia_version == "LIA_X":
             from float.models.LIA_X.generator import Generator
             self.motion_autoencoder = Generator(size = opt.input_size, motion_dim = opt.dim_m, scale=2)
-            self.motion_autoencoder.load_state_dict(torch.load(opt.lia_path, weights_only=True), strict=True)
-            logger.info(f"Rank {opt.rank}: Loaded LIA-X checkpoint from {opt.lia_path}")
+            self.motion_autoencoder.load_state_dict(torch.load("checkpoints/lia-x.pt", weights_only=True), strict=True)
+            logger.info(f"Rank {opt.rank}: Loaded LIA-X checkpoint from checkpoints/lia-x.pt")
         else:
             from float.models.generator import Generator
             self.motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
@@ -64,7 +64,7 @@ class FLOAT(BaseModel):
             x_r_lambda: (B, 20) : motion latent
             x_r_feats: list of tensors
         """
-        if self.opt.LIA_X:
+        if self.opt.lia_version == "LIA_X":
             x_r, _, x_r_feats = self.motion_autoencoder.enc(x, input_target=None)
             x_r_lambda = self.motion_autoencoder.enc.enc_r2t(x_r)
         else:
@@ -80,7 +80,7 @@ class FLOAT(BaseModel):
         Returns:
             r_x: (B, 512) : motion latent
         """
-        if self.opt.LIA_X:
+        if self.opt.lia_version == "LIA_X":
             x_r_lambda = self.motion_autoencoder.enc.enc_r2t(x_r)
             r_x = self.motion_autoencoder.dec.direction(x_r_lambda)
         else:
@@ -94,7 +94,7 @@ class FLOAT(BaseModel):
         d_hat = []
         for t in range(T):
             s_r_d_t = s_r + r_d[:, t]
-            if self.opt.LIA_X:
+            if self.opt.lia_version == "LIA_X":
                 img_t = self.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
             else:
                 img_t, _ = self.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)

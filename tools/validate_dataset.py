@@ -75,19 +75,18 @@ def main(args):
     opt = InferenceOptions().parse(args=[])
     opt.rank, opt.ngpus  = 0, 1
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    if 'LIA_X' in args.lia_version:
-        opt.LIA_X = True
+    if args.lia_version == "LIA_X":
         opt.dim_m = 40
         opt.dim_w = 1024
-    else:
-        opt.LIA_X = False
+        opt.lia_path = "checkpoints/lia-x.pt"
+        opt.lia_version = "LIA_X"
 
     print(opt)
 
     data_processor = DataProcessor(opt)
 
     model = FLOAT(opt)
-    if opt.LIA_X:
+    if args.lia_version == "LIA_X":
         # pretrained LIA weights are already loaded in FLOAT
         pass
     else:
@@ -138,7 +137,7 @@ def main(args):
         img_recon = []
         for r_s_now in r_s:
             s_r_d_t = s_r + r_s_now.cuda()
-            if opt.LIA_X:
+            if args.lia_version == "LIA_X":
                 img_recon_now = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
             else:
                 img_recon_now, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
@@ -163,7 +162,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
     parser.add_argument('dataset', type=str,
-                       choices=['RAVDESS', 'HDTF', 'TFHP', 'Hallo3',
+                       choices=['RAVDESS', 'HDTF', 'TFHP', 'Hallo3Talking',
                                'TheSkinDeepListening', 'TheSkinDeepTalking',
                                'PsychologyIsListening', 'PsychologyIsTalking',
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
@@ -174,7 +173,7 @@ if __name__ == "__main__":
                                'GeorgiaHassaratiTalking', 'IsabelTimermanTalking', 'JamieHessTalking',
                                'JessicaWeissTalking'
                                ],
-                       help='Dataset name (RAVDESS, HDTF, TFHP, Hallo3, TheSkinDeepListening, '
+                       help='Dataset name (RAVDESS, HDTF, TFHP, Hallo3Talking, TheSkinDeepListening, '
                             'TheSkinDeepTalking, PsychologyIsListening, PsychologyIsTalking, '
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
@@ -199,7 +198,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.output is None:
-        args.output = f"./dataset_validation/{args.dataset}/{args.split}"
+        args.output = f"./dataset_validation_{args.lia_version}/{args.dataset}/{args.split}"
         os.makedirs(args.output, exist_ok=True)
 
     main(args)
