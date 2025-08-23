@@ -61,8 +61,7 @@ def extract_latents(
         batch_size: int = 256,
         rank: int = 0,
         world_size: int = 1,
-        float_path: str = "checkpoints/float.pth",
-        lia_path: str = "checkpoints/lia-x.pt",
+        lia_path: str = "checkpoints/float.pth",
         lia_version: str = "highres"
     ):
     """
@@ -75,20 +74,19 @@ def extract_latents(
         rank (int): Current GPU rank (0-indexed)
         world_size (int): Total number of GPUs
     """
-    state_dict = torch.load(float_path)
-    logger.info(f"Rank {rank}: Loaded float checkpoint from {float_path}")
 
     if lia_version == "LIA_X":
         from float.models.LIA_X.generator import Generator
         motion_autoencoder = Generator(size=512, motion_dim=40, scale=2)
-        motion_autoencoder.load_state_dict(torch.load(lia_path, weights_only=True), strict=True)
-        logger.info(f"Rank {rank}: Loaded LIA-X checkpoint from {lia_path}")
+        motion_autoencoder.load_state_dict(torch.load("./checkpoints/lia-x.pt", weights_only=True), strict=True)
+        logger.info(f"Rank {rank}: Loaded LIA-X checkpoint from ./checkpoints/lia-x.pt")
     else:
         from float.models.FLOAT import Generator
+        state_dict = torch.load(lia_path)
         motion_autoencoder = Generator(size=512, style_dim=512, motion_dim=20)
         motion_autoencoder_state_dict = {k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
         motion_autoencoder.load_state_dict(motion_autoencoder_state_dict)
-        logger.info(f"Rank {rank}: Loaded FLOAT checkpoint from {float_path}")
+        logger.info(f"Rank {rank}: Loaded LIA checkpoint from {lia_path}")
     motion_autoencoder.cuda()
     motion_autoencoder.eval()
 
