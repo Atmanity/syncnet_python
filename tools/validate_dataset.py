@@ -75,10 +75,12 @@ def main(args):
     opt = InferenceOptions().parse(args=[])
     opt.rank, opt.ngpus  = 0, 1
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    if args.LIA_X:
+    if 'LIA_X' in args.lia_version:
         opt.LIA_X = True
         opt.dim_m = 40
         opt.dim_w = 1024
+    else:
+        opt.LIA_X = False
 
     print(opt)
 
@@ -116,6 +118,7 @@ def main(args):
         transform=transform,
         window_size=args.window_size,
         split=args.split,
+        lia_version=args.lia_version,
     )
     logger.info(f"Loaded dataset from {args.root_dir}")
     # random select 5 indicies from the dataset
@@ -179,8 +182,8 @@ if __name__ == "__main__":
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
                             'JessicaWeissTalking)')
-    parser.add_argument('--LIA-X', action='store_true',
-                       help='Use LIA-X instead of the original FLOAT LIA')
+    parser.add_argument('--lia_version', type=str, default='highres',
+                       help='LIA version (default: highres)')
     parser.add_argument('--lia_path', type=str, default="checkpoints/float.pth",
                        help='LIA checkpoint path')
     parser.add_argument('--output', type=str, default=None,

@@ -259,17 +259,18 @@ PYTHONPATH=./ python tools/validate_dataset.py TheWellnessTheoryListening
 PYTHONPATH=./ python tools/validate_dataset.py TheWellnessTheoryTalking
 ```
 
-If you are using your own LIA, set the `--lia_path`, `--root_dir`, and `--output` parameters accordingly. Here's an example: 
+If you are using your own LIA or LIA-X, set the `--lia_path`, `--lia_version` and `--output` parameters accordingly. Here's an example: 
 ```bash
 PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py TheWellnessTheoryListening \
+--lia_version LIA_v3 \
 --lia_path checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth \
 --output dataset_validation_LIA_v3/TheWellnessTheoryListening
 ```
 
-If you are using LIA-X, set `--LIA-X`, `--root-dir`, and `--output` parameters accordingly. Here's an example:
+Example for LIA-X:
 ```bash
 PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \
---LIA-X \
+--lia_version LIA_X \
 --output dataset_validation_LIA-X/RAVDESS
 ```
 

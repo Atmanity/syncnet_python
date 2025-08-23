@@ -18,7 +18,7 @@ import torch
 from tqdm import tqdm
 import h5py
 
-def test_dataset(dataset_name):
+def test_dataset(dataset_name, lia_version):
     """Test HDTF dataset initialization"""
     print(f"Testing {dataset_name} Dataset...")
 
@@ -39,12 +39,17 @@ def test_dataset(dataset_name):
         fps=25,
         split='train',
         use_speaking_scores=True,
+        lia_version=lia_version
     )
     idx = -1
     print(f"✓ {dataset_name} dataset initialization successful")
     print(f"train_dataset length: {len(train_dataset)}")
     print(f"train_dataset[{idx}]: {train_dataset[idx]}")
     print(f"r_s_shape: {train_dataset[idx]['r_s'].shape}")
+    print(f"r_s_min: {train_dataset[idx]['r_s'].min(dim=1)}")
+    print(f"r_s_max: {train_dataset[idx]['r_s'].max(dim=1)}")
+    print(f"r_s_mean: {train_dataset[idx]['r_s'].mean(dim=1)}")
+    print(f"r_s_std: {train_dataset[idx]['r_s'].std(dim=1)}")
     print(f"audio_max: {train_dataset[idx]['audio'].max()}")
     print(f"audio_min: {train_dataset[idx]['audio'].min()}")
     print(f"audio_mean: {train_dataset[idx]['audio'].mean()}")
@@ -54,22 +59,23 @@ if __name__ == "__main__":
     print("Testing dataset implementations...")
     print("=" * 50)
 
-    for dataset_name in [
-        "RAVDESS",
-        "HDTF",
-        "Hallo3",
-        "TFHP",
-        "TheSkinDeepListening",
-        "TheSkinDeepTalking",
-        "PsychologyIsListening",
-        "PsychologyIsTalking",
-        "AmplifyMeHubListening",
-        "AmplifyMeHubTalking",
-        "TheWellnessTheoryListening",
-        "TheWellnessTheoryTalking",
-        "RealTalkListening",
+    for dataset_name, lia_version in [
+        ("RAVDESS", "highres"),
+        ("HDTF", "highres"),
+        ("PsychologyIsListening", "highres"),
+        ("AmplifyMeHubListening", "highres"),
+        ("TheWellnessTheoryListening", "highres"),
+        ("RealTalkListening", "highres"),
+        ("RAVDESS", "LIA_v3"),
+        ("HDTF", "LIA_v3"),
+        ("Hallo3Talking", "LIA_v3"),
+        ("PsychologyIsListening", "LIA_v3"),
+        ("AmplifyMeHubListening", "LIA_v3"),
+        ("RealTalkListening", "LIA_v3"),
+        ("RAVDESS", "LIA_X"),
+        ("HDTF", "LIA_X"),
     ]:
-        test_dataset(dataset_name)
+        test_dataset(dataset_name, lia_version)
         print()
     
     print()
