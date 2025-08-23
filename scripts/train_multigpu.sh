@@ -1,21 +1,23 @@
 #!/bin/bash
 
 # Training configuration
-gpus=0,1 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
+gpus=3,4 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
 epoch=300
-batch_size=128 # batch_size per GPU (total effective batch_size = batch_size * num_gpus)
+batch_size=64 # batch_size per GPU (total effective batch_size = batch_size * num_gpus)
 datasets="HDTF RAVDESS" #"HDTF RAVDESS" # "TheSkinDeep"
-lr=1e-3
+lr=5e-4
 gc=1.0 # gradient clipping
-dim_w=512 # 1024 for LIA-X
-dim_m=20  # 40 for LIA-X
+dim_w=1024 # 1024 for LIA-X
+dim_m=40  # 40 for LIA-X
+lia_version='LIA_X' #'highres'
 data_root_dir="./data/"
-# data_root_dir="./data_LIA_X/"
+r_s_scale=10.0
 num_processes=$(echo $gpus | tr ',' '\n' | wc -l)
 
 datasets_str=$(echo $datasets | tr ' ' '_')
 total_batch_size=$((batch_size * num_processes))
-exp_name="epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${datasets_str}"
+# exp_name="debug"
+exp_name="LIAX002_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_rsscale_${r_s_scale}_${datasets_str}"
 
 netstat -tulpn | grep 29500
 
@@ -43,10 +45,12 @@ if [ $num_processes -eq 1 ]; then
         --root_dir $data_root_dir \
         --exp_name $exp_name \
         --lia_path "./checkpoints/lia-x.pt" \
+        --lia_version $lia_version \
         --dim_w $dim_w \
         --dim_m $dim_m \
-        --save_intermediate_video \
-        # --LIA-X
+        --r_s_scale $r_s_scale \
+        --LIA-X \
+        --save_intermediate_video
 else
     accelerate launch \
         --num_processes $num_processes \
@@ -63,8 +67,10 @@ else
         --root_dir $data_root_dir \
         --exp_name $exp_name \
         --lia_path "./checkpoints/lia-x.pt" \
+        --lia_version $lia_version \
         --dim_w $dim_w \
         --dim_m $dim_m \
-        --save_intermediate_video \
-        # --LIA-X
+        --r_s_scale $r_s_scale \
+        --LIA-X \
+        --save_intermediate_video
 fi
