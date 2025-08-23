@@ -109,19 +109,6 @@ Copy the preprocessed dataset files from `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3697
   - `LIA_v3`: LIA finetuned from the orignal LIA using HDTF, RAVDESS, Hallo3, VFHQ, RealTalkListening, PsychologyIsListening, AmplifyMeHubListening
   - `LIA_X`: [LIA-X](https://huggingface.co/YaohuiW/LIA-X)
 
-#### Dataset Sizes
-| Dataset | File Size | Description |
-|---------|-----------|-------------|
-| **Hallo3** | 20G | Hallo3 dataset |
-| **HDTF** | 3.2G | High-Definition Talking Face dataset (higher resolution) |
-| **RAVDESS** | 354 | Ryerson Audio-Visual Database of Emotional Speech and Song (higher resolution) |
-| **TheSkinDeepListening** | 4.0G | The Skin Deep conversation dataset (listening-only, higher resolution) |
-| **TheSkinDeepTalking** | 5.6G | The Skin Deep conversation dataset (talking-only) |
-| **PsychologyIsListening** | 2.2G | Psychology Is conversation dataset (listening-only, higher resolution) |
-| **AmplifyMeHubListening** | 1.1G | AmplifyMe Hub conversation dataset (listening-only, higher resolution) |
-| **TheWellnessTheoryListening** | 318M | The Wellness Theory conversation dataset (listening-only, higher resolution) |
-| **RealTalkListening** | 7.0G | Real Talk conversation dataset (listening-only) |
-
 #### The hdf5 file structure
 
 **Common Structure:**
@@ -147,7 +134,6 @@ All datasets share the same high-level HDF5 structure:
 | **Psychology Is** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
 | **AmplifyMe Hub** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
 | **The Wellness Theory** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
-| **TFHP** | Nested (video → subdir → chunks) | `video_id1/subdir_1/chunk_000` <br> `video_id1/subdir_1/chunk_001` |
 | **Hallo3** | Flat | `sample_id_1` <br> `sample_id_2` |
 
 ### Notes
@@ -191,21 +177,6 @@ bash ./scripts/parallel_preprocess_video.sh 1,2,3 {DATASET_NAME} talking 128 che
 - `talking` - Processing mode (talking/listening)
 - `128` - Batch size for processing
 - `checkpoints/path/to/your/float.pth` - Path to FLOAT model checkpoint
-
-
-#### Step 4: LIA-Friendly Filtering (Optional)
-**Script:** `tools/filter_LIA_friendly_only.py`
-
-Filter for LIA-friendly samples and generate a CSV file with clean video IDs.
-
-**Prerequisites:**
-- Update the script to include only necessary datasets (modify line 201 in `tools/filter_LIA_friendly_only.py`)
-- Define appropriate dataset classes before running
-- Ensure you have the classifier files:
-  - `hallo3_labler_train_ratio_0.9_val_ratio_0.1.npy`
-  - `hallo3_labler_scaler_stats_train_ratio_0.9_val_ratio_0.1.npz`
-  
-**Classifier Location:** Available at `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/filtering_tools/` on a1 server.
 
 ## Training
 
@@ -316,7 +287,7 @@ PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \
 PYTHONPATH=./ python tools/prepare_inference_sample.py
 ```
 
-**Example 2: LIA-X with Custom Dimensions**
+**Example 2: LIA-X**
 ```bash
 PYTHONPATH=./ python tools/prepare_inference_sample.py --LIA-X --dim_m 40
 ```
