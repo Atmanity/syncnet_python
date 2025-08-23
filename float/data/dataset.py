@@ -3,13 +3,13 @@ from pathlib import Path
 from .base import BaseDataset
 from .RAVDESS import RAVDESSDataset
 from .HDTF import HDTFDataset
-from .TFHP import TFHPDataset
-from .Hallo3 import Hallo3Dataset
-from .VideoDataset import (TheSkinDeepListeningDataset, TheSkinDeepListeningZeroAudioDataset, TheSkinDeepTalkingDataset,
-                            PsychologyIsListeningDataset, PsychologyIsListeningZeroAudioDataset, PsychologyIsTalkingDataset,
-                            AmplifyMeHubListeningDataset, AmplifyMeHubListeningZeroAudioDataset, AmplifyMeHubTalkingDataset,
-                            TheWellnessTheoryListeningDataset, TheWellnessTheoryListeningZeroAudioDataset, TheWellnessTheoryTalkingDataset,
-                            PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset, RealTalkListeningDataset,
+from .VideoDataset import (
+                            Hallo3TalkingDataset,
+                            PsychologyIsListeningDataset,
+                            AmplifyMeHubListeningDataset,
+                            TheWellnessTheoryListeningDataset,
+                            RealTalkListeningDataset,
+                            PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset,
                             CatherineMccordTalkingDataset, ChloeTingTalkingDataset, ChristiLukasiakTalkingDataset,
                             GeorgiaHassaratiTalkingDataset, IsabelTimermanTalkingDataset, JamieHessTalkingDataset,
                             JessicaWeissTalkingDataset)
@@ -60,20 +60,10 @@ def build_dataset(
     dataset_classes = {
         "RAVDESS": RAVDESSDataset,
         "HDTF": HDTFDataset,
-        "TFHP": TFHPDataset,
-        "Hallo3": Hallo3Dataset,
-        "TheSkinDeepListening": TheSkinDeepListeningDataset,
-        "TheSkinDeepListeningZeroAudio": TheSkinDeepListeningZeroAudioDataset,
-        "TheSkinDeepTalking": TheSkinDeepTalkingDataset,
+        "Hallo3Talking": Hallo3TalkingDataset,
         "PsychologyIsListening": PsychologyIsListeningDataset,
-        "PsychologyIsListeningZeroAudio": PsychologyIsListeningZeroAudioDataset,
-        "PsychologyIsTalking": PsychologyIsTalkingDataset,
         "AmplifyMeHubListening": AmplifyMeHubListeningDataset,
-        "AmplifyMeHubListeningZeroAudio": AmplifyMeHubListeningZeroAudioDataset,
-        "AmplifyMeHubTalking": AmplifyMeHubTalkingDataset,
         "TheWellnessTheoryListening": TheWellnessTheoryListeningDataset,
-        "TheWellnessTheoryListeningZeroAudio": TheWellnessTheoryListeningZeroAudioDataset,
-        "TheWellnessTheoryTalking": TheWellnessTheoryTalkingDataset,
         "PhilHellmuthTalking": PhilHellmuthTalkingDataset,
         "PhilHellmuthListening": PhilHellmuthListeningDataset,
         "RealTalkListening": RealTalkListeningDataset,

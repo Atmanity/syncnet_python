@@ -27,6 +27,7 @@ class VideoDataset(BaseDataset):
         random_seed=42,  # For reproducible splits
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
         use_speaking_scores=False,
+        lia_version='highres',
     ):
         """
         Args:
@@ -40,6 +41,8 @@ class VideoDataset(BaseDataset):
             train_ratio (float): Ratio of data to use for training (default: 0.9)
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to the wav2vec model
+            use_speaking_scores (bool): Whether to use speaking scores (default: False)
+            lia_version (str): Version of LIA (default: 'highres')
         """
         super().__init__(
             root_dir,
@@ -53,6 +56,7 @@ class VideoDataset(BaseDataset):
             random_seed,
             wav2vec_model_path,
             use_speaking_scores,
+            lia_version=lia_version,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
 
@@ -204,48 +208,12 @@ class VideoDataset(BaseDataset):
         return {}
 
 
-class TheSkinDeepListeningDataset(VideoDataset):
+class Hallo3TalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        # self.hdf5_path = Path(root_dir) / 'the-skin-deep_listening_preprocessed.h5'
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'TheSkinDeep_listening_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'TheSkinDeep_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~30%
-        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'the-skin-deep_more_than_one.txt')
-        self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [
-            get_video_id_from_rel_video_path(rel_video_path)
-            for rel_video_path in self.rel_video_paths
-            if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths
-        ]
-        logger.info(f"len(more_than_one_person_paths): {len(list(self.more_than_one_person_paths))}")
-        logger.info(f"more_than_one_person_paths: {list(self.more_than_one_person_paths)[:10]}")
-        logger.info(f"rel_video_paths: {self.rel_video_paths[:10]}")
-        logger.info(f"TheSkinDeepListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
-        super().__init__(*args, **kwargs)
-
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['is_speaking'] = False
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
-class TheSkinDeepListeningZeroAudioDataset(TheSkinDeepListeningDataset):
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['audio'] = torch.zeros_like(item['audio'])
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
-class TheSkinDeepTalkingDataset(VideoDataset):
-    def __init__(self, *args, **kwargs):
-        root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'the-skin-deep_talking_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'TheSkinDeep_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'Hallo3_talking_preprocessed.h5'
+        self.video_ids = sorted(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'Hallo3_visual_quality.csv')['video_id'].tolist())
+        logger.info(f"Hallo3TalkingDataset: {len(self.video_ids)} videos")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -254,27 +222,69 @@ class TheSkinDeepTalkingDataset(VideoDataset):
         if self.use_speaking_scores and item['speak_scores'] is None:
             item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
         return item
+
+# class TheSkinDeepListeningDataset(VideoDataset):
+#     def __init__(self, *args, **kwargs):
+#         root_dir = kwargs.get("root_dir")
+#         self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'TheSkinDeep_listening_preprocessed.h5'
+#         self.pseudo_label_path = Path(root_dir) / 'TheSkinDeep_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~30%
+#         self.more_than_one_person_paths = read_lines(Path(root_dir) / 'the-skin-deep_more_than_one.txt')
+#         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
+#         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+#         self.video_ids = [
+#             get_video_id_from_rel_video_path(rel_video_path)
+#             for rel_video_path in self.rel_video_paths
+#             if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths
+#         ]
+#         logger.info(f"len(more_than_one_person_paths): {len(list(self.more_than_one_person_paths))}")
+#         logger.info(f"more_than_one_person_paths: {list(self.more_than_one_person_paths)[:10]}")
+#         logger.info(f"rel_video_paths: {self.rel_video_paths[:10]}")
+#         logger.info(f"TheSkinDeepListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
+#         super().__init__(*args, **kwargs)
+
+#     def __getitem__(self, index):
+#         item = super().__getitem__(index)
+#         item['is_speaking'] = False
+#         if self.use_speaking_scores and item['speak_scores'] is None:
+#             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
+#         return item
+
+# class TheSkinDeepTalkingDataset(VideoDataset):
+#     def __init__(self, *args, **kwargs):
+#         root_dir = kwargs.get("root_dir")
+#         self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'TheSkinDeep_talking_preprocessed.h5'
+#         self.pseudo_label_path = Path(root_dir) / 'TheSkinDeep_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
+#         self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+#         self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
+#         super().__init__(*args, **kwargs)
+
+#     def __getitem__(self, index):
+#         item = super().__getitem__(index)
+#         item['is_speaking'] = True
+#         if self.use_speaking_scores and item['speak_scores'] is None:
+#             item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
+#         return item
 
 class PsychologyIsListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
         # self.hdf5_path = Path(root_dir) / 'psychology-is_listening_preprocessed.h5'
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'PsychologyIs_listening_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'PsychologyIs_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~37%
-        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'psychology-is_more_than_one.txt')
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'PsychologyIs_listening_preprocessed.h5'
+        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'more_than_one_speakers' / 'PsychologyIs.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"PsychologyIsListeningDataset: {len(self.video_ids)} videos")
         self.video_ids = [
-            get_video_id_from_rel_video_path(rel_video_path)
-            for rel_video_path in self.rel_video_paths
-            if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths and
-            "ge7P5zl5koY" not in rel_video_path #
+            video_id for video_id in self.video_ids
+            if video_id not in self.more_than_one_person_paths and
+            "ge7P5zl5koY" not in video_id #
         ]
+        logger.info(f"PsychologyIsListeningDataset: {len(self.video_ids)} videos after filtering")
         ### Filter out videos with low visual quality
-        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'PsychologyIs_visual_quality.csv')['video_id'].tolist())
+        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa40' / 'PsychologyIs_visual_quality.csv')['video_id'].tolist())
         self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
         logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
-        logger.info(f"PsychologyIsListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -282,51 +292,26 @@ class PsychologyIsListeningDataset(VideoDataset):
         item['is_speaking'] = False
         if self.use_speaking_scores and item['speak_scores'] is None:
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
-class PsychologyIsListeningZeroAudioDataset(PsychologyIsListeningDataset):
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['audio'] = torch.zeros_like(item['audio'])
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
-class PsychologyIsTalkingDataset(VideoDataset):
-    def __init__(self, *args, **kwargs):
-        root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'psychology-is_talking_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'PsychologyIs_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
-        super().__init__(*args, **kwargs)
-
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['is_speaking'] = True
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
         return item
 
 class AmplifyMeHubListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        # self.hdf5_path = Path(root_dir) / 'amplify-me-hub_listening_preprocessed.h5'
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'AmplifyMeHub_listening_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'AmplifyMeHub_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~66%
-        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'amplify-me-hub_more_than_one.txt')
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'AmplifyMeHub_listening_preprocessed.h5'
+        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'more_than_one_speakers' / 'AmplifyMeHub.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"AmplifyMeHubListeningDataset: {len(self.video_ids)} videos")
         self.video_ids = [
-            get_video_id_from_rel_video_path(rel_video_path)
-            for rel_video_path in self.rel_video_paths
-            if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths
+            video_id for video_id in self.video_ids
+            if video_id not in self.more_than_one_person_paths
         ]
+        logger.info(f"AmplifyMeHubListeningDataset: {len(self.video_ids)} videos after filtering")
         ### Filter out videos with low visual quality
-        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'AmplifyMeHub_visual_quality.csv')['video_id'].tolist())
+        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa40' / 'AmplifyMeHub_visual_quality.csv')['video_id'].tolist())
         self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
         logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
-        logger.info(f"AmplifyMeHubListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -334,47 +319,26 @@ class AmplifyMeHubListeningDataset(VideoDataset):
         item['is_speaking'] = False
         if self.use_speaking_scores and item['speak_scores'] is None:
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
-class AmplifyMeHubListeningZeroAudioDataset(AmplifyMeHubListeningDataset):
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['audio'] = torch.zeros_like(item['audio'])
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
-class AmplifyMeHubTalkingDataset(VideoDataset):
-    def __init__(self, *args, **kwargs):
-        root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'amplify-me-hub_talking_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'AmplifyMeHub_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv' # ~66%
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
-        super().__init__(*args, **kwargs)
-
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['is_speaking'] = True
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
         return item
 
 class TheWellnessTheoryListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        # self.hdf5_path = Path(root_dir) / 'the-wellness-theory_listening_preprocessed.h5'
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'TheWellnessTheory_listening_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'TheWellnessTheory_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
-        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'the-wellness-theory_more_than_one.txt')
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'TheWellnessTheory_listening_preprocessed.h5'
+        self.more_than_one_person_paths = read_lines(Path(root_dir) / 'more_than_one_speakers' / 'TheWellnessTheory.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"TheWellnessTheoryListeningDataset: {len(self.video_ids)} videos")
         self.video_ids = [
-            get_video_id_from_rel_video_path(rel_video_path)
-            for rel_video_path in self.rel_video_paths
-            if os.path.basename(rel_video_path).split(".")[0] not in self.more_than_one_person_paths
+            video_id for video_id in self.video_ids
+            if video_id not in self.more_than_one_person_paths
         ]
-        logger.info(f"TheWellnessTheoryListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
+        logger.info(f"TheWellnessTheoryListeningDataset: {len(self.video_ids)} videos after filtering")
+        ### Filter out videos with low visual quality
+        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa40' / 'TheWellnessTheory_visual_quality.csv')['video_id'].tolist())
+        self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
+        logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -382,30 +346,6 @@ class TheWellnessTheoryListeningDataset(VideoDataset):
         item['is_speaking'] = False
         if self.use_speaking_scores and item['speak_scores'] is None:
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
-class TheWellnessTheoryListeningZeroAudioDataset(TheWellnessTheoryListeningDataset):
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['audio'] = torch.zeros_like(item['audio'])
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
-class TheWellnessTheoryTalkingDataset(VideoDataset):
-    def __init__(self, *args, **kwargs):
-        root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'the-wellness-theory_talking_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'TheWellnessTheory_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
-        super().__init__(*args, **kwargs)
-
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['is_speaking'] = True
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
         return item
 
 class PhilHellmuthListeningDataset(VideoDataset):
@@ -428,18 +368,12 @@ class PhilHellmuthListeningDataset(VideoDataset):
 class RealTalkListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        # self.hdf5_path = Path(root_dir) / 'real-talk_listening_preprocessed.h5'
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'RealTalk_listening_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'RealTalk_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
-        if self.pseudo_label_path is not None:
-            self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        else:
-            self.rel_video_paths = [line.strip() for line in open('RealTalk_listening_video_paths.txt', "r").readlines()]
-        def get_video_id_from_rel_video_path_realtalk(rel_video_path):
-            return rel_video_path.split("/")[0] + "_" + rel_video_path.split("/")[-1].split(".")[0]
-        self.video_ids = [get_video_id_from_rel_video_path_realtalk(rel_video_path) for rel_video_path in self.rel_video_paths]
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'RealTalk_listening_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
         ### Filter out videos with low visual quality
-        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'RealTalk_visual_quality.csv')['video_id'].tolist())
+        selected_video_ids = pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'RealTalk_visual_quality.csv')['video_id'].tolist()
+        selected_video_ids = set([video_id.split("/")[0] + "_" + video_id.split("/")[-1].split(".")[0] for video_id in selected_video_ids])
         self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
         logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
         print(f"video_ids: {self.video_ids[:10]}")
@@ -448,10 +382,8 @@ class RealTalkListeningDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
-        # if item['speak_scores'].max() > 1.0:
-        #     item['is_speaking'] = True
-        #     logger.info(f"item['speak_scores'].max(): {item['speak_scores'].max()} --> updated to speaking")
         if self.use_speaking_scores and item['speak_scores'] is None:
+            logger.info(f"speak_scores is None for RealTalkListening {index}!!!!")
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
         return item
 
@@ -462,7 +394,7 @@ class RealTalkListeningDataset(VideoDataset):
 class PhilHellmuthTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'PhilHellmuth_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'PhilHellmuth_talking_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"PhilHellmuthTalkingDataset: {len(self.video_ids)} videos")
@@ -472,11 +404,11 @@ class PhilHellmuthTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         return item
-    
+
 class CatherineMccordTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'CatherineMccord_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'CatherineMccord_talking_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"CatherineMccordTalkingDataset: {len(self.video_ids)} videos")
@@ -486,11 +418,11 @@ class CatherineMccordTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         return item
-    
+
 class ChloeTingTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'ChloeTing_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'ChloeTing_talking_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"ChloeTingTalkingDataset: {len(self.video_ids)} videos")
@@ -500,11 +432,11 @@ class ChloeTingTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         return item
-    
+
 class ChristiLukasiakTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'ChristiLukasiak_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'ChristiLukasiak_talking_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"ChristiLukasiakTalkingDataset: {len(self.video_ids)} videos")
@@ -514,11 +446,11 @@ class ChristiLukasiakTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         return item
-    
+
 class GeorgiaHassaratiTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'GeorgiaHassarati_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'GeorgiaHassarati_talking_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"GeorgiaHassaratiTalkingDataset: {len(self.video_ids)} videos")
@@ -528,11 +460,11 @@ class GeorgiaHassaratiTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         return item
-    
+
 class JamieHessTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'JamieHess_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'JamieHess_talking_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"JamieHessTalkingDataset: {len(self.video_ids)} videos")
@@ -542,11 +474,11 @@ class JamieHessTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         return item
-    
+
 class JessicaWeissTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'JessicaWeiss_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'JessicaWeiss_talking_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"JessicaWeissTalkingDataset: {len(self.video_ids)} videos")
@@ -556,11 +488,11 @@ class JessicaWeissTalkingDataset(VideoDataset):
         item = super().__getitem__(index)
         item['is_speaking'] = True
         return item
-    
+
 class IsabelTimermanTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'IsabelTimerman_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{self.lia_version}' / 'IsabelTimerman_talking_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"IsabelTimermanTalkingDataset: {len(self.video_ids)} videos")

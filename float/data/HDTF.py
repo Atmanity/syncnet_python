@@ -18,6 +18,7 @@ class HDTFDataset(BaseDataset):
         random_seed=42,
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
         use_speaking_scores=False,
+        lia_version='highres',
     ):
         """
         Args:
@@ -32,8 +33,9 @@ class HDTFDataset(BaseDataset):
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to the wav2vec model
             use_speaking_scores (bool): Whether to use speaking scores (default: False)
+            lia_version (str): Version of LIA (default: 'highres')
         """
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'HDTF_talking_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{lia_version}' / 'HDTF_talking_preprocessed.h5'
         super().__init__(
             root_dir,
             window_size,

@@ -45,7 +45,7 @@ conda install -c anaconda cudnn=9.1.1.17
 #### 1. Download Checkpoints
 
 - Download checkpoints manually from this [google-drive](https://drive.google.com/file/d/1rvWuM12cyvNvBQNCLmG4Fr2L1rpjQBF0/view?usp=sharing).
-- Download LIA-X checkpoint from [huggingface][https://huggingface.co/YaohuiW/LIA-X/tree/main]
+- Download LIA-X checkpoint from [huggingface](https://huggingface.co/YaohuiW/LIA-X/tree/main)
 
 #### 2. Checkpoint Organization
 
@@ -82,40 +82,45 @@ Copy the preprocessed dataset files to your data folder from the corresponding p
 
 | LIA Version | Path |
 |-------------|------|
-| **Default/FLOAT's LIA** | `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/` |
-| **LIA_v3** | `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/ysuh/exps/float/data_LIA_v3` |
-| **LIA-X** | `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/ysuh/exps/float/data_LIA_X/` |
+| **Default/FLOAT's LIA** | `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/data/` |
+| **LIA_v3** | `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/data_LIA_v3/` |
+| **LIA-X** | `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/data_LIA_X/` |
 
 #### Data Folder Structure
 ```bash
 ./data/
-|-- data_inference.pth                      # 64M - inference data
-|-- hdf5_highres/HDTF_talk_preprocessed.h5                           # 3.2G (higher resolution)
-|-- hdf5_highres/RAVDESS_talk_preprocessed.h5                        # 534M (higher resolution)
-|-- hdf5_highres/TheSkinDeep_listening_preprocessed.h5          # 4.0G (higher resolution)
-|-- hdf5_highres/PsychologyIs_listening_preprocessed.h5         # 2.2G (higher resolution)
-|-- hdf5_highres/AmplifyMeHub_listening_preprocessed.h5         # 2.4G (higher resolution)
-|-- hdf5_highres/TheWellnessTheory_listening_preprocessed.h5    # 318M (higher resolution)
-|-- hdf5_highres/RealTalk_listening_preprocessed.h5    # 318M (higher resolution)
-|-- csvs_iqa50/Hallo3_visual_quality.csv
-|-- csvs_iqa50/RealTalk_visual_quality.csv
-|-- csvs_iqa50/PsychologyIs_visual_quality.csv
-|-- csvs_iqa50/AmplifyMeHub_visual_quality.csv
-|-- csvs_iqa50/TheWellnessTheory_visual_quality.csv
+|-- data_inference_{LIA_version}.pth                                  # 64M - inference data
+|-- hdf5_{LIA_version}/HDTF_talking_preprocessed.h5                   # 3.2G
+|-- hdf5_{LIA_version}/RAVDESS_talking_preprocessed.h5                # 354M
+|-- hdf5_{LIA_version}/Hallo3_talking_preprocessed.h5                 # 20.0G
+|-- hdf5_{LIA_version}/PsychologyIs_listening_preprocessed.h5         # 2.2G
+|-- hdf5_{LIA_version}/AmplifyMeHub_listening_preprocessed.h5         # 1.1G
+|-- hdf5_{LIA_version}/TheWellnessTheory_listening_preprocessed.h5    # 318M
+|-- hdf5_{LIA_version}/RealTalk_listening_preprocessed.h5             # 7.0G
+./csvs_iqa50
+|-- Hallo3_visual_quality.csv
+|-- RealTalk_visual_quality.csv
+|-- PsychologyIs_visual_quality.csv
+|-- AmplifyMeHub_visual_quality.csv
+|-- TheWellnessTheory_visual_quality.csv
+./csvs_iqa40
 '-- 
 ```
+- `LIA_version` options
+  - `highres`: original LIA
+  - `LIA_v3`: LIA finetuned from the orignal LIA using HDTF, RAVDESS, Hallo3, VFHQ, RealTalkListening, PsychologyIsListening, AmplifyMeHubListening
+  - `LIA_X`: [LIA-X](https://huggingface.co/YaohuiW/LIA-X)
 
 #### Dataset Sizes
 | Dataset | File Size | Description |
 |---------|-----------|-------------|
-| **Hallo3** | 23G | Hallo3 dataset |
+| **Hallo3** | 20G | Hallo3 dataset |
 | **HDTF** | 3.2G | High-Definition Talking Face dataset (higher resolution) |
-| **RAVDESS** | 534M | Ryerson Audio-Visual Database of Emotional Speech and Song (higher resolution) |
-| **TFHP** | 2.1G | Talking Face with Head Poses dataset |
+| **RAVDESS** | 354 | Ryerson Audio-Visual Database of Emotional Speech and Song (higher resolution) |
 | **TheSkinDeepListening** | 4.0G | The Skin Deep conversation dataset (listening-only, higher resolution) |
 | **TheSkinDeepTalking** | 5.6G | The Skin Deep conversation dataset (talking-only) |
 | **PsychologyIsListening** | 2.2G | Psychology Is conversation dataset (listening-only, higher resolution) |
-| **AmplifyMeHubListening** | 2.4G | AmplifyMe Hub conversation dataset (listening-only, higher resolution) |
+| **AmplifyMeHubListening** | 1.1G | AmplifyMe Hub conversation dataset (listening-only, higher resolution) |
 | **TheWellnessTheoryListening** | 318M | The Wellness Theory conversation dataset (listening-only, higher resolution) |
 | **RealTalkListening** | 7.0G | Real Talk conversation dataset (listening-only) |
 
