@@ -45,7 +45,8 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
-        use_speaking_scores=opt.use_speaking_scores
+        use_speaking_scores=opt.use_speaking_scores,
+        lia_version=opt.lia_version
     )
     dataloader_train = DataLoader(
         dataset_train,
