@@ -14,14 +14,7 @@ MODE=${3:-"listening"}
 BATCH_SIZE=${4:-64}
 LIA_PATH=${5:-"checkpoints/float.pth"}
 LIA_VERSION=${6:-"highres"}
-if [ "$MODE" == "listening" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${7:-"${DATASET_NAME}_listening_video_paths.txt"}
-elif [ "$MODE" == "talking" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${7:-"${DATASET_NAME}_talking_video_paths.txt"}
-else
-    echo "Invalid mode: $MODE"
-    exit 1
-fi
+RELATIVE_VIDEO_LIST_FILE=${7:-"video_list/${DATASET_NAME}_${MODE}.txt"}
 
 # Function to convert PascalCase to kebab-case
 # pascal_to_kebab() {
@@ -81,7 +74,7 @@ fi
 mkdir -p "./data/latents_${LIA_VERSION}"
 mkdir -p "./data/hdf5_${LIA_VERSION}"
 
-LATENTS_PATH="./data/latents${LIA_VERSION}/${DATASET_NAME}_latents.pth"
+LATENTS_PATH="./data/latents_${LIA_VERSION}/${DATASET_NAME}_latents.pth"
 H5_PATH="./data/hdf5_${LIA_VERSION}/${DATASET_NAME}_${MODE}_preprocessed.h5"
 
 # Parse GPU list into array
