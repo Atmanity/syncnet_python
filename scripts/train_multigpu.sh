@@ -1,26 +1,28 @@
 #!/bin/bash
 
 # Training configuration
-gpus=3,4 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
-epoch=300
+gpus=1,2 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
+epoch=600
 batch_size=64 # batch_size per GPU (total effective batch_size = batch_size * num_gpus)
 datasets="HDTF RAVDESS" #"HDTF RAVDESS" # "TheSkinDeep"
-lr=5e-4 # 1e-3
+lr=5e-4 #1e-3 # 5e-4
 gc=1.0 # gradient clipping
-dim_w=512 # 1024 for LIA-X
-dim_m=20  # 40 for LIA-X
-lia_version='LIA_v3' # highres | LIA_v3 | LIA_X
-# lia_path="./checkpoints/lia-x.pt" # checkpoints/float.pth
+dim_w=1024 # 1024 for LIA-X
+dim_m=40 # 40 for LIA-X
+vel_loss_weight=10.0
+gradient_accumulation_steps=1 # gradient accumulation steps (1 = no accumulation)
+lia_version='LIA_X' # highres | LIA_v3 | LIA_X
+lia_path="./checkpoints/lia-x.pt" # checkpoints/float.pth
 # lia_path="./checkpoints/float.pth"
-lia_path="./checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth"
+# lia_path="./checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth"
 data_root_dir="./data/"
-r_s_scale=1.0 # 10.0 for LIA-X
+r_s_scale=30.0 # 10.0 for LIA-X
 num_processes=$(echo $gpus | tr ',' '\n' | wc -l)
 
 datasets_str=$(echo $datasets | tr ' ' '_')
-total_batch_size=$((batch_size * num_processes))
-exp_name="debug"
-# exp_name="LIAX002_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_rsscale_${r_s_scale}_${datasets_str}"
+total_batch_size=$((batch_size * num_processes * gradient_accumulation_steps))
+# exp_name="debug"
+exp_name="LIAX008_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_rsscale_${r_s_scale}_${datasets_str}"
 
 netstat -tulpn | grep 29500
 
@@ -47,11 +49,13 @@ if [ $num_processes -eq 1 ]; then
         --save_every_n_epochs 25 \
         --root_dir $data_root_dir \
         --exp_name $exp_name \
+        --vel_loss_weight $vel_loss_weight \
         --lia_path $lia_path \
         --lia_version $lia_version \
         --dim_w $dim_w \
         --dim_m $dim_m \
         --r_s_scale $r_s_scale \
+        --gradient_accumulation_steps $gradient_accumulation_steps \
         --save_intermediate_video
 else
     accelerate launch \
@@ -68,10 +72,12 @@ else
         --save_every_n_epochs 25 \
         --root_dir $data_root_dir \
         --exp_name $exp_name \
+        --vel_loss_weight $vel_loss_weight \
         --lia_path $lia_path \
         --lia_version $lia_version \
         --dim_w $dim_w \
         --dim_m $dim_m \
         --r_s_scale $r_s_scale \
+        --gradient_accumulation_steps $gradient_accumulation_steps \
         --save_intermediate_video
 fi

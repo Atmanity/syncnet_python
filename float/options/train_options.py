@@ -18,4 +18,5 @@ class TrainOptions(BaseOptions):
         parser.add_argument('--root_dir', type=str, default="./", help='root directory of the dataset')
         parser.add_argument('--use_speaking_scores', action='store_true', help='use speaking scores')
         parser.add_argument('--save_intermediate_video', action='store_true', help='save intermediate video')
+        parser.add_argument('--gradient_accumulation_steps', type=int, default=1, help='number of gradient accumulation steps')
         return parser

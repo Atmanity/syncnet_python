@@ -161,6 +161,7 @@ class RAVDESSDataset(BaseDataset):
         item = {
             'r_s': r_s, # [T, 512]
             'audio': audio, # [T*sr/25]
+            'is_speaking': True,
             'metadata': {
                 'num_frame': r_s.shape[0],
             }

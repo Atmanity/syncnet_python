@@ -314,33 +314,39 @@ def train_one_epoch(accelerator, model, optimizer, scheduler, dataloader_train, 
         r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
         data_load_time = time.perf_counter() - data_load_start
 
-        # Forward pass
+        # Forward and backward pass with gradient accumulation
         forward_start = time.perf_counter()
-        loss_dict = model(r_s, audio)
-        loss = loss_dict['loss']
-        forward_time = time.perf_counter() - forward_start
+        with accelerator.accumulate(model):
+            loss_dict = model(r_s, audio)
+            loss = loss_dict['loss']
+            forward_time = time.perf_counter() - forward_start
 
-        # Backward pass
-        backward_start = time.perf_counter()
-        optimizer.zero_grad()
-        accelerator.backward(loss)
+            # Backward pass
+            backward_start = time.perf_counter()
+            accelerator.backward(loss)
 
-        # Gradient clipping
-        grad_norm = accelerator.clip_grad_norm_(model.parameters(), max_norm=opt.gc)
-        optimizer.step()
-        accelerator.wait_for_everyone()
-        backward_time = time.perf_counter() - backward_start
+            # Gradient clipping and optimizer step only when accumulating is complete
+            if accelerator.sync_gradients:
+                grad_norm = accelerator.clip_grad_norm_(model.parameters(), max_norm=opt.gc)
+                optimizer.step()
+                optimizer.zero_grad()
+            
+            backward_time = time.perf_counter() - backward_start
 
-        # Update learning rate
-        scheduler.step()
+        # Update learning rate and global step only when accumulating is complete
+        if accelerator.sync_gradients:
+            scheduler.step()
+            global_step += 1
+        
         current_lr = scheduler.get_last_lr()[0]
 
         total_batch_time = time.perf_counter() - batch_start_time
-        global_step += 1
 
-        # Log metrics
-        times = (data_load_time, forward_time, backward_time, total_batch_time)
-        log_batch_metrics(accelerator, batch_idx, times, loss_dict, current_lr, grad_norm, global_step)
+        # Log metrics (only on sync steps to avoid confusion)
+        if accelerator.sync_gradients:
+            times = (data_load_time, forward_time, backward_time, total_batch_time)
+            grad_norm = grad_norm if 'grad_norm' in locals() else 0.0
+            log_batch_metrics(accelerator, batch_idx, times, loss_dict, current_lr, grad_norm, global_step)
 
     epoch_time = time.perf_counter() - epoch_start_time
     logger.info(f"Epoch {epoch+1} completed in {epoch_time:.2f}s")
@@ -357,10 +363,13 @@ def main():
     # For single GPU, we'll have num_processes=1
     num_processes = int(os.environ.get('ACCELERATE_NUM_PROCESSES', '1'))
     
+    opt = TrainOptions().parse()
+
     if num_processes == 1:
         # Single GPU mode - initialize without distributed settings
         accelerator = Accelerator(
-            mixed_precision="fp16"
+            mixed_precision="fp16",
+            gradient_accumulation_steps=opt.gradient_accumulation_steps
         )
     else:
         # Setup
@@ -369,12 +378,11 @@ def main():
         # Multi GPU mode - use distributed settings
         accelerator = Accelerator(
             mixed_precision="fp16",
+            gradient_accumulation_steps=opt.gradient_accumulation_steps,
             kwargs_handlers=[ddp_kwargs]
         )
     
     rank, world = accelerator.process_index, accelerator.num_processes
-
-    opt = TrainOptions().parse()
     opt.rank, opt.ngpus = rank, world
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     logger.info(f"Options: {opt}")
@@ -422,6 +430,9 @@ def main():
     if accelerator.is_main_process:
         wandb.init(project="float", name=run_name)
 
+    # Initialize gradients to ensure clean start
+    optimizer.zero_grad()
+    
     # Training loop
     for epoch in range(start_epoch, opt.epochs):
         logger.info(f"Epoch {epoch+1}/{opt.epochs}")
