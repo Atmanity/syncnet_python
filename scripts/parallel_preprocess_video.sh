@@ -6,6 +6,7 @@
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RAVDESS talking 128 checkpoints/float.pth
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RealTalk listening 128 checkpoints/float.pth
 # Example: bash ./scripts/parallel_preprocess_video.sh 1 PsychologyIs listening 32 checkpoints/lia-x.pt LIA_X
+# Example: bash ./scripts/parallel_preprocess_video.sh 1 Hallo3 talking 32 checkpoints/lia-x.pt LIA_X /home/ysuh/code/float/video_list/Hallo3_talking_over_hyperiqa50.txt
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
