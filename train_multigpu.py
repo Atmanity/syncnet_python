@@ -113,8 +113,8 @@ def setup_model(opt):
     return model
 
 
-def setup_optimizer_and_scheduler(model, opt, dataloader_train):
-    """Setup optimizer and learning rate scheduler."""
+def setup_optimizer(model, opt):
+    """Setup optimizer only."""
     # Combine FMT parameters and audio projection parameters
     optimizer_params = list(model.fmt.parameters()) + list(model.audio_encoder.audio_projection.parameters())
 
@@ -125,6 +125,11 @@ def setup_optimizer_and_scheduler(model, opt, dataloader_train):
     else:
         raise ValueError(f"Invalid optimizer: {opt.optimizer}")
 
+    return optimizer
+
+
+def setup_scheduler(optimizer, opt, dataloader_train):
+    """Setup learning rate scheduler using prepared dataloader length."""
     # Learning rate scheduler with warmup
     # Account for gradient accumulation - scheduler.step() is only called when sync_gradients is True
     total_steps = (len(dataloader_train) * opt.epochs) // opt.gradient_accumulation_steps
@@ -138,7 +143,7 @@ def setup_optimizer_and_scheduler(model, opt, dataloader_train):
     logger.info(f"Initial learning rate: {opt.lr}")
     logger.info(f"Minimum learning rate: {opt.lr * MIN_LR_RATIO}")
 
-    return optimizer, scheduler
+    return scheduler
 
 
 def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train, opt):
@@ -417,16 +422,19 @@ def main():
     # Setup model
     model = setup_model(opt)
     
-    # Prepare dataloader with accelerator first to get correct length for distributed training
-    model, dataloader_train, dataloader_val = accelerator.prepare(
-        model, dataloader_train, dataloader_val
+    # Setup optimizer BEFORE preparing with accelerator (needs unwrapped model)
+    optimizer = setup_optimizer(model, opt)
+    
+    # Prepare model, optimizer, and dataloaders with accelerator
+    model, optimizer, dataloader_train, dataloader_val = accelerator.prepare(
+        model, optimizer, dataloader_train, dataloader_val
     )
     
-    # Now setup optimizer and scheduler with the correct dataloader length
-    optimizer, scheduler = setup_optimizer_and_scheduler(model, opt, dataloader_train)
+    # Setup scheduler AFTER preparing dataloaders (needs correct dataloader length)
+    scheduler = setup_scheduler(optimizer, opt, dataloader_train)
     
-    # Prepare optimizer and scheduler
-    optimizer, scheduler = accelerator.prepare(optimizer, scheduler)
+    # Prepare scheduler with accelerator
+    scheduler = accelerator.prepare(scheduler)
 
     # Load checkpoint if exists
     start_epoch, global_step = load_checkpoint_if_exists(
