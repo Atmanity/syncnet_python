@@ -126,18 +126,22 @@ def setup_optimizer_and_scheduler(model, opt, dataloader_train):
         raise ValueError(f"Invalid optimizer: {opt.optimizer}")
 
     # Learning rate scheduler with warmup
-    total_steps = len(dataloader_train) * opt.epochs
+    # Account for gradient accumulation - scheduler.step() is only called when sync_gradients is True
+    total_steps = (len(dataloader_train) * opt.epochs) // opt.gradient_accumulation_steps
     warmup_steps = int(WARMUP_RATIO * total_steps)
     scheduler = WarmupCosineScheduler(optimizer, warmup_steps, total_steps, min_lr=opt.lr * MIN_LR_RATIO)
 
-    logger.info(f"Total training steps: {total_steps}")
+    logger.info(f"Batches per epoch per process: {len(dataloader_train)}")
+    logger.info(f"Gradient accumulation steps: {opt.gradient_accumulation_steps}")
+    logger.info(f"Total scheduler steps: {total_steps} (total batches: {len(dataloader_train) * opt.epochs})")
     logger.info(f"Warmup steps: {warmup_steps}")
     logger.info(f"Initial learning rate: {opt.lr}")
+    logger.info(f"Minimum learning rate: {opt.lr * MIN_LR_RATIO}")
 
     return optimizer, scheduler
 
 
-def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train):
+def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train, opt):
     """Load the latest checkpoint if it exists."""
     start_epoch = 0
     global_step = 0
@@ -161,7 +165,8 @@ def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoi
 
     # Restore scheduler state
     if 'scheduler_state' in checkpoint:
-        completed_steps = start_epoch * len(dataloader_train)
+        # Account for gradient accumulation when calculating completed scheduler steps
+        completed_steps = (start_epoch * len(dataloader_train)) // opt.gradient_accumulation_steps
         scheduler.current_step = completed_steps
         logger.info(f"Set scheduler current_step to {completed_steps} based on {start_epoch} completed epochs")
 
@@ -411,16 +416,21 @@ def main():
 
     # Setup model
     model = setup_model(opt)
-    optimizer, scheduler = setup_optimizer_and_scheduler(model, opt, dataloader_train)
-
-    # Prepare with accelerator
-    model, optimizer, dataloader_train, dataloader_val, scheduler = accelerator.prepare(
-        model, optimizer, dataloader_train, dataloader_val, scheduler
+    
+    # Prepare dataloader with accelerator first to get correct length for distributed training
+    model, dataloader_train, dataloader_val = accelerator.prepare(
+        model, dataloader_train, dataloader_val
     )
+    
+    # Now setup optimizer and scheduler with the correct dataloader length
+    optimizer, scheduler = setup_optimizer_and_scheduler(model, opt, dataloader_train)
+    
+    # Prepare optimizer and scheduler
+    optimizer, scheduler = accelerator.prepare(optimizer, scheduler)
 
     # Load checkpoint if exists
     start_epoch, global_step = load_checkpoint_if_exists(
-        accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train
+        accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train, opt
     )
 
     # Initialize wandb
