@@ -433,6 +433,9 @@ def main():
     # Initialize gradients to ensure clean start
     optimizer.zero_grad()
     
+    # Ensure all processes are synchronized before training starts
+    accelerator.wait_for_everyone()
+    
     # Training loop
     for epoch in range(start_epoch, opt.epochs):
         logger.info(f"Epoch {epoch+1}/{opt.epochs}")
@@ -446,15 +449,27 @@ def main():
             save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir)
             if opt.save_intermediate_video:
                 save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch)
+        
+        # Wait for main process to finish saving before continuing
+        accelerator.wait_for_everyone()
 
         # Cleanup old checkpoints
         if accelerator.is_main_process:
             cleanup_old_checkpoints(checkpoint_dir, opt)
+        
+        # Wait for cleanup to complete
+        accelerator.wait_for_everyone()
 
         # Validation
         run_validation(accelerator, model, dataloader_val, opt, global_step)
         accelerator.wait_for_everyone()
-    save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir, e2e=True)
+    
+    # Save final e2e checkpoint
+    if accelerator.is_main_process:
+        save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir, e2e=True)
+    
+    # Final synchronization to ensure all processes complete together
+    accelerator.wait_for_everyone()
 
 
 if __name__ == "__main__":
