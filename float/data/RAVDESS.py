@@ -58,6 +58,7 @@ class RAVDESSDataset(BaseDataset):
             random_seed,
             wav2vec_model_path,
             use_speaking_scores,
+            lia_version=lia_version,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
 
