@@ -1,43 +1,40 @@
 ## Getting Started
 ### Requirements
+
+#### 1. Create Conda Environment
 ```bash
-### 1. Create Conda Environment
 conda create -n FLOAT python=3.8.5
 conda activate FLOAT
+```
 
-### 2. Install torch and requirements
+#### 2. Install PyTorch and Dependencies
+```bash
+# Using the provided environment script (recommended)
 sh environments.sh
 
 # or manual installation
 pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
 pip install -r requirements.txt
+```
 
-### 3. For LIA-X
-conda install -y -c nvidia cuda-toolkit=11.8
-conda install -c nvidia/label/cuda-11.8.0 -y cudnn
+#### 3. Setup LIA-X Support
+```bash
+conda install -c nvidia/label/cuda-11.8.0 -y cuda-toolkit cudnn
 conda install -y -c conda-forge ninja
 
-export CUDA_HOME="$CONDA_PREFIX"
-export PATH="$CUDA_HOME/bin:$PATH"
-export CPLUS_INCLUDE_PATH=$CONDA_PREFIX/targets/x86_64-linux/include:$CPLUS_INCLUDE_PATH
-export LIBRARY_PATH=$CONDA_PREFIX/lib:$LIBRARY_PATH
-export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:$LD_LIBRARY_PATH
-conda list | grep cuda # Check this result to make sure that the cuda version matches the cuda version of torch
+# Setup CUDA environment hooks
+bash scripts/setup_cuda_hooks.sh
 
-### 4. For detection (optional)
+# ⚠️  Important: Deactivate and re-activate your conda environment after running the script above
+# conda deactivate && conda activate FLOAT
+
+# Verify CUDA installation matches PyTorch CUDA version
+conda list | grep cuda
+```
+
+#### 4. Optional: Object Detection Support  
+```bash
 pip install onnxruntime-gpu==1.18.0
-
-# Install CUDA runtime
-conda install -c nvidia cuda-runtime=11.8
-
-# Setup CUDA environment
-mkdir -p "$CONDA_PREFIX/etc/conda/activate.d"
-echo 'export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:$LD_LIBRARY_PATH' \
-     >  "$CONDA_PREFIX/etc/conda/activate.d/cuda-libs.sh"
-chmod +x "$CONDA_PREFIX/etc/conda/activate.d/cuda-libs.sh"
-
-# Install cuDNN
-conda install -c anaconda cudnn=9.1.1.17
 ```
 
 ### Preparing checkpoints
@@ -77,10 +74,22 @@ The checkpoints should be organized as follows:
 ```
 
 
-### Preparing datasets
-Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/` to your local data folder.
-If you are using a1, you can directly set the data path to the above directory:
-`ln -s /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/ data`
+### Preparing Datasets
+
+#### Dataset Source
+The preprocessed datasets are available on the a1 server. You have two options:
+
+**Option 1: Copy files locally**
+```bash
+# Copy preprocessed datasets to your local machine
+cp -r a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/ ./data/
+```
+
+**Option 2: Create symbolic link (recommended if using a1)**
+```bash
+# Create a symbolic link to the server data (faster, no copying required)
+ln -s /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/ data
+```
 
 #### Data Folder Structure
 ```bash
@@ -106,10 +115,14 @@ If you are using a1, you can directly set the data path to the above directory:
     |-- PsychologyIs.txt
     |-- TheWellnessTheory.txt
 ```
-- `LIA_version` options
-  - `highres`: original LIA
-  - `LIA_v3`: LIA finetuned from the orignal LIA using HDTF, RAVDESS, Hallo3, VFHQ, RealTalkListening, PsychologyIsListening, AmplifyMeHubListening
-  - `LIA_X`: [LIA-X](https://huggingface.co/YaohuiW/LIA-X)
+#### LIA Version Options
+Choose the appropriate LIA version based on your requirements:
+
+- **`highres`**: Original LIA model - baseline version with standard quality
+- **`LIA_v3`**: LIA model fine-tuned on multiple datasets including:
+  - HDTF, RAVDESS, Hallo3, VFHQ
+  - RealTalkListening, PsychologyIsListening, AmplifyMeHubListening
+- **`LIA_X`**: Latest LIA-X model ([Hugging Face](https://huggingface.co/YaohuiW/LIA-X))
 
 #### The hdf5 file structure
 
@@ -217,6 +230,8 @@ python generate.py \
     --e_cfg_scale 1 \
     --ckpt_path ./checkpoints/float.pth
 ```
+
+**Expected Output**: The script will generate a talking head video combining the reference face with the input audio, saved as an MP4 file.
 
 ### Parameters
 | Parameter | Description | Default |
