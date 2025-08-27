@@ -208,12 +208,12 @@ class VideoDataset(BaseDataset):
         return {}
 
 
-class Hallo3TalkingDataset(VideoDataset):
+class Hallo3Dataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
         self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'Hallo3_talking_preprocessed.h5'
         self.video_ids = sorted(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'Hallo3_visual_quality.csv')['video_id'].tolist())
-        logger.info(f"Hallo3TalkingDataset: {len(self.video_ids)} videos")
+        logger.info(f"Hallo3Dataset: {len(self.video_ids)} videos")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
