@@ -1,38 +1,48 @@
 ## Getting Started
 ### Requirements
+
+#### 1. Create Conda Environment
 ```bash
-### 1. Create Conda Environment
 conda create -n FLOAT python=3.8.5
 conda activate FLOAT
+```
 
-### 2. Install torch and requirements
+#### 2. Install PyTorch and Dependencies
+```bash
+# Using the provided environment script (recommended)
 sh environments.sh
 
 # or manual installation
 pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
 pip install -r requirements.txt
+```
 
-### 3. For detection (optional)
+#### 3. Setup LIA-X Support
+```bash
+conda install -c nvidia/label/cuda-11.8.0 -y cuda-toolkit cudnn
+conda install -y -c conda-forge ninja
+
+# Setup CUDA environment hooks
+bash scripts/setup_cuda_hooks.sh
+
+# ⚠️  Important: Deactivate and re-activate your conda environment after running the script above
+# conda deactivate && conda activate FLOAT
+
+# Verify CUDA installation matches PyTorch CUDA version
+conda list | grep cuda
+```
+
+#### 4. Optional: Object Detection Support  
+```bash
 pip install onnxruntime-gpu==1.18.0
-
-# Install CUDA runtime
-conda install -c nvidia cuda-runtime=11.8
-
-# Setup CUDA environment
-mkdir -p "$CONDA_PREFIX/etc/conda/activate.d"
-echo 'export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:$LD_LIBRARY_PATH' \
-     >  "$CONDA_PREFIX/etc/conda/activate.d/cuda-libs.sh"
-chmod +x "$CONDA_PREFIX/etc/conda/activate.d/cuda-libs.sh"
-
-# Install cuDNN
-conda install -c anaconda cudnn=9.1.1.17
 ```
 
 ### Preparing checkpoints
 
 #### 1. Download Checkpoints
 
-Download checkpoints manually from this [google-drive](https://drive.google.com/file/d/1rvWuM12cyvNvBQNCLmG4Fr2L1rpjQBF0/view?usp=sharing).
+- Download checkpoints manually from this [google-drive](https://drive.google.com/file/d/1rvWuM12cyvNvBQNCLmG4Fr2L1rpjQBF0/view?usp=sharing).
+- Download LIA-X checkpoint from [huggingface](https://huggingface.co/YaohuiW/LIA-X/tree/main)
 
 #### 2. Checkpoint Organization
 
@@ -41,6 +51,7 @@ The checkpoints should be organized as follows:
 ./checkpoints/
 ├── checkpoints_here
 ├── float.pth                                       # 🎯 main model
+├── lia-x.pt                                        # LIA-X pretrained weights
 ├── wav2vec2-base-960h/                             # 🎵 audio encoder
 │   ├── .gitattributes
 │   ├── config.json
@@ -63,61 +74,55 @@ The checkpoints should be organized as follows:
 ```
 
 
-### Preparing datasets
-Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/` to your data folder.
+### Preparing Datasets
+
+#### Dataset Source
+The preprocessed datasets are available on the a1 server. You have two options:
+
+**Option 1: Copy files locally**
+```bash
+# Copy preprocessed datasets to your local machine
+cp -r a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/ ./data/
+```
+
+**Option 2: Create symbolic link (recommended if using a1)**
+```bash
+# Create a symbolic link to the server data (faster, no copying required)
+ln -s /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/ data
+```
 
 #### Data Folder Structure
 ```bash
 ./data/
-|-- data_inference.pth                      # 64M - inference data
-|-- hallo3_preprocessed.h5                  # 23G - Hallo3 dataset
-|-- hallo3_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.7.csv # 221K - Hallo3 list of pseudo-labeled clean video ids 
-|-- hdtf_preprocessed.h5                    # 3.1G - HDTF dataset (deprecated)
-|-- ravdess_preprocessed.h5                 # 415M - RAVDESS dataset (deprecated)
-|-- tfhp_preprocessed.h5                    # 2.1G - TFHP dataset
-|-- the-skin-deep_listening_preprocessed.h5 # 4.0G - The Skin Deep Listening dataset (deprecated)
-|-- the-skin-deep_talking_preprocessed.h5   # 5.7G - The Skin Deep Talking dataset
-|-- TheSkinDeep_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv # ~30% of the whole data
-|-- TheSkinDeep_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-|-- psychology-is_listening_preprocessed.h5     # 2.2G (deprecated)
-|-- psychology-is_talking_preprocessed.h5       #
-|-- PsychologyIs_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-|-- PsychologyIs_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-|-- amplify-me-hub_listening_preprocessed.h5    # 1.3G (deprecated)
-|-- amplify-me-hub_talking_preprocessed.h5      # 1.7G
-|-- AmplifyMeHub_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-'-- AmplifyMeHub_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-|-- the-wellness-theory_listening_preprocessed.h5 # 318M (deprecated)
-|-- TheWellnessTheory_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-|-- TheWellnessTheory_talking_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv #
-|-- real-talk_listening_preprocessed.h5         # 7.0G
-|-- hdf5_highres/HDTF_preprocessed.h5                           # 3.2G (higher resolution)
-|-- hdf5_highres/RAVDESS_preprocessed.h5                        # 534M (higher resolution)
-|-- hdf5_highres/TheSkinDeep_listening_preprocessed.h5          # 4.0G (higher resolution)
-|-- hdf5_highres/PsychologyIs_listening_preprocessed.h5         # 2.2G (higher resolution)
-|-- hdf5_highres/AmplifyMeHub_listening_preprocessed.h5         # 2.4G (higher resolution)
-|-- hdf5_highres/TheWellnessTheory_listening_preprocessed.h5    # 318M (higher resolution)
-|-- csvs_iqa50/Hallo3_visual_quality.csv
-|-- csvs_iqa50/RealTalk_visual_quality.csv
-|-- csvs_iqa50/PsychologyIs_visual_quality.csv
-|-- csvs_iqa50/AmplifyMeHub_visual_quality.csv
-|-- csvs_iqa50/TheWellnessTheory_visual_quality.csv
-'-- 
+|-- data_inference_{LIA_version}.pth 
+|-- hdf5_{LIA_version}/                                # 64M - inference data
+|   |-- HDTF_talking_preprocessed.h5                   # 3.2G
+|   |-- RAVDESS_talking_preprocessed.h5                # 354M
+|   |-- Hallo3_talking_preprocessed.h5                 # 20.0G
+|   |-- PsychologyIs_listening_preprocessed.h5         # 2.2G
+|   |-- AmplifyMeHub_listening_preprocessed.h5         # 1.1G
+|   |-- TheWellnessTheory_listening_preprocessed.h5    # 318M
+|   `-- RealTalk_listening_preprocessed.h5             # 7.0G
+|-- csvs_iqa50/
+|   |-- Hallo3_visual_quality.csv
+|   |-- RealTalk_visual_quality.csv
+|   |-- PsychologyIs_visual_quality.csv
+|   |-- AmplifyMeHub_visual_quality.csv
+|   `--  TheWellnessTheory_visual_quality.csv
+|-- csvs_iqa40/
+`-- more_than_one_speakers/
+    |-- AmplifyMeHub.txt
+    |-- PsychologyIs.txt
+    |-- TheWellnessTheory.txt
 ```
+#### LIA Version Options
+Choose the appropriate LIA version based on your requirements:
 
-#### Dataset Sizes
-| Dataset | File Size | Description |
-|---------|-----------|-------------|
-| **Hallo3** | 23G | Hallo3 dataset |
-| **HDTF** | 3.2G | High-Definition Talking Face dataset (higher resolution) |
-| **RAVDESS** | 534M | Ryerson Audio-Visual Database of Emotional Speech and Song (higher resolution) |
-| **TFHP** | 2.1G | Talking Face with Head Poses dataset |
-| **TheSkinDeepListening** | 4.0G | The Skin Deep conversation dataset (listening-only, higher resolution) |
-| **TheSkinDeepTalking** | 5.6G | The Skin Deep conversation dataset (talking-only) |
-| **PsychologyIsListening** | 2.2G | Psychology Is conversation dataset (listening-only, higher resolution) |
-| **AmplifyMeHubListening** | 2.4G | AmplifyMe Hub conversation dataset (listening-only, higher resolution) |
-| **TheWellnessTheoryListening** | 318M | The Wellness Theory conversation dataset (listening-only, higher resolution) |
-| **RealTalkListening** | 7.0G | Real Talk conversation dataset (listening-only) |
+- **`highres`**: Original LIA model - baseline version with standard quality
+- **`LIA_v3`**: LIA model fine-tuned on multiple datasets including:
+  - HDTF, RAVDESS, Hallo3, VFHQ
+  - RealTalkListening, PsychologyIsListening, AmplifyMeHubListening
+- **`LIA_X`**: Latest LIA-X model ([Hugging Face](https://huggingface.co/YaohuiW/LIA-X))
 
 #### The hdf5 file structure
 
@@ -125,7 +130,7 @@ Copy the preprocessed dataset files from `a1:/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb3
 All datasets share the same high-level HDF5 structure:
 
 ```bash
-./data/hdf5_highres/{dataset}_preprocessed.h5
+./data/hdf5_{LIA_version}/{dataset}_{mode}_preprocessed.h5
 ├── r_s/                        # 🎯 Motion representations/latents (dataset-specific organization)
 ├── audio/                      # 🎵 Normalized audio data (same structure as r_s)
 ├── scores/                     # 🎵 Optional speak scores extracted from [TalkNet-ASD](https://github.com/TaoRuijie/TalkNet-ASD) (same structure as r_s)
@@ -144,7 +149,6 @@ All datasets share the same high-level HDF5 structure:
 | **Psychology Is** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
 | **AmplifyMe Hub** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
 | **The Wellness Theory** | Nested (video → chunks) | `sample_id_1/chunk_000` <br> `sample_id_1/chunk_001` |
-| **TFHP** | Nested (video → subdir → chunks) | `video_id1/subdir_1/chunk_000` <br> `video_id1/subdir_1/chunk_001` |
 | **Hallo3** | Flat | `sample_id_1` <br> `sample_id_2` |
 
 ### Notes
@@ -189,21 +193,6 @@ bash ./scripts/parallel_preprocess_video.sh 1,2,3 {DATASET_NAME} talking 128 che
 - `128` - Batch size for processing
 - `checkpoints/path/to/your/float.pth` - Path to FLOAT model checkpoint
 
-
-#### Step 4: LIA-Friendly Filtering (Optional)
-**Script:** `tools/filter_LIA_friendly_only.py`
-
-Filter for LIA-friendly samples and generate a CSV file with clean video IDs.
-
-**Prerequisites:**
-- Update the script to include only necessary datasets (modify line 201 in `tools/filter_LIA_friendly_only.py`)
-- Define appropriate dataset classes before running
-- Ensure you have the classifier files:
-  - `hallo3_labler_train_ratio_0.9_val_ratio_0.1.npy`
-  - `hallo3_labler_scaler_stats_train_ratio_0.9_val_ratio_0.1.npz`
-  
-**Classifier Location:** Available at `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/filtering_tools/` on a1 server.
-
 ## Training
 
 ### 1. Configure Training Parameters
@@ -241,6 +230,8 @@ python generate.py \
     --e_cfg_scale 1 \
     --ckpt_path ./checkpoints/float.pth
 ```
+
+**Expected Output**: The script will generate a talking head video combining the reference face with the input audio, saved as an MP4 file.
 
 ### Parameters
 | Parameter | Description | Default |
@@ -283,12 +274,19 @@ PYTHONPATH=./ python tools/validate_dataset.py TheWellnessTheoryListening
 PYTHONPATH=./ python tools/validate_dataset.py TheWellnessTheoryTalking
 ```
 
-If you are using your own LIA, set the `--lia_path`, `--root_dir`, and `--output` parameters accordingly. Here's an example: 
+If you are using your own LIA or LIA-X, set the `--lia_path`, `--lia_version` and `--output` parameters accordingly. Here's an example: 
 ```bash
 PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py TheWellnessTheoryListening \
+--lia_version LIA_v3 \
 --lia_path checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth \
---root_dir ./data_LIA_v3 \
 --output dataset_validation_LIA_v3/TheWellnessTheoryListening
+```
+
+Example for LIA-X:
+```bash
+PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \
+--lia_version LIA_X \
+--output dataset_validation_LIA-X/RAVDESS
 ```
 
 ### Model Tools
@@ -296,4 +294,16 @@ PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py TheWellnes
 | Tool | Description | Command |
 |------|-------------|---------|
 | **Test Reconstruction** | Test motion autoencoder reconstruction quality | `PYTHONPATH=./ python tools/test_reconstruction.py` |
-| **Prepare Inference Data** | Prepare data for intermediate visualization during training | `PYTHONPATH=./ python tools/prepare_inference_sample.py` |
+| **Prepare Inference Data** | Prepare data for intermediate visualization during training | See examples below |
+
+#### Prepare Inference Data Examples
+
+**Example 1: Original FLOAT with LIA**
+```bash
+PYTHONPATH=./ python tools/prepare_inference_sample.py
+```
+
+**Example 2: LIA-X**
+```bash
+PYTHONPATH=./ python tools/prepare_inference_sample.py --lia_version LIA_X --dim_m 40
+```

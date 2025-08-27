@@ -5,21 +5,17 @@
 # Example: ./scripts/parallel_preprocess_video.sh "3,4,5" "PsychologyIs" "listening" 128 "checkpoints/float.pth"
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RAVDESS talking 128 checkpoints/float.pth
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RealTalk listening 128 checkpoints/float.pth
+# Example: bash ./scripts/parallel_preprocess_video.sh 1 PsychologyIs listening 32 checkpoints/lia-x.pt LIA_X
+# Example: bash ./scripts/parallel_preprocess_video.sh 1 Hallo3 talking 32 checkpoints/lia-x.pt LIA_X /home/ysuh/code/float/video_list/Hallo3_talking_over_hyperiqa50.txt
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
 DATASET_NAME=${2:-"PsychologyIs"}
 MODE=${3:-"listening"}
 BATCH_SIZE=${4:-64}
-FLOAT_PATH=${5:-"checkpoints/float.pth"}
-if [ "$MODE" == "listening" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${6:-"${DATASET_NAME}_listening_video_paths.txt"}
-elif [ "$MODE" == "talking" ]; then
-    RELATIVE_VIDEO_LIST_FILE=${6:-"${DATASET_NAME}_talking_video_paths.txt"}
-else
-    echo "Invalid mode: $MODE"
-    exit 1
-fi
+LIA_PATH=${5:-"checkpoints/float.pth"}
+LIA_VERSION=${6:-"highres"}
+RELATIVE_VIDEO_LIST_FILE=${7:-"video_list/${DATASET_NAME}_${MODE}.txt"}
 
 # Function to convert PascalCase to kebab-case
 # pascal_to_kebab() {
@@ -75,11 +71,12 @@ fi
 
 # TODO: RealTalk
 
-mkdir -p ./data/latents_highres
-LATENTS_PATH="./data/latents_highres/${DATASET_NAME}_latents.pth"
 
-mkdir -p ./data/hdf5_highres
-H5_PATH="./data/hdf5_highres/${DATASET_NAME}_${MODE}_preprocessed.h5"
+mkdir -p "./data/latents_${LIA_VERSION}"
+mkdir -p "./data/hdf5_${LIA_VERSION}"
+
+LATENTS_PATH="./data/latents_${LIA_VERSION}/${DATASET_NAME}_latents.pth"
+H5_PATH="./data/hdf5_${LIA_VERSION}/${DATASET_NAME}_${MODE}_preprocessed.h5"
 
 # Parse GPU list into array
 IFS=',' read -ra GPU_ARRAY <<< "$GPU_LIST"
@@ -105,7 +102,8 @@ for ((i=0; i<$NUM_GPUS; i++)); do
         --video_list_file "${RELATIVE_VIDEO_LIST_FILE}" \
         --output_path "$LATENTS_PATH" \
         --batch_size $BATCH_SIZE \
-        --float_path "$FLOAT_PATH" &
+        --lia_path "$LIA_PATH" \
+        --lia_version "$LIA_VERSION" &
 
     # Store the process ID
     pids+=($!)

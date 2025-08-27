@@ -45,7 +45,8 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
-        use_speaking_scores=opt.use_speaking_scores
+        use_speaking_scores=opt.use_speaking_scores,
+        lia_version=opt.lia_version
     )
     dataloader_train = DataLoader(
         dataset_train,
@@ -65,7 +66,8 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_transform=None,
         audio_sample_rate=16000,
         fps=25,
-        use_speaking_scores=opt.use_speaking_scores
+        use_speaking_scores=opt.use_speaking_scores,
+        lia_version=opt.lia_version
     )
     dataloader_val = DataLoader(
         dataset_val,
@@ -84,15 +86,20 @@ def setup_datasets_and_dataloaders(opt, transform):
 def setup_model(opt):
     """Initialize and configure the model."""
     model = FLOAT(opt)
-    state_dict = torch.load("checkpoints/float.pth")
+    state_dict = torch.load(opt.lia_path)
 
     # Load and freeze motion autoencoder
-    motion_autoencoder_state_dict = {
-        k.replace("motion_autoencoder.", ""): v 
-        for k, v in state_dict.items() 
-        if k.startswith("motion_autoencoder.")
-    }
-    model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
+    if opt.lia_version == "LIA_X":
+        # pretrained LIA weights are already loaded in FLOAT
+        pass
+    else:
+        motion_autoencoder_state_dict = {
+            k.replace("motion_autoencoder.", ""): v 
+            for k, v in state_dict.items() 
+            if k.startswith("motion_autoencoder.")
+        }
+        model.motion_autoencoder.load_state_dict(motion_autoencoder_state_dict, strict=True)
+        logger.info(f"Loaded LIA weights from {opt.lia_path}")
     model.motion_autoencoder.requires_grad_(False)
     model.motion_autoencoder.eval()
 
@@ -106,8 +113,8 @@ def setup_model(opt):
     return model
 
 
-def setup_optimizer_and_scheduler(model, opt, dataloader_train):
-    """Setup optimizer and learning rate scheduler."""
+def setup_optimizer(model, opt):
+    """Setup optimizer only."""
     # Combine FMT parameters and audio projection parameters
     optimizer_params = list(model.fmt.parameters()) + list(model.audio_encoder.audio_projection.parameters())
 
@@ -118,19 +125,28 @@ def setup_optimizer_and_scheduler(model, opt, dataloader_train):
     else:
         raise ValueError(f"Invalid optimizer: {opt.optimizer}")
 
+    return optimizer
+
+
+def setup_scheduler(optimizer, opt, dataloader_train):
+    """Setup learning rate scheduler using prepared dataloader length."""
     # Learning rate scheduler with warmup
-    total_steps = len(dataloader_train) * opt.epochs
+    # Account for gradient accumulation - scheduler.step() is only called when sync_gradients is True
+    total_steps = (len(dataloader_train) * opt.epochs) // opt.gradient_accumulation_steps
     warmup_steps = int(WARMUP_RATIO * total_steps)
     scheduler = WarmupCosineScheduler(optimizer, warmup_steps, total_steps, min_lr=opt.lr * MIN_LR_RATIO)
 
-    logger.info(f"Total training steps: {total_steps}")
+    logger.info(f"Batches per epoch per process: {len(dataloader_train)}")
+    logger.info(f"Gradient accumulation steps: {opt.gradient_accumulation_steps}")
+    logger.info(f"Total scheduler steps: {total_steps} (total batches: {len(dataloader_train) * opt.epochs})")
     logger.info(f"Warmup steps: {warmup_steps}")
     logger.info(f"Initial learning rate: {opt.lr}")
+    logger.info(f"Minimum learning rate: {opt.lr * MIN_LR_RATIO}")
 
-    return optimizer, scheduler
+    return scheduler
 
 
-def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train):
+def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train, opt):
     """Load the latest checkpoint if it exists."""
     start_epoch = 0
     global_step = 0
@@ -154,7 +170,8 @@ def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoi
 
     # Restore scheduler state
     if 'scheduler_state' in checkpoint:
-        completed_steps = start_epoch * len(dataloader_train)
+        # Account for gradient accumulation when calculating completed scheduler steps
+        completed_steps = (start_epoch * len(dataloader_train)) // opt.gradient_accumulation_steps
         scheduler.current_step = completed_steps
         logger.info(f"Set scheduler current_step to {completed_steps} based on {start_epoch} completed epochs")
 
@@ -307,33 +324,39 @@ def train_one_epoch(accelerator, model, optimizer, scheduler, dataloader_train, 
         r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
         data_load_time = time.perf_counter() - data_load_start
 
-        # Forward pass
+        # Forward and backward pass with gradient accumulation
         forward_start = time.perf_counter()
-        loss_dict = model(r_s, audio)
-        loss = loss_dict['loss']
-        forward_time = time.perf_counter() - forward_start
+        with accelerator.accumulate(model):
+            loss_dict = model(r_s, audio)
+            loss = loss_dict['loss']
+            forward_time = time.perf_counter() - forward_start
 
-        # Backward pass
-        backward_start = time.perf_counter()
-        optimizer.zero_grad()
-        accelerator.backward(loss)
+            # Backward pass
+            backward_start = time.perf_counter()
+            accelerator.backward(loss)
 
-        # Gradient clipping
-        grad_norm = accelerator.clip_grad_norm_(model.parameters(), max_norm=opt.gc)
-        optimizer.step()
-        accelerator.wait_for_everyone()
-        backward_time = time.perf_counter() - backward_start
+            # Gradient clipping and optimizer step only when accumulating is complete
+            if accelerator.sync_gradients:
+                grad_norm = accelerator.clip_grad_norm_(model.parameters(), max_norm=opt.gc)
+                optimizer.step()
+                optimizer.zero_grad()
+            
+            backward_time = time.perf_counter() - backward_start
 
-        # Update learning rate
-        scheduler.step()
+        # Update learning rate and global step only when accumulating is complete
+        if accelerator.sync_gradients:
+            scheduler.step()
+            global_step += 1
+        
         current_lr = scheduler.get_last_lr()[0]
 
         total_batch_time = time.perf_counter() - batch_start_time
-        global_step += 1
 
-        # Log metrics
-        times = (data_load_time, forward_time, backward_time, total_batch_time)
-        log_batch_metrics(accelerator, batch_idx, times, loss_dict, current_lr, grad_norm, global_step)
+        # Log metrics (only on sync steps to avoid confusion)
+        if accelerator.sync_gradients:
+            times = (data_load_time, forward_time, backward_time, total_batch_time)
+            grad_norm = grad_norm if 'grad_norm' in locals() else 0.0
+            log_batch_metrics(accelerator, batch_idx, times, loss_dict, current_lr, grad_norm, global_step)
 
     epoch_time = time.perf_counter() - epoch_start_time
     logger.info(f"Epoch {epoch+1} completed in {epoch_time:.2f}s")
@@ -350,10 +373,13 @@ def main():
     # For single GPU, we'll have num_processes=1
     num_processes = int(os.environ.get('ACCELERATE_NUM_PROCESSES', '1'))
     
+    opt = TrainOptions().parse()
+
     if num_processes == 1:
         # Single GPU mode - initialize without distributed settings
         accelerator = Accelerator(
-            mixed_precision="fp16"
+            mixed_precision="fp16",
+            gradient_accumulation_steps=opt.gradient_accumulation_steps
         )
     else:
         # Setup
@@ -362,12 +388,11 @@ def main():
         # Multi GPU mode - use distributed settings
         accelerator = Accelerator(
             mixed_precision="fp16",
+            gradient_accumulation_steps=opt.gradient_accumulation_steps,
             kwargs_handlers=[ddp_kwargs]
         )
     
     rank, world = accelerator.process_index, accelerator.num_processes
-
-    opt = TrainOptions().parse()
     opt.rank, opt.ngpus = rank, world
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     logger.info(f"Options: {opt}")
@@ -386,24 +411,34 @@ def main():
     dataloader_train, dataloader_val = setup_datasets_and_dataloaders(opt, transform)
     
     # Load inference data
-    inference_path = Path(opt.root_dir) / "data_inference.pth"
-    if inference_path.is_file():
-        data_inference = torch.load(inference_path, map_location=opt.device)
-    else:
-        raise ValueError("No inference sample found. Run tools/prepare_inference_sample.py to create it.")
+    if opt.save_intermediate_video:
+        inference_path = Path(opt.root_dir) / f"data_inference_{opt.lia_version}.pth"
+        if inference_path.is_file():
+            data_inference = torch.load(inference_path, map_location=opt.device)
+        else:
+            raise ValueError("No inference sample found. Run tools/prepare_inference_sample.py to create it. "
+                             "Or set --save-intermediate-video to False.")
 
     # Setup model
     model = setup_model(opt)
-    optimizer, scheduler = setup_optimizer_and_scheduler(model, opt, dataloader_train)
-
-    # Prepare with accelerator
-    model, optimizer, dataloader_train, dataloader_val, scheduler = accelerator.prepare(
-        model, optimizer, dataloader_train, dataloader_val, scheduler
+    
+    # Setup optimizer BEFORE preparing with accelerator (needs unwrapped model)
+    optimizer = setup_optimizer(model, opt)
+    
+    # Prepare model, optimizer, and dataloaders with accelerator
+    model, optimizer, dataloader_train, dataloader_val = accelerator.prepare(
+        model, optimizer, dataloader_train, dataloader_val
     )
+    
+    # Setup scheduler AFTER preparing dataloaders (needs correct dataloader length)
+    scheduler = setup_scheduler(optimizer, opt, dataloader_train)
+    
+    # Prepare scheduler with accelerator
+    scheduler = accelerator.prepare(scheduler)
 
     # Load checkpoint if exists
     start_epoch, global_step = load_checkpoint_if_exists(
-        accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train
+        accelerator, model, optimizer, scheduler, checkpoint_dir, dataloader_train, opt
     )
 
     # Initialize wandb
@@ -413,6 +448,12 @@ def main():
     if accelerator.is_main_process:
         wandb.init(project="float", name=run_name)
 
+    # Initialize gradients to ensure clean start
+    optimizer.zero_grad()
+    
+    # Ensure all processes are synchronized before training starts
+    accelerator.wait_for_everyone()
+    
     # Training loop
     for epoch in range(start_epoch, opt.epochs):
         logger.info(f"Epoch {epoch+1}/{opt.epochs}")
@@ -424,16 +465,29 @@ def main():
         # Save checkpoint and inference video
         if accelerator.is_main_process and (epoch % opt.save_every_n_epochs == 0 or epoch == opt.epochs - 1):
             save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir)
-            save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch)
+            if opt.save_intermediate_video:
+                save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch)
+        
+        # Wait for main process to finish saving before continuing
+        accelerator.wait_for_everyone()
 
         # Cleanup old checkpoints
         if accelerator.is_main_process:
             cleanup_old_checkpoints(checkpoint_dir, opt)
+        
+        # Wait for cleanup to complete
+        accelerator.wait_for_everyone()
 
         # Validation
         run_validation(accelerator, model, dataloader_val, opt, global_step)
         accelerator.wait_for_everyone()
-    save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir, e2e=True)
+    
+    # Save final e2e checkpoint
+    if accelerator.is_main_process:
+        save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir, e2e=True)
+    
+    # Final synchronization to ensure all processes complete together
+    accelerator.wait_for_everyone()
 
 
 if __name__ == "__main__":

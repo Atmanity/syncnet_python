@@ -28,6 +28,7 @@ class RAVDESSDataset(BaseDataset):
         random_seed=42,  # For reproducible splits
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
         use_speaking_scores=False,
+        lia_version='highres',
     ):
         """
         Args:
@@ -42,8 +43,9 @@ class RAVDESSDataset(BaseDataset):
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to the wav2vec model
             use_speaking_scores (bool): Whether to use speaking scores (default: False)
+            lia_version (str): Version of LIA (default: 'highres')
         """
-        self.hdf5_path = Path(root_dir) / 'hdf5_highres' / 'RAVDESS_preprocessed.h5'
+        self.hdf5_path = Path(root_dir) / f'hdf5_{lia_version}' / 'RAVDESS_talking_preprocessed.h5'
         super().__init__(
             root_dir,
             window_size,
@@ -56,6 +58,7 @@ class RAVDESSDataset(BaseDataset):
             random_seed,
             wav2vec_model_path,
             use_speaking_scores,
+            lia_version=lia_version,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
 
@@ -159,6 +162,7 @@ class RAVDESSDataset(BaseDataset):
         item = {
             'r_s': r_s, # [T, 512]
             'audio': audio, # [T*sr/25]
+            'is_speaking': True,
             'metadata': {
                 'num_frame': r_s.shape[0],
             }
