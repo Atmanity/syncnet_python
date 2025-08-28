@@ -16,7 +16,7 @@ def coeff_to_latent(Q, coeff):
     return out
 
 checkpoint = torch.load("checkpoints/float.pth")
-hdtf_r_s = torch.load("data/hdtf_latents_newdet.pth")
+hdtf_r_s = torch.load("data/hdtf5_highres/RAVDESS_talking_preprocessed.pth")
 
 ### Load model
 opt = InferenceOptions().parse(args=[])
@@ -29,7 +29,7 @@ model.to(opt.device)
 model.eval()
 
 ### Load reference data
-data_inference = torch.load("data/data_inference.pth", map_location=opt.device)
+data_inference = torch.load("data/data_inference_highres.pth", map_location=opt.device)
 
 ### Q: Basis of motion latent space (512, 20)
 Q, _ = torch.linalg.qr(checkpoint['motion_autoencoder.dec.direction.weight'])
