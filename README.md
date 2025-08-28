@@ -32,9 +32,8 @@ bash scripts/setup_cuda_hooks.sh
 conda list | grep cuda
 ```
 
-#### 4. Optional: Create Environment for Data Preparation (Detection & Crop)
-*For Step 1: Face Detection & Step 2: Video Cropping in [Dataset Preprocessing Scripts](#dataset-preprocessing-scripts)*
-Since face detection requires different cuda version, make a separate conda environment.
+#### 4. Optional: Create Environment for Data Preparation
+Since face detection requires different cuda version, make a separate conda environment *for Step 1: Face Detection & Step 2: Video Cropping in [Dataset Preprocessing Scripts](#dataset-preprocessing-scripts)*
 ```bash
 conda create -n FLOAT_detect python=3.10
 conda activate FLOAT_detect
