@@ -32,9 +32,17 @@ bash scripts/setup_cuda_hooks.sh
 conda list | grep cuda
 ```
 
-#### 4. Optional: Object Detection Support  
+#### 4. Optional: Create Environment for Data Preparation (Detection & Crop)
+*For Step 1: Face Detection & Step 2: Video Cropping in [Dataset Preprocessing Scripts](#dataset-preprocessing-scripts)*
+Since face detection requires different cuda version, make a separate conda environment.
 ```bash
-pip install onnxruntime-gpu==1.18.0
+conda create -n FLOAT_detect python=3.10
+conda activate FLOAT_detect
+pip install -U insightface
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+pip install onnxruntime-gpu==1.22.0
+conda install -c conda-forge "ffmpeg>=6,<7" "libstdcxx-ng>=13" "ncurses>=6.4"
+pip install loguru tqdm opencv-python
 ```
 
 ### Preparing checkpoints
@@ -162,17 +170,27 @@ All datasets share the same high-level HDF5 structure:
 > **Note:** You may need to modify paths in these scripts according to your specific setup
 
 #### Step 1: Face Detection
-**Script:** `tools/detect_faces_video.py`
+```bash
+conda activate FLOAT_detect
+PYTHONPATH=./ python tools/detect_faces_video.py
+```
 
 Detect faces in video files using a face detector. This is necessary to make the crop ratio consistent over the training set. It uses a different detector than the current main data preprocessing pipeline.
 
 #### Step 2: Video Cropping
-**Script:** `tools/crop_video.py`
+```bash
+conda activate FLOAT_detect
+PYTHONPATH=./ python tools/crop_video.py
+```
 
 Crop videos around detected faces using the detection results from Step 1.
 
 #### Step 3: Motion Latent Extraction
 **Script:** `scripts/parallel_preprocess_video.sh`
+
+```bash
+conda activate FLOAT
+```
 
 This step extracts motion latents from cropped videos and saves the processed data to HDF5 files.
 
