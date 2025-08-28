@@ -66,7 +66,7 @@ def extract_latents(
     ):
     """
     Extract motion latents from a dataset using the FLOAT motion autoencoder.
-    
+
     Args:
         dataset: Dataset object that yields image tensors
         output_path (str): Path to save the extracted latents
@@ -81,7 +81,7 @@ def extract_latents(
         motion_autoencoder.load_state_dict(torch.load("./checkpoints/lia-x.pt", weights_only=True), strict=True)
         logger.info(f"Rank {rank}: Loaded LIA-X checkpoint from ./checkpoints/lia-x.pt")
     else:
-        from float.models.FLOAT import Generator
+        from float.models.generator import Generator
         state_dict = torch.load(lia_path)
         motion_autoencoder = Generator(size=512, style_dim=512, motion_dim=20)
         motion_autoencoder_state_dict = {k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")}
@@ -93,16 +93,16 @@ def extract_latents(
     # Optimize DataLoader for better GPU utilization
     num_workers = min(8, os.cpu_count())  # Use more workers but cap at CPU count
     dataloader = DataLoader(
-        dataset, 
-        batch_size=batch_size, 
-        shuffle=False, 
-        num_workers=num_workers, 
+        dataset,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
         pin_memory=True,
         persistent_workers=True,  # Keep workers alive between epochs
         prefetch_factor=4,  # Prefetch more batches
         drop_last=False
     )
-    
+
     logger.info(f"Rank {rank}: dataset size: {len(dataset)}")
     logger.info(f"Rank {rank}: dataloader size: {len(dataloader)}")
     logger.info(f"Rank {rank}: using {num_workers} workers with prefetch_factor=4")
@@ -113,38 +113,38 @@ def extract_latents(
 
     total_num_frame = 0
     r_s_list = []
-    
+
     # Use autocast for potential speedup (if available)
     try:
         from torch.cuda.amp import autocast
         use_amp = True
     except ImportError:
         use_amp = False
-    
+
     # Reduce save frequency to decrease I/O overhead
     save_interval = 2000  # Save every 2000 batches instead of 1000
-    
+
     # Timing variables
     total_data_loading_time = 0
     total_gpu_processing_time = 0
     total_transfer_time = 0
     timing_window = 100  # Report timing every N batches
-    
+
     with torch.no_grad():
         batch_start_time = time.time()
-        
+
         for idx, frames in tqdm(enumerate(dataloader), desc=f"Rank {rank}", total=len(dataloader)):
             # Measure data loading time
             data_loading_time = time.time() - batch_start_time
             total_data_loading_time += data_loading_time
-            
+
             # Measure GPU transfer time
             transfer_start = time.time()
             frames = frames.cuda(non_blocking=True)
             torch.cuda.synchronize()  # Ensure transfer is complete
             transfer_time = time.time() - transfer_start
             total_transfer_time += transfer_time
-            
+
             # Measure GPU processing time
             processing_start = time.time()
             if lia_version == "LIA_X":
@@ -160,44 +160,44 @@ def extract_latents(
                 s_r, _, _ = motion_autoencoder.enc(frames, input_target=None)
                 r_s_lambda = motion_autoencoder.enc.fc(s_r)
                 r_s = motion_autoencoder.dec.direction(r_s_lambda)
-            
+
             torch.cuda.synchronize()  # Ensure processing is complete
             processing_time = time.time() - processing_start
             total_gpu_processing_time += processing_time
-            
+
             r_s_list.append(r_s.detach().cpu())
             total_num_frame += frames.shape[0]
-            
+
             # Report timing statistics
             if idx % timing_window == 0 and idx > 0:
                 avg_data_loading = total_data_loading_time / (idx + 1)
                 avg_gpu_processing = total_gpu_processing_time / (idx + 1)
                 avg_transfer = total_transfer_time / (idx + 1)
                 total_batch_time = avg_data_loading + avg_transfer + avg_gpu_processing
-                
+
                 logger.info(f"Rank {rank} - Batch {idx}:")
                 logger.info(f"  Data loading: {avg_data_loading*1000:.1f}ms ({avg_data_loading/total_batch_time*100:.1f}%)")
                 logger.info(f"  GPU transfer: {avg_transfer*1000:.1f}ms ({avg_transfer/total_batch_time*100:.1f}%)")
                 logger.info(f"  GPU processing: {avg_gpu_processing*1000:.1f}ms ({avg_gpu_processing/total_batch_time*100:.1f}%)")
                 logger.info(f"  Total per batch: {total_batch_time*1000:.1f}ms")
                 logger.info(f"  Throughput: {batch_size/total_batch_time:.1f} images/sec")
-                
+
                 # GPU utilization estimate
                 gpu_busy_ratio = avg_gpu_processing / total_batch_time
                 logger.info(f"  GPU busy ratio: {gpu_busy_ratio*100:.1f}%")
                 if gpu_busy_ratio < 0.8:
                     logger.info(f"  ⚠️  GPU underutilized - bottleneck in data loading!")
                 logger.info()
-            
+
             # Less frequent intermediate saves to reduce I/O overhead
             if idx % save_interval == 0 and idx > 0:
                 logger.info(f"Rank {rank}: Processed {total_num_frame} frames")
                 torch.save(torch.cat(r_s_list, dim=0), rank_output_path)
-            
+
             # Memory management - clear cache periodically
             if idx % 1000 == 0:
                 torch.cuda.empty_cache()
-            
+
             # Prepare for next iteration timing
             batch_start_time = time.time()
 
@@ -208,7 +208,7 @@ def extract_latents(
         avg_gpu_processing = total_gpu_processing_time / total_batches
         avg_transfer = total_transfer_time / total_batches
         total_batch_time = avg_data_loading + avg_transfer + avg_gpu_processing
-        
+
         logger.info(f"\nRank {rank} - FINAL TIMING REPORT:")
         logger.info(f"  Total batches: {total_batches}")
         logger.info(f"  Avg data loading: {avg_data_loading*1000:.1f}ms ({avg_data_loading/total_batch_time*100:.1f}%)")
