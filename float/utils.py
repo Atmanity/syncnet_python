@@ -187,7 +187,6 @@ def extract_latents(
                 logger.info(f"  GPU busy ratio: {gpu_busy_ratio*100:.1f}%")
                 if gpu_busy_ratio < 0.8:
                     logger.info(f"  ⚠️  GPU underutilized - bottleneck in data loading!")
-                logger.info()
 
             # Less frequent intermediate saves to reduce I/O overhead
             if idx % save_interval == 0 and idx > 0:
