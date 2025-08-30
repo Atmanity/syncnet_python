@@ -167,6 +167,7 @@ if __name__ == "__main__":
                                'PsychologyIsListening', 'PsychologyIsTalking',
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
+                               'InterviewV1Talking',
                                'PhilHellmuthTalking', 'PhilHellmuthListening',
                                'RealTalkListening',
                                'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
@@ -177,6 +178,7 @@ if __name__ == "__main__":
                             'TheSkinDeepTalking, PsychologyIsListening, PsychologyIsTalking, '
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
+                            'InterviewV1Talking, '
                             'PhilHellmuthTalking, PhilHellmuthListening, RealTalkListening, '
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
