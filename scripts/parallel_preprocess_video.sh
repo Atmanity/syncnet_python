@@ -7,6 +7,8 @@
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 RealTalk listening 128 checkpoints/float.pth
 # Example: bash ./scripts/parallel_preprocess_video.sh 1 PsychologyIs listening 32 checkpoints/lia-x.pt LIA_X
 # Example: bash ./scripts/parallel_preprocess_video.sh 1 Hallo3 talking 32 checkpoints/lia-x.pt LIA_X /home/ysuh/code/float/video_list/Hallo3_talking_over_hyperiqa50.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 Seamless_v1 listening 32 checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth LIA_v3 Seamless_v1_listening_video_paths.txt
+
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
@@ -64,13 +66,11 @@ elif [ "$DATASET_NAME" == "RAVDESS" ]; then
     DATASET_ROOT_DIR="/data/RAVDESS/cropped_highres_new"
 elif [ "$DATASET_NAME" == "RealTalk" ]; then
     DATASET_ROOT_DIR="/mnt/wwn-0x5002538f34a0a7de/data/RealTalk/cropped_highres_2.5_cropagain/"
+elif [ "$DATASET_NAME" == "Seamless_v1" ]; then
+    DATASET_ROOT_DIR="/mnt/wwn-0x5002538f34a0a7de/data/Seamless/videos/"
 else
     echo "Dataset $DATASET_NAME not available in A2"
-    exit 1
 fi
-
-# TODO: RealTalk
-
 
 mkdir -p "./data/latents_${LIA_VERSION}"
 mkdir -p "./data/hdf5_${LIA_VERSION}"
