@@ -4,6 +4,8 @@ from .base import BaseDataset
 from .RAVDESS import RAVDESSDataset
 from .HDTF import HDTFDataset
 from .VideoDataset import (
+                            InterviewV1TalkingDataset,
+                            InterviewV1ListeningDataset,
                             Hallo3Dataset,
                             PsychologyIsListeningDataset,
                             AmplifyMeHubListeningDataset,
@@ -69,6 +71,7 @@ def build_dataset(
         "AmplifyMeHubListening": AmplifyMeHubListeningDataset,
         "TheWellnessTheoryListening": TheWellnessTheoryListeningDataset,
         "InterviewV1Talking": InterviewV1TalkingDataset,
+        "InterviewV1Listening": InterviewV1ListeningDataset,
         "PhilHellmuthTalking": PhilHellmuthTalkingDataset,
         "PhilHellmuthListening": PhilHellmuthListeningDataset,
         "RealTalkListening": RealTalkListeningDataset,
