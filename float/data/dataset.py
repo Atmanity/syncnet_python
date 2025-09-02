@@ -6,6 +6,7 @@ from .HDTF import HDTFDataset
 from .VideoDataset import (
                             InterviewV1TalkingDataset,
                             InterviewV1ListeningDataset,
+                            SeamlessV1ListeningDataset,
                             Hallo3Dataset,
                             PsychologyIsListeningDataset,
                             AmplifyMeHubListeningDataset,
@@ -72,6 +73,7 @@ def build_dataset(
         "TheWellnessTheoryListening": TheWellnessTheoryListeningDataset,
         "InterviewV1Talking": InterviewV1TalkingDataset,
         "InterviewV1Listening": InterviewV1ListeningDataset,
+        "SeamlessV1Listening": SeamlessV1ListeningDataset,
         "PhilHellmuthTalking": PhilHellmuthTalkingDataset,
         "PhilHellmuthListening": PhilHellmuthListeningDataset,
         "RealTalkListening": RealTalkListeningDataset,

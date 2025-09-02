@@ -168,6 +168,7 @@ if __name__ == "__main__":
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
                                'InterviewV1Talking', 'InterviewV1Listening',
+                               'SeamlessV1Listening',
                                'PhilHellmuthTalking', 'PhilHellmuthListening',
                                'RealTalkListening',
                                'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
@@ -179,6 +180,7 @@ if __name__ == "__main__":
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
                             'InterviewV1Talking, InterviewV1Listening, '
+                            'SeamlessV1Listening, '
                             'PhilHellmuthTalking, PhilHellmuthListening, RealTalkListening, '
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
