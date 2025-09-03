@@ -40,14 +40,14 @@ def save_preprocessed_data_hdf5(
     # Create mapping from (video_path, frame_index) to global latent index
     frame_to_latent_idx = {}
     global_frame_idx = 0
-    
+
     for video_path in video_paths:
         # Get video frame count
         cap = cv2.VideoCapture(str(video_path))
         if cap.isOpened():
             frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
             cap.release()
-            
+
             # Map each frame to its global latent index
             for frame_idx in range(frame_count):
                 frame_to_latent_idx[(video_path, frame_idx)] = global_frame_idx
@@ -73,27 +73,27 @@ def save_preprocessed_data_hdf5(
             if "RAVDESS" in str(video_path.resolve()):
                 video_id = video_path.parent.name + "_" + video_path.parts[-1].split(".")[0]
             else:
-                video_id = video_path.parts[-1].split(".")[0]
+                video_id = Path(video_path).stem
             return video_id
-        
+
         for video_path in tqdm(video_paths):
-            
+
             video_id = get_videoid(video_path)
             print(f"video_id: {video_id}")
 
             try:
                 # Extract audio directly from video file
                 audio, original_sr = torchaudio.load(str(video_path))
-                
+
                 # Resample to target sample rate if needed
                 if original_sr != audio_sample_rate:
                     resampler = torchaudio.transforms.Resample(orig_freq=original_sr, new_freq=audio_sample_rate)
                     audio = resampler(audio)
-                
+
                 # Convert to mono if stereo
                 if audio.shape[0] > 1:
                     audio = torch.mean(audio, dim=0, keepdim=True)
-                
+
                 # Normalize before extracting audio segment
                 audio = wav2vec_preprocessor(audio, sampling_rate=audio_sample_rate, return_tensors='pt').input_values[0]
             except Exception as e:
@@ -105,7 +105,7 @@ def save_preprocessed_data_hdf5(
             if not cap.isOpened():
                 print(f"Warning: Could not open video: {video_path}")
                 continue
-                
+
             frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
             cap.release()
 
@@ -115,7 +115,7 @@ def save_preprocessed_data_hdf5(
                 for frame_idx in range(frame_count):
                     latent_idx = frame_to_latent_idx[(video_path, frame_idx)]
                     video_rs_list.append(r_s_all[latent_idx])
-                
+
                 video_rs = torch.stack(video_rs_list)
             except KeyError as e:
                 print(f"Error: Frame not found in latents for {video_path}: {e}")
@@ -140,36 +140,36 @@ def save_preprocessed_data_hdf5(
                 chunk_name = f"chunk_{i:03d}"
                 chunk_rs = video_rs[i * window_size : (i + 1) * window_size]
                 print(f"Chunk {video_id}/{chunk_name} has shape {chunk_rs.shape}")
-                
+
                 if video_id not in r_s_group:
                     video_group_rs = r_s_group.create_group(video_id)
                 else:
                     video_group_rs = r_s_group[video_id]
-                
+
                 video_group_rs.create_dataset(
                     chunk_name,
                     data=chunk_rs.cpu().numpy().astype(np.float16),
                     compression='gzip',
                     compression_opts=6
                 )
-                
+
                 if video_id not in audio_group:
                     video_group_audio = audio_group.create_group(video_id)
                 else:
                     video_group_audio = audio_group[video_id]
-                
+
                 video_group_audio.create_dataset(
                     chunk_name,
                     data=audio_chunk[:, int(i * window_size * audio_sample_rate / fps) : int((i + 1) * window_size * audio_sample_rate / fps)].cpu().numpy().astype(np.float16),
                     compression='gzip',
                     compression_opts=6
                 )
-                    
+
                 if video_id not in metadata_group:
                     video_group_meta = metadata_group.create_group(video_id)
                 else:
                     video_group_meta = metadata_group[video_id]
-                
+
                 chunk_meta_group = video_group_meta.create_group(chunk_name)
                 chunk_meta_group.attrs.update({
                     'num_frame': window_size,
