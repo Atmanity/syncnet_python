@@ -42,6 +42,7 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 pip install onnxruntime-gpu==1.22.0
 conda install -c conda-forge "ffmpeg>=6,<7" "libstdcxx-ng>=13" "ncurses>=6.4"
 pip install loguru tqdm opencv-python
+pip install decord face_alignment # for comparison
 ```
 
 ### Preparing checkpoints
