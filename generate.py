@@ -7,6 +7,7 @@ import numpy as np
 import time
 import albumentations as A
 import albumentations.pytorch.transforms as A_pytorch
+import soundfile as sf
 
 from tqdm import tqdm
 from pathlib import Path
@@ -87,7 +88,7 @@ class DataProcessor:
             print(f"prev_r_s_path: {prev_r_s_path}")
             prev_r_s = torch.load(prev_r_s_path)
             prev_a = self.default_aud_loader(prev_video_path).unsqueeze(0)
-            num_frame = min(prev_r_s.shape[1], 60)
+            num_frame = min(prev_r_s.shape[1], 60000)
             start_frame = max(0, prev_r_s.shape[1] - num_frame)
             prev_r_s = prev_r_s[:, start_frame:]
             prev_a = prev_a[:, int(start_frame * self.sampling_rate / self.fps):] # (1, T, 512)
@@ -97,9 +98,19 @@ class DataProcessor:
                 prev_a = torch.cat([prev_a, torch.zeros(1, T - prev_a.shape[1])], dim=1)
             elif prev_a.shape[1] > T:
                 prev_a = prev_a[:, :T]
+            
+            # Save padded/trimmed prev_a to temporary file
+            prev_a_temp_path = None
+            if prev_a is not None:
+                with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as temp_audio:
+                    prev_a_temp_path = temp_audio.name
+                # Convert tensor to numpy and save as wav file
+                prev_a_numpy = prev_a.squeeze(0).cpu().numpy()
+                sf.write(prev_a_temp_path, prev_a_numpy, self.sampling_rate)
         else:
             prev_r_s = None
             prev_a = None
+            prev_a_temp_path = None
 
         print(f"s.shape: {s.shape}, a.shape: {a.shape}")
         print(f"s.min(): {s.min()}, s.max(): {s.max()}")
@@ -113,7 +124,7 @@ class DataProcessor:
             print(f"prev_a.shape: {prev_a.shape}")
             print(f"prev_a.min(): {prev_a.min()}, prev_a.max(): {prev_a.max()}")
             print(f"prev_a.mean(): {prev_a.mean()}, prev_a.std(): {prev_a.std()}")
-        return {'s': s, 'a': a, 'p': None, 'e': None, 'prev_r_s': prev_r_s, 'prev_a': prev_a}
+        return {'s': s, 'a': a, 'p': None, 'e': None, 'prev_r_s': prev_r_s, 'prev_a': prev_a}, prev_a_temp_path
 
 
 class InferenceAgent:
@@ -164,6 +175,7 @@ class InferenceAgent:
         video_path: str,
         audio_path: str,
         prev_video_path: str = None,
+        prev_a_temp_path: str = None,
     ) -> str:
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
             temp_filename = temp_video.name
@@ -180,25 +192,10 @@ class InferenceAgent:
                         temp_audio2_filename = temp_audio2.name
 
                     with open(os.devnull, 'wb') as f:
-                        # Get video duration and extract last 60 frames (2.4 seconds at 25fps)
-                        last_frames_duration = 60 / self.opt.fps  # 60 frames duration in seconds
-
-                        # Get total duration of the video
-                        command = 'ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 {}'.format(prev_video_path)
-                        result = subprocess.run(command, shell=True, capture_output=True, text=True)
-                        total_duration = float(result.stdout.strip())
-
-                        # Calculate start time for last 60 frames
-                        start_time = max(0, total_duration - last_frames_duration)
-
-                        # Extract audio from the last 60 frames only
-                        command = "ffmpeg -ss {} -i {} -t {} -vn -acodec pcm_s16le -ar 16000 -ac 1 {} -y".format(
-                            start_time, prev_video_path, last_frames_duration, temp_audio1_filename)
-                        subprocess.call(command, shell=True, stdout=f, stderr=f)
 
                         # Concatenate the two audio files
                         command = "ffmpeg -i {} -i {} -filter_complex '[0:0][1:0]concat=n=2:v=0:a=1[out]' -map '[out]' {} -y".format(
-                            temp_audio1_filename, audio_path, temp_audio2_filename)
+                            prev_a_temp_path, audio_path, temp_audio2_filename)
                         subprocess.call(command, shell=True, stdout=f, stderr=f)
 
                         # Combine the concatenated audio with the video
@@ -206,10 +203,6 @@ class InferenceAgent:
                             temp_filename, temp_audio2_filename, video_path)
                         subprocess.call(command, shell=True, stdout=f, stderr=f)
 
-                    # Clean up temporary audio files
-                    for temp_file in [temp_audio1_filename, temp_audio2_filename]:
-                        if os.path.exists(temp_file):
-                            os.remove(temp_file)
                 else:
                     with open(os.devnull, 'wb') as f:
                         command =  "ffmpeg -i {} -i {} -c:v copy -c:a aac {} -y".format(temp_filename, audio_path, video_path)
@@ -239,7 +232,7 @@ class InferenceAgent:
         save_latent: bool     = False
     ) -> str:
 
-        data = self.data_processor.preprocess(
+        data, prev_a_temp_path = self.data_processor.preprocess(
             ref_path, audio_path, prev_r_s_path = prev_r_s_path, prev_video_path = prev_video_path, no_crop = no_crop
         )
         if verbose: print(f"> [Done] Preprocess.")
@@ -262,7 +255,7 @@ class InferenceAgent:
         torch.cuda.synchronize()
         print(f"inference took: {time.time() - start_time} sec", flush=True)
 
-        res_video_path = self.save_video(d_hat, res_video_path, audio_path, prev_video_path)
+        res_video_path = self.save_video(d_hat, res_video_path, audio_path, prev_video_path, prev_a_temp_path)
         if save_latent:
             latent_path = res_video_path.replace(".mp4", "_latent.pt")
             torch.save(r_d.cpu(), latent_path)
