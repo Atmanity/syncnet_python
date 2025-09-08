@@ -4,11 +4,30 @@ import os
 from pathlib import Path
 
 video_paths = [
+    # Phil Hellmuth
+    "/mnt/disk/video_data/influencers/All/cropped_highres/phil_interview_2_clean/phil_meeting_0/segment/talking/phil_meeting_0_shot_001_002_face0_spk0_seg000_talking.mp4",
+    "/mnt/disk/video_data/influencers/All/cropped_highres/phil_interview_2_clean/phil_meeting_1/segment/talking/phil_meeting_1_shot_001_001_face0_spk1_seg000_talking.mp4",
+    # Catherine McCord
+    "/mnt/disk/video_data/influencers/All/cropped_highres/catherine_mccord_upscaled_talking/catherine_mccord_upscaled_talking_0.mp4",
+    "/mnt/disk/video_data/influencers/All/cropped_highres/catherine_mccord_upscaled_talking/catherine_mccord_upscaled_talking_1.mp4",
+    # Christi Lukasiak
+    "/mnt/disk/video_data/influencers/All/cropped_highres/christi_lukasiak_upscaled_talking/christi_lukasiak_upscaled_talking0.mp4",
+    "/mnt/disk/video_data/influencers/All/cropped_highres/christi_lukasiak_upscaled_talking/christi_lukasiak_upscaled_talking1.mp4",
+    # Georgia Hassarati
+    "/mnt/disk/video_data/influencers/All/cropped_highres/georgia_hassarati_clean/talking/georgia_hassarati_talking_0.mp4",
+    "/mnt/disk/video_data/influencers/All/cropped_highres/georgia_hassarati_clean/talking/georgia_hassarati_talking_1.mp4",
+    # Isabel Timerman
+    "/mnt/disk/video_data/influencers/All/cropped_highres/isabel_timerman_clean/talking/isabel_timerman_talking_0.mp4",
+    "/mnt/disk/video_data/influencers/All/cropped_highres/isabel_timerman_clean/talking/isabel_timerman_talking_1.mp4",
+    # Jamie Hess
+    "/mnt/disk/video_data/influencers/All/cropped_highres/jamie_hess_upscaled_talking/jamie_hess_upscaled_talking_0.mp4",
+    "/mnt/disk/video_data/influencers/All/cropped_highres/jamie_hess_upscaled_talking/jamie_hess_upscaled_talking_1.mp4",
+    # Jessica Weiss
+    "/mnt/disk/video_data/influencers/All/cropped_highres/jessica_weiss_upscaled_talking/jessica_weiss_upscaled_talking_0.mp4",
+    "/mnt/disk/video_data/influencers/All/cropped_highres/jessica_weiss_upscaled_talking/jessica_weiss_upscaled_talking_1.mp4",
+    # Chloe Ting
     "/mnt/disk/video_data/influencers/All/cropped_highres/chloe_ting_clean_youtube_talking/talking/chloe_ting_talking_0.mp4",
     "/mnt/disk/video_data/influencers/All/cropped_highres/chloe_ting_clean_youtube_talking/talking/chloe_ting_talking_1.mp4",
-    "/mnt/disk/video_data/influencers/All/cropped_highres/chloe_ting_clean_youtube_talking/talking/chloe_ting_talking_2.mp4",
-    "/mnt/disk/video_data/influencers/All/cropped_highres/chloe_ting_clean_youtube_talking/talking/chloe_ting_talking_3.mp4",
-    "/mnt/disk/video_data/influencers/All/cropped_highres/chloe_ting_clean_youtube_talking/talking/chloe_ting_talking_4.mp4",
 ]
 
 for video_path in video_paths:
