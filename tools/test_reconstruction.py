@@ -12,12 +12,14 @@ Example:
     CUDA_VISIBLE_DEVICES=0 PYTHONPATH=./ python tools/test_reconstruction.py \
         --input_img_list_text reconstruction_test.txt \
         --save_dir reconstruction_results \
-        --lia_path checkpoints/float.pth
+        --lia_path checkpoints/float.pth \
+        --ref_path assets/sam_altman.webp
 
 Arguments:
     --input_img_list_text: Text file with input image paths (one per line)
     --save_dir: Output directory for reconstructed images
     --lia_path: Path to the trained FLOAT checkpoint. The code uses the LIA version of the checkpoint.
+    --ref_path: Path to the reference image for cross-identity reconstruction.
 
 Output:
     For each input 'image.jpg':
@@ -49,6 +51,8 @@ def main():
     opt = parser.parse_args()
     opt.rank, opt.ngpus  = 0, 1
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if opt.ref_path is None:
+        opt.ref_path = 'assets/sam_altman.webp'
 
     print(opt)
 
@@ -63,7 +67,7 @@ def main():
     model.eval()
 
     ### For cross-identity test
-    s_cross_identity = data_processor.default_img_loader('assets/sam_altman.webp')
+    s_cross_identity = data_processor.default_img_loader(opt.ref_path)
     s_cross_identity = data_processor.process_img(s_cross_identity)
     s_cross_identity = data_processor.transform(image=s_cross_identity)['image'].unsqueeze(0)
     s_cross_identity = s_cross_identity.to(opt.device)
