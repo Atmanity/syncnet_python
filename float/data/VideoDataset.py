@@ -117,17 +117,17 @@ class VideoDataset(BaseDataset):
         split_idx = int(len(all_videos) * self.train_ratio)
 
         if self.split == 'train':
-            selected_videos = all_videos[:split_idx]  # List of video_ids
+            selected_videos = set(all_videos[:split_idx])  # List of video_ids
             self.subdirs = [x for x in all_subdirs if x.split('/')[0] in selected_videos] # List of chunk_paths (e.g. "video_id_000/chunk_000")
         elif self.split == 'val':
-            selected_videos = all_videos[split_idx:]
+            selected_videos = set(all_videos[split_idx:])
             self.subdirs = [x for x in all_subdirs if x.split('/')[0] in selected_videos] # List of chunk_paths (e.g. "video_id_000/chunk_000")
         else:
             raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
 
         logger.info(f"Created {self.split} split with {len(self.subdirs)} videos "
               f"(total videos: {len(all_videos)}, total chunks: {len(all_subdirs)})")
-        logger.info(f"split: {self.split}, selected_videos: {selected_videos[:10]}")
+        logger.info(f"split: {self.split}, selected_videos: {list(selected_videos)[:10]}")
 
     def __len__(self):
         return len(self.subdirs)
