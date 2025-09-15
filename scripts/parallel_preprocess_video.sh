@@ -9,6 +9,7 @@
 # Example: bash ./scripts/parallel_preprocess_video.sh 1 Hallo3 talking 32 checkpoints/lia-x.pt LIA_X /home/ysuh/code/float/video_list/Hallo3_talking_over_hyperiqa50.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 1,2,3 Seamless_v1 listening 32 checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth LIA_v3 Seamless_v1_listening_video_paths.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 1 Seamless_v3 listening 32 checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth LIA_v3 Seamless_v3_listening_video_paths.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 1 Seamless_v3_talking talking 32 checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth LIA_v3 Seamless_v3_talking_video_paths.txt
 
 
 # Default values
@@ -71,6 +72,8 @@ elif [ "$DATASET_NAME" == "Seamless_v1" ]; then
     DATASET_ROOT_DIR="/mnt/wwn-0x5002538f34a0a7de/data/Seamless/videos/"
 elif [ "$DATASET_NAME" == "Seamless_v3" ]; then
     DATASET_ROOT_DIR="/data/Seamless/v3/"
+elif [ "$DATASET_NAME" == "Seamless_v3_talking" ]; then
+    DATASET_ROOT_DIR="/data/Seamless/v3_talking/"
 else
     echo "Dataset $DATASET_NAME not available in A2"
 fi

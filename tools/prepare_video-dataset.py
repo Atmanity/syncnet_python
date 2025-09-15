@@ -7,6 +7,7 @@ from tqdm import tqdm
 import numpy as np
 import os
 import cv2
+from loguru import logger
 
 def save_preprocessed_data_hdf5(
     root_dir: str,
@@ -82,8 +83,13 @@ def save_preprocessed_data_hdf5(
             print(f"video_id: {video_id}")
 
             try:
-                # Extract audio directly from video file
-                audio, original_sr = torchaudio.load(str(video_path))
+                wav_path = str(video_path).replace(".mp4", ".wav")
+                if os.path.exists(wav_path):
+                    audio, original_sr = torchaudio.load(str(wav_path))
+                    logger.info(f"extracted audio from {wav_path}")
+                else:
+                    # Extract audio directly from video file
+                    audio, original_sr = torchaudio.load(str(video_path))
 
                 # Resample to target sample rate if needed
                 if original_sr != audio_sample_rate:
