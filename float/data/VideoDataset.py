@@ -420,6 +420,23 @@ class SeamlessV1ListeningDataset(VideoDataset):
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
         return item
 
+class SeamlessV3TalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'Seamless_v3_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"SeamlessV3TalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            logger.info(f"speak_scores is None for SeamlessV3TalkingDataset {index}!!!!")
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
+        return item
+
 class SeamlessV3ListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
