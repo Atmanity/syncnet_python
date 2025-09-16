@@ -327,3 +327,9 @@ PYTHONPATH=./ python tools/prepare_inference_sample.py
 ```bash
 PYTHONPATH=./ python tools/prepare_inference_sample.py --lia_version LIA_X --dim_m 40
 ```
+
+### Training on Cloud Service
+Check [README_GCP_SkyPilot.md](README_GCP_SkyPilot.md) for training on Google Cloud Platform (GCP) with SkyPilot.
+
+## Ongoing Future Work
+Check **LeanVAE + FLOAT** with this [link](https://github.com/Atmanity/audio-to-avatar-v2/tree/feat/LeanVAE-FLOAT)!

@@ -1,0 +1,225 @@
+# How to Train on Google Cloud Platform (GCP) with SkyPilot
+
+## Getting Started
+### Requirements
+(Start from step 3 if the environment is already set up and packages are installed.)
+
+#### 1. Create Conda Environment
+```bash
+conda create -y -n sky python=3.8.5
+conda activate sky
+```
+
+#### 2. Install Required Packages for GCP and SkyPilot
+```bash
+# Use the provided env script
+pip install -r requirements_GCP_SkyPilot.txt
+
+# Or install manually
+pip install "skypilot[gcp]"
+conda install -c conda-forge google-cloud-sdk
+```
+
+#### 3. Log in to GCP
+Run the commands below and follow the instructions in the terminal.
+```bash
+gcloud init
+gcloud auth application-default login
+```
+
+#### 4. Verify GCP Availability
+```bash
+sky check gcp
+
+# Success Message
+🎉 Enabled infra 🎉
+  GCP [compute, storage]
+
+# Failure Message
+🎉 Enabled infra 🎉
+  No infra to check/enabled.
+```
+
+<details><summary>GCP Activation Issues & Solutions</summary>
+
+After running `sky check`, SkyPilot lists all infrastructures, their status (enabled or disabled), reasons if disabled, and instructions for fixing them. Check the status for GCP and follow the suggested steps.  
+If GCP is still disabled, try the solutions below.
+
+### Special Issues
+**Issue 1: GCP remains disabled after running `gcloud auth application-default login`**  
+**Solution:**
+1. Clear all authentication
+```bash
+gcloud auth revoke --all
+gcloud auth application-default revoke
+rm -f ~/.config/gcloud/application_default_credentials.json
+```
+
+2. Set everything up again
+```bash
+gcloud auth login --account=<YOUR_GMAIL_ACCOUNT>
+gcloud auth application-default login --account=<YOUR_GMAIL_ACCOUNT>
+```
+
+3. Quick test (should succeed or show that the API is already enabled)
+```bash
+gcloud services enable compute.googleapis.com
+gcloud services enable storage.googleapis.com
+sky check gcp
+```
+
+</details>
+
+
+### Preparing Data
+
+1. Go to [Google Cloud Storage](https://console.cloud.google.com/storage/browser?project=papago-301907&prefix=&forceOnBucketsSortingFiltering=true&bucketType=live) and log in with your Gmail account.
+
+2. Create three buckets: one for data, one for pre-trained checkpoints, and one for training outputs.
+    After creating them, you can verify by checking on the webpage or running
+    ```bash
+    gcloud storage buckets describe gs://<BUCKET_NAME>
+    ```  
+    Tip: Create the buckets in the same region as your VMs to avoid cross-region egress fees and latency.
+
+3. Upload data to a bucket
+```bash
+# Upload a single file
+gsutil cp <PATH_TO_LOCAL_FILE> gs://<BUCKET_NAME>
+
+# Upload a folder
+gsutil -m cp -r <PATH_TO_LOCAL_FOLDER> gs://<BUCKET_NAME>
+```
+
+4. List files and folders in a bucket
+```bash
+gsutil ls gs://<BUCKET_NAME>
+```
+
+5. Download files and folders from a bucket
+```bash
+# Download a single file
+gsutil cp gs://<BUCKET_NAME>/<PATH_TO_FILE> <LOCAL_PATH>
+
+# Download a folder
+mkdir -p <PATH_TO_LOCAL_FOLDER>
+gsutil -m rsync -r gs://<BUCKET_NAME>/<PATH_TO_FOLDER> <PATH_TO_LOCAL_FOLDER>
+```
+
+**Note:** Storage costs about $0.023/GB per month. See [pricing details](https://cloud.google.com/storage/pricing#regions) for more information.
+
+### Preparing SkyPilot Files
+#### Modify `sky_manage.yaml`
+Edit all sections marked with `(editable)`. You can check available GPU zones from this [link](https://cloud.google.com/compute/docs/gpus/gpu-regions-zones).
+
+#### Modify `.skyignore`
+Exclude files or folders you don’t want uploaded to GCP (similar to `.gitignore`).
+It’s recommended to exclude datasets to avoid long sync times—store them in GCP buckets instead and copy them into the VM later.
+
+
+## Training
+### (Optional) Log in to Weights & Biases
+```bash
+export WANDB_API_KEY=<YOUR_WANDB_API_KEY>
+```
+
+### Start Training
+```bash
+# Launch a new cluster (reuses an existing one if the name matches)
+sky launch -c <CLUSTER_NAME> -y sky_manage.yaml --secret WANDB_API_KEY
+
+# Submit a job to an existing cluster
+sky exec <AN_EXISTING_CLUSTER_NAME> sky_manage.yaml
+```
+Additional flags:
+- `-d`: run the process in the backgroud.
+- `--retry-until-up`: keep requesting GPUs until successful
+
+**Note:** `sky launch` vs `sky exec`
+- `sky launch` provisions or reuses a cluster and runs your task. It performs full lifecycle steps: provisioning (if needed) → runtime setup → syncing file mounts/workdir → running `run:`.  
+Re-running sky launch on an existing cluster also applies YAML changes (e.g., ports, `setup:`, mounts).
+- `sky exec` submits a job to an already-running cluster and skips provisioning, setup, and file-mount syncing. Faster for iteration, but changes outside `run:` (e.g., dependencies in `setup:`) won’t take effect—you’ll need `sky launch` to refresh the cluster’s environment.
+
+### SkyPilot Basic Commands
+- Check overall status
+```bash
+sky status
+```
+
+- SSH into a cluster
+```bash
+ssh <CLUSTER_NAME>
+```
+
+- Show jobs on a cluster (queued/running/finished)
+```bash
+sky queue <CLUSTER_NAME>
+```
+
+- Show last n lines of logs of a job
+```bash
+sky logs <CLUSTER_NAME> <JOB_ID> --tail <N>
+```
+
+- Terminate a job
+```bash
+sky cancel <CLUSTER_NAME> <JOB_ID>
+```
+
+- Stop a cluster
+```bash
+sky stop <CLUSTER_NAME>
+```
+
+- Restart a stopped cluster
+```bash
+sky start <CLUSTER_NAME>
+```
+
+- Terminate a cluster
+```bash
+sky down <CLUSTER_NAME>
+```
+
+**Notes:** `sky stop` vs `sky down`
+- `sky stop` stops the VM (cluster) but preserves VM disks. You continue paying for them (excluding the GPUs), and files remain available when you restart.
+- `sky down` terminates the VM (cluster) and deletes all attached VM disks, i.e., everything saved only on the VM is lost, but billing for the VM stops completely. Data stored in GCS buckets still exist, which you keep paying for as usual.
+
+
+### Track Clusters and Jobs with SkyPilot Dashboard
+1. Get the dashboard URL
+```bash
+sky dashboard
+# should show something like "Opening dashboard in browser: http://127.0.0.1:46580/dashboard"
+```
+
+2. (Optional) If you run SkyPilot on a remote server, you can't access the dashboard with the URL above directly; you need this additional step. Run the command below in your local terminal and leave the terminal open:
+```bash
+ssh -N -L 46580:127.0.0.1:46580 <USER>@<REMOTE_HOST_OR_IP>
+```
+
+3. Open in a browser: `http://127.0.0.1:46580/dashboard`.
+
+
+## Google Cloud Service Pricing
+As far as I know, pricing depends on instance type (vCPUs, memory), GPU type, number of GPUs, and region.  
+
+| Infra | Instance | vCPUs | Mem(GB) | GPUs | Cost (USD / hour) |
+|-------|----------|-------|---------|------|-------------------|
+| GCP (us-central1) | a2-highgpu-4g  | 48 |  340 | A100:4 | 14.69 |
+| GCP (us-central1) | a2-highgpu-8g  | 96 |  680 | A100:8 | 29.39 |
+| GCP (us-east1-b)  | a2-highgpu-8g  | 96 |  680 | A100:8 | 29.39 |
+| GCP (us-west4-b)  | a2-highgpu-8g  | 96 |  680 | A100:8 | 31.47 |
+| GCP (us-central1) | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 11.78 |
+| GCP (us-east4-c)  | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 13.27 |
+| GCP (us-east5)    | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 22.10 |
+| GCP (us-central1) | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 23.57 |
+| GCP (us-east4-c)  | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 26.54 |
+| GCP (us-east5)    | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 44.19 |
+
+- Price Calculator: [link](https://cloud.google.com/products/calculator?hl=en&dl=CjhDaVJqWmpWaU5XRXpPUzB3T0RVd0xUUTVZbVl0WWprd05DMHhZMk5qWlRrMk16Sm1NellRQVE9PRAQGiQ4MjRERTAyNC1GNDdBLTQ5QzEtQkI2RC02MTJGQ0RFMDBBRTg)
+
+
+## Reference & Acknowledgement
+Thanks to Kevin for providing his [SkyPilot YAML file](https://github.com/Atmanity/video_data_preprocessing/blob/main/sky-managed-pool.yaml) and [script](https://github.com/Atmanity/video_data_preprocessing/blob/main/launch_channel_pool.sh) as references!  
+**Note:**  He used AWS instead of GCP. He ran the script only, and the script checked everything and ran the YAML file automatically.
