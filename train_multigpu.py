@@ -378,7 +378,7 @@ def main():
     if num_processes == 1:
         # Single GPU mode - initialize without distributed settings
         accelerator = Accelerator(
-            mixed_precision="fp16",
+            mixed_precision="bf16",
             gradient_accumulation_steps=opt.gradient_accumulation_steps
         )
     else:
@@ -387,7 +387,7 @@ def main():
         print(f"ddp_kwargs: {ddp_kwargs}")
         # Multi GPU mode - use distributed settings
         accelerator = Accelerator(
-            mixed_precision="fp16",
+            mixed_precision="bf16",
             gradient_accumulation_steps=opt.gradient_accumulation_steps,
             kwargs_handlers=[ddp_kwargs]
         )
