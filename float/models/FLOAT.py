@@ -190,9 +190,14 @@ class FLOAT(BaseModel):
                 t, x_t, wa_t, r_s_0, we, prev_x=prev_x, prev_wa=prev_wa, train=True
             )
         else:
-            dx1_pred = self.fmt.forward(
-                t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
-            )
+            if self.opt.disable_audio_condition:
+                dx1_pred = self.fmt.forward(
+                    t, x_t, wa_t, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
+                )
+            else:
+                dx1_pred = self.fmt.forward(
+                    t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
+                )
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
         loss_ot = nn.L1Loss()(dx_t, dx1_pred[:, -self.num_frames_for_clip:, :])

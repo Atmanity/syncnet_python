@@ -323,18 +323,33 @@ class FlowMatchingTransformer(BaseModel):
 			null_we = torch.zeros_like(we)
 			null_wr = torch.zeros_like(wr)
 
-			audio_cat 	= torch.cat([null_wa, wa, wa], dim=0) 			# concat along batch
-			ref_cat  	= torch.cat([wr, wr, wr], dim=0)				# concat along batch
-			emotion_cat = torch.cat([null_we, we, null_we], dim=0)		# concat along batch
-			x 			= torch.cat([x, x, x], dim=0)					# concat along batch
+			if self.opt.disable_audio_condition:
+				audio_cat 	= torch.cat([wa, wa], dim=0) 			# concat along batch
+				ref_cat  	= torch.cat([wr, wr], dim=0)				# concat along batch
+				emotion_cat = torch.cat([we, null_we], dim=0)		# concat along batch
+				x 			= torch.cat([x, x], dim=0)					# concat along batch
 
-			prev_x_cat  = torch.cat([prev_x, prev_x, prev_x], dim=0)
-			prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa], dim=0)
+				prev_x_cat  = torch.cat([prev_x, prev_x], dim=0)
+				prev_wa_cat = torch.cat([prev_wa, prev_wa], dim=0)
 
-			model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, prev_x_cat, prev_wa_cat, train=False)
-			uncond, all_cond, audio_uncond_emotion = torch.chunk(model_output, chunks=3, dim=0)
+				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, prev_x_cat, prev_wa_cat, train=False)
+				all_cond, uncond = torch.chunk(model_output, chunks=2, dim=0)
 
-			# Classifier-free vector field (cfv) incremental manner
-			return uncond + a_cfg_scale * (audio_uncond_emotion - uncond) + e_cfg_scale * (all_cond - audio_uncond_emotion)
+				# Classifier-free vector field (cfv) incremental manner
+				return uncond + e_cfg_scale * (all_cond - uncond)
+			else:
+				audio_cat 	= torch.cat([null_wa, wa, wa], dim=0) 			# concat along batch
+				ref_cat  	= torch.cat([wr, wr, wr], dim=0)				# concat along batch
+				emotion_cat = torch.cat([null_we, we, null_we], dim=0)		# concat along batch
+				x 			= torch.cat([x, x, x], dim=0)					# concat along batch
+
+				prev_x_cat  = torch.cat([prev_x, prev_x, prev_x], dim=0)
+				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa], dim=0)
+
+				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, prev_x_cat, prev_wa_cat, train=False)
+				uncond, all_cond, audio_uncond_emotion = torch.chunk(model_output, chunks=3, dim=0)
+
+				# Classifier-free vector field (cfv) incremental manner
+				return uncond + a_cfg_scale * (audio_uncond_emotion - uncond) + e_cfg_scale * (all_cond - audio_uncond_emotion)
 		else:
 			return self.forward(t, x, wa, wr, we, prev_x, prev_wa, train = False)
