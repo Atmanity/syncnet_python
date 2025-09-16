@@ -72,13 +72,14 @@ The checkpoints should be organized as follows:
 │   ├── tf_model.h5
 │   ├── tokenizer_config.json
 │   └── vocab.json
-└── wav2vec-english-speech-emotion-recognition/     # 😊 emotion encoder
-    ├── .gitattributes
-    ├── config.json
-    ├── preprocessor_config.json
-    ├── pytorch_model.bin
-    ├── README.md
-    └── training_args.bin
+├── wav2vec-english-speech-emotion-recognition/     # 😊 emotion encoder
+│   ├── .gitattributes
+│   ├── config.json
+│   ├── preprocessor_config.json
+│   ├── pytorch_model.bin
+│   ├── README.md
+│   └── training_args.bin
+└── auxiliary/koniq_pretrained.pkl                  # Optional for video quality evaluation
 ```
 
 
