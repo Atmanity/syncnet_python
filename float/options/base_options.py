@@ -44,6 +44,7 @@ class BaseOptions():
 		parser.add_argument('--dim_e', type=int, default=7, help='emotion dimension')
 		parser.add_argument('--r_s_scale', type=float, default=1.0, help='scale of the motion latent')
 		parser.add_argument('--disable_audio_condition', action='store_true')
+		parser.add_argument('--disable_motion_latent_condition', action='store_true')
 
 		# option for FMT
 		parser.add_argument('--fmt_depth', default=8, type=int)

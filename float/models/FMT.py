@@ -215,7 +215,10 @@ class FlowMatchingTransformer(BaseModel):
 
 		# flow trajectory time encoding
 		self.t_embedder = TimestepEmbedder(self.hidden_size)
-		self.c_embedder = nn.Linear(opt.dim_w + opt.dim_a + opt.dim_e, self.hidden_size)
+		if self.opt.disable_motion_latent_condition:
+			self.c_embedder = nn.Linear(opt.dim_a + opt.dim_e, self.hidden_size)
+		else:
+			self.c_embedder = nn.Linear(opt.dim_w + opt.dim_a + opt.dim_e, self.hidden_size)
 
 		# define FMT blocks
 		self.blocks = nn.ModuleList([FMTBlock(self.hidden_size, self.num_heads, mlp_ratio=self.mlp_ratio) for _ in range(self.fmt_depth)])
@@ -307,7 +310,10 @@ class FlowMatchingTransformer(BaseModel):
 		wr = wr.repeat(1, wa.shape[1], 1)
 		we = we.repeat(1, wa.shape[1], 1)
 
-		c = torch.cat([wr, wa, we], dim=-1)
+		if self.opt.disable_motion_latent_condition:
+			c = torch.cat([wa, we], dim=-1)
+		else:
+			c = torch.cat([wr, wa, we], dim=-1)
 		c = self.c_embedder(c)
 		c = t + c
 		

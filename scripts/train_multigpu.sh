@@ -55,7 +55,8 @@ if [ $num_processes -eq 1 ]; then
         --dim_m $dim_m \
         --r_s_scale $r_s_scale \
         --gradient_accumulation_steps $gradient_accumulation_steps \
-        --save_intermediate_video
+        --save_intermediate_video \
+        # --disable_motion_latent_condition
 else
     accelerate launch \
         --num_processes $num_processes \
@@ -78,5 +79,6 @@ else
         --dim_m $dim_m \
         --r_s_scale $r_s_scale \
         --gradient_accumulation_steps $gradient_accumulation_steps \
-        --save_intermediate_video
+        --save_intermediate_video \
+        # --disable_motion_latent_condition
 fi
