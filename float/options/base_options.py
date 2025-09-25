@@ -41,10 +41,24 @@ class BaseOptions():
 		parser.add_argument('--dim_w', type=int, default=512, help='face dimension')
 		parser.add_argument('--dim_h', type=int, default=1024, help='hidden dimension')
 		parser.add_argument('--dim_m', type=int, default=20, help='dimension of orthogonal basis')
+		parser.add_argument('--dim_m_condition', type=int, default=20, help='dimension of motion condition')
 		parser.add_argument('--dim_e', type=int, default=7, help='emotion dimension')
 		parser.add_argument('--r_s_scale', type=float, default=1.0, help='scale of the motion latent')
 		parser.add_argument('--disable_audio_condition', action='store_true')
 		parser.add_argument('--disable_motion_latent_condition', action='store_true')
+		# behavior control
+		parser.add_argument('--use_alpha_mean', action='store_true', help='use alpha mean')
+		parser.add_argument('--use_alpha_std', action='store_true', help='use alpha std')
+		parser.add_argument('--use_speed_mean', action='store_true', help='use speed mean')
+		parser.add_argument('--use_speed_std', action='store_true', help='use speed std')
+		parser.add_argument('--use_accel_mean', action='store_true', help='use accel mean')
+		parser.add_argument('--use_accel_std', action='store_true', help='use accel std')
+		parser.add_argument('--alpha_mean_scale', type=float, default=1.0, help='scale of the alpha mean')
+		parser.add_argument('--alpha_std_scale', type=float, default=1.0, help='scale of the alpha std')
+		parser.add_argument('--speed_mean_scale', type=float, default=1.0, help='scale of the speed mean')
+		parser.add_argument('--speed_std_scale', type=float, default=1.0, help='scale of the speed std')
+		parser.add_argument('--accel_mean_scale', type=float, default=1.0, help='scale of the accel mean')
+		parser.add_argument('--accel_std_scale', type=float, default=1.0, help='scale of the accel std')
 
 		# option for FMT
 		parser.add_argument('--fmt_depth', default=8, type=int)
@@ -66,6 +80,8 @@ class BaseOptions():
 							help='emotion classifier-free guidance (vector field) scale')
 		parser.add_argument('--r_cfg_scale', default=1.0, type=float,
 							help='reference classifier-free guidance (vector field) scale')
+		parser.add_argument('--s_cfg_scale', default=1.0, type=float,
+							help='alpha classifier-free guidance (vector field) scale')
 
 		# option for Diffusion (ablation)
 		parser.add_argument('--n_diff_steps', type=int, default=500, help='number of diffusion steps')

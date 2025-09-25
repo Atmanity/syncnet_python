@@ -106,11 +106,13 @@ class FLOAT(BaseModel):
         self,
         r_s: torch.Tensor,
         audio: torch.Tensor,
+        alpha_dict: dict,
         # metadata: dict,
     ) -> dict:
         """
         Args:
             r_s: (B, T, 512) : motion latent
+            alpha_dict: motion latent conefficient stats. (B, 20)
             audio: (B, T * 16000) : audio
         Returns:
             dict:
@@ -179,24 +181,25 @@ class FLOAT(BaseModel):
 		# 	wa:  (B, L, 512)  / tensor sequence of wa latent
 		# 	wr:  (B, 512)     / tensor of reference motion latent (i.e., r -> s)
 		# 	we:  (B, 1, 7)    / tensor of emotion latent
+        #   alpha_dict: (B, 20)   / tensor of alpha statistics
 		# 	prev_x:  (B, L', 512) / previous x for auto-regressive generation
 		# 	prev_wa: (B, L', 512) / previous audio for auto-regressive generation
 
         # print(f"x_t: {x_t.shape}, wa_t: {wa_t.shape}, r_s: {r_s.shape}, we: {we.shape}, prev_x: {prev_x.shape}, prev_wa: {prev_wa.shape}")
         # dx1_pred: (B, L, 512)
-        
+
         if random.random() < 0.9:
             dx1_pred = self.fmt.forward(
-                t, x_t, wa_t, r_s_0, we, prev_x=prev_x, prev_wa=prev_wa, train=True
+                t, x_t, wa_t, r_s_0, we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, train=True
             )
         else:
             if self.opt.disable_audio_condition:
                 dx1_pred = self.fmt.forward(
-                    t, x_t, wa_t, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
+                    t, x_t, wa_t, r_s_0, null_we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, train=True
                 )
             else:
                 dx1_pred = self.fmt.forward(
-                    t, x_t, null_wa, r_s_0, null_we, prev_x=prev_x, prev_wa=prev_wa, train=True
+                    t, x_t, null_wa, r_s_0, null_we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, train=True
                 )
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
@@ -218,10 +221,31 @@ class FLOAT(BaseModel):
         a_cfg_scale: float = 1.0,
         r_cfg_scale: float = 1.0,
         e_cfg_scale: float = 1.0,
+        s_cfg_scale: float = 1.0,
         emo: str = None,
         nfe: int = 10,
-        seed: int = None
+        seed: int = None,
+        alpha_dict = None
     ) -> torch.Tensor:
+
+        if self.opt.use_alpha_mean and (alpha_dict is None or "alpha_mean" not in alpha_dict):
+            raise ValueError("Warning: FMT is trained with alpha_mean conditioning, but alpha_mean is not provided. Using null values.")
+            # alpha_dict["alpha_mean"] = self.fmt.null_alpha_mean.unsqueeze(0)
+        if self.opt.use_alpha_std and (alpha_dict is None or "alpha_std" not in alpha_dict):
+            raise ValueError("Warning: FMT is trained with alpha_std conditioning, but alpha_std is not provided. Using null values.")
+            # alpha_dict["alpha_std"] = self.fmt.null_alpha_std.unsqueeze(0)
+        if self.opt.use_speed_mean and (alpha_dict is None or "speed_mean" not in alpha_dict):
+            raise ValueError("Warning: FMT is trained with speed_mean conditioning, but speed_mean is not provided. Using null values.")
+            # alpha_dict["alpha_speed"] = self.fmt.null_alpha_speed.unsqueeze(0)
+        if self.opt.use_speed_std and (alpha_dict is None or "speed_std" not in alpha_dict):
+            raise ValueError("Warning: FMT is trained with speed_std conditioning, but speed_std is not provided. Using null values.")
+            # alpha_dict["alpha_speed_std"] = self.fmt.null_alpha_speed_std.unsqueeze(0)
+        if self.opt.use_accel_mean and (alpha_dict is None or "accel_mean" not in alpha_dict):
+            raise ValueError("Warning: FMT is trained with accel_mean conditioning, but accel_mean is not provided. Using null values.")
+            # alpha_dict["alpha_accel"] = self.fmt.null_alpha_accel.unsqueeze(0)
+        if self.opt.use_accel_std and (alpha_dict is None or "accel_std" not in alpha_dict):
+            raise ValueError("Warning: FMT is trained with accel_std conditioning, but accel_std is not provided. Using null values.")
+            # alpha_dict["alpha_accel_std"] = self.fmt.null_alpha_accel_std.unsqueeze(0)
 
         r_s, a = data['r_s'], data['a']
         B = a.shape[0]
@@ -297,7 +321,9 @@ class FLOAT(BaseModel):
                         prev_wa     = prev_wa_t,
                         a_cfg_scale = a_cfg_scale,
                         r_cfg_scale = r_cfg_scale,
-                        e_cfg_scale = e_cfg_scale
+                        e_cfg_scale = e_cfg_scale,
+                        s_cfg_scale = s_cfg_scale,
+                        alpha_dict = alpha_dict
                         )
 
                 out_current = out[:, self.num_prev_frames:]
@@ -319,9 +345,11 @@ class FLOAT(BaseModel):
         a_cfg_scale = None,
         r_cfg_scale = None,
         e_cfg_scale = None,
+        s_cfg_scale = None,
         emo            = None,
         nfe            = 10,
         seed        = None,
+        alpha_dict = None
     ) -> dict:
 
         torch.cuda.synchronize()
@@ -347,7 +375,17 @@ class FLOAT(BaseModel):
         if r_cfg_scale is None: r_cfg_scale = self.opt.r_cfg_scale
         if e_cfg_scale is None: e_cfg_scale = self.opt.e_cfg_scale
 
-        sample = self.sample(data, a_cfg_scale = a_cfg_scale, r_cfg_scale = r_cfg_scale, e_cfg_scale = e_cfg_scale, emo = emo, nfe = nfe, seed = seed)
+        sample = self.sample(
+            data,
+            a_cfg_scale = a_cfg_scale,
+            r_cfg_scale = r_cfg_scale,
+            e_cfg_scale = e_cfg_scale,
+            s_cfg_scale = s_cfg_scale,
+            emo = emo,
+            nfe = nfe,
+            seed = seed,
+            alpha_dict = alpha_dict
+        )
         torch.cuda.synchronize()
         print(f"sampling time: {time_.time() - start_time}")
         start_time = time_.time()
@@ -365,9 +403,11 @@ class FLOAT(BaseModel):
         a_cfg_scale = None,
         r_cfg_scale = None,
         e_cfg_scale = None,
+        s_cfg_scale = None,
         emo = None,
         nfe = 10,
-        seed = None
+        seed = None,
+        alpha_dict = None,    
     ) -> dict:
         """
         Args:
@@ -383,15 +423,18 @@ class FLOAT(BaseModel):
         if a_cfg_scale is None: a_cfg_scale = self.opt.a_cfg_scale
         if r_cfg_scale is None: r_cfg_scale = self.opt.r_cfg_scale
         if e_cfg_scale is None: e_cfg_scale = self.opt.e_cfg_scale
+        if s_cfg_scale is None: s_cfg_scale = self.opt.s_cfg_scale
 
         sample = self.sample(
             data = data,
             a_cfg_scale = a_cfg_scale,
             r_cfg_scale = r_cfg_scale,
             e_cfg_scale = e_cfg_scale,
+            s_cfg_scale = s_cfg_scale,
             emo = emo,
             nfe = nfe,
-            seed = seed
+            seed = seed,
+            alpha_dict = alpha_dict
         )
         data_out = self.decode_latent_into_image(s_r = s_r, s_r_feats = s_r_feats, r_d = sample)
         return data_out
@@ -418,7 +461,7 @@ class AudioEncoder(BaseModel):
             nn.Linear(audio_input_dim, opt.dim_a),
             nn.LayerNorm(opt.dim_a),
             nn.SiLU()
-            )
+        )
 
     def get_wav2vec2_feature(self, a: torch.Tensor, seq_len:int) -> torch.Tensor:
         a = self.wav2vec2(a, seq_len=seq_len, output_hidden_states = not self.only_last_features)

@@ -46,7 +46,14 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_sample_rate=16000,
         fps=25,
         use_speaking_scores=opt.use_speaking_scores,
-        lia_version=opt.lia_version
+        lia_version=opt.lia_version,
+        lia_path=opt.lia_path,
+        use_alpha_mean=opt.use_alpha_mean,
+        use_alpha_std=opt.use_alpha_std,
+        use_speed_mean=opt.use_speed_mean,
+        use_speed_std=opt.use_speed_std,
+        use_accel_mean=opt.use_accel_mean,
+        use_accel_std=opt.use_accel_std
     )
     dataloader_train = DataLoader(
         dataset_train,
@@ -67,7 +74,14 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_sample_rate=16000,
         fps=25,
         use_speaking_scores=opt.use_speaking_scores,
-        lia_version=opt.lia_version
+        lia_version=opt.lia_version,
+        lia_path=opt.lia_path,
+        use_alpha_mean=opt.use_alpha_mean,
+        use_alpha_std=opt.use_alpha_std,
+        use_speed_mean=opt.use_speed_mean,
+        use_speed_std=opt.use_speed_std,
+        use_accel_mean=opt.use_accel_mean,
+        use_accel_std=opt.use_accel_std
     )
     dataloader_val = DataLoader(
         dataset_val,
@@ -273,8 +287,8 @@ def run_validation(accelerator, model, dataloader_val, opt, global_step):
 
     with torch.no_grad():
         for batch in dataloader_val:
-            r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
-            loss_dict = model(r_s=r_s, audio=audio)
+            r_s, audio, alpha_dict, metadata = batch['r_s'], batch['audio'], batch['alpha_dict'], batch['metadata']
+            loss_dict = model(r_s=r_s, audio=audio, alpha_dict=alpha_dict)
             val_losses.append(loss_dict['loss'].item())
             val_losses_ot.append(loss_dict['loss_ot'].item())
             val_losses_vel.append(loss_dict['loss_vel'].item())
@@ -321,13 +335,13 @@ def train_one_epoch(accelerator, model, optimizer, scheduler, dataloader_train, 
 
         # Data loading
         data_load_start = time.perf_counter()
-        r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
+        r_s, audio, alpha_dict, metadata = batch['r_s'], batch['audio'], batch['alpha_dict'], batch['metadata']
         data_load_time = time.perf_counter() - data_load_start
 
         # Forward and backward pass with gradient accumulation
         forward_start = time.perf_counter()
         with accelerator.accumulate(model):
-            loss_dict = model(r_s, audio)
+            loss_dict = model(r_s=r_s, audio=audio, alpha_dict=alpha_dict)
             loss = loss_dict['loss']
             forward_time = time.perf_counter() - forward_start
 
@@ -378,7 +392,7 @@ def main():
     if num_processes == 1:
         # Single GPU mode - initialize without distributed settings
         accelerator = Accelerator(
-            mixed_precision="bf16",
+            mixed_precision="fp16",
             gradient_accumulation_steps=opt.gradient_accumulation_steps
         )
     else:
@@ -387,7 +401,7 @@ def main():
         print(f"ddp_kwargs: {ddp_kwargs}")
         # Multi GPU mode - use distributed settings
         accelerator = Accelerator(
-            mixed_precision="bf16",
+            mixed_precision="fp16",
             gradient_accumulation_steps=opt.gradient_accumulation_steps,
             kwargs_handlers=[ddp_kwargs]
         )

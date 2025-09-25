@@ -1,6 +1,7 @@
 from torch.utils.data import Dataset
 from pathlib import Path
 from transformers import Wav2Vec2FeatureExtractor
+import torch
 
 class BaseDataset(Dataset):
     def __init__(
@@ -16,7 +17,14 @@ class BaseDataset(Dataset):
         random_seed=42,  # For reproducible splits
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',  # Make it configurable
         use_speaking_scores=False,
+        lia_path='./checkpoints/float.pth',
         lia_version='highres',
+        use_alpha_mean=True,
+        use_alpha_std=True,
+        use_speed_mean=True,
+        use_speed_std=True,
+        use_accel_mean=True,
+        use_accel_std=True,
     ):
         """
         Args:
@@ -31,7 +39,14 @@ class BaseDataset(Dataset):
             random_seed (int): Random seed for reproducible splits (default: 42)
             wav2vec_model_path (str): Path to wav2vec2 model checkpoints
             use_speaking_scores (bool): Whether to use speaking scores (default: False)
-            lia_version (str): Version of LIA (default: 'highres')
+            lia_path (str): Path to LIA checkpoint (default: './checkpoints/float.pth')
+            lia_version (str): Version of LIA (default: 'highres') # 'highres' or 'LIA_X'
+            use_alpha_mean (bool): Whether to use alpha mean (default: True)
+            use_alpha_std (bool): Whether to use alpha std (default: True)
+            use_speed_mean (bool): Whether to use speed mean (default: True)
+            use_speed_std (bool): Whether to use speed std (default: True)
+            use_accel_mean (bool): Whether to use accel mean (default: True)
+            use_accel_std (bool): Whether to use accel std (default: True)
         """
         self.root_dir = Path(root_dir)
         self.window_size = window_size
@@ -44,6 +59,7 @@ class BaseDataset(Dataset):
         self.random_seed = random_seed
         self.use_speaking_scores = use_speaking_scores
         self.lia_version = lia_version
+        self.lia_path = lia_path
         # Load wav2vec preprocessor with error handling
         try:
             self.wav2vec_preprocessor = Wav2Vec2FeatureExtractor.from_pretrained(
@@ -54,6 +70,15 @@ class BaseDataset(Dataset):
             raise RuntimeError(f"Failed to load wav2vec2 model from {wav2vec_model_path}: {e}")
 
         self.index_dataset()
+        lia_Q_key = 'dec.direction.weight' if lia_version == 'LIA_X' else 'motion_autoencoder.dec.direction.weight'
+        self.lia_Q = torch.load(self.lia_path, map_location="cpu")[lia_Q_key] # (512, 20) if highres or LIA_v3,  (1024, 40) if LIA_X
+
+        self.use_alpha_mean = use_alpha_mean
+        self.use_alpha_std = use_alpha_std
+        self.use_speed_mean = use_speed_mean
+        self.use_speed_std = use_speed_std
+        self.use_accel_mean = use_accel_mean
+        self.use_accel_std = use_accel_std
 
     def __len__(self):
         pass

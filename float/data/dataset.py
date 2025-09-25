@@ -46,7 +46,14 @@ def build_dataset(
     fps=25,
     wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
     use_speaking_scores=False,
-    lia_version='highres'
+    lia_version='highres',
+    lia_path='./checkpoints/float.pth',
+    use_alpha_mean=True,
+    use_alpha_std=True,
+    use_speed_mean=True,
+    use_speed_std=True,
+    use_accel_mean=True,
+    use_accel_std=True,
 ):
     """
     Build a combined dataset from multiple datasets with weighted sampling.
@@ -63,6 +70,13 @@ def build_dataset(
         wav2vec_model_path (str): Path to wav2vec2 model checkpoints
         use_speaking_scores (bool): Whether to use speaking scores
         lia_version (str): Version of LIA to use
+        lia_path (str): Path to LIA checkpoint
+        use_alpha_mean (bool): Whether to use alpha mean
+        use_alpha_std (bool): Whether to use alpha std
+        use_speed_mean (bool): Whether to use speed mean
+        use_speed_std (bool): Whether to use speed std
+        use_accel_mean (bool): Whether to use accel mean
+        use_accel_std (bool): Whether to use accel std
     """
 
     # Mapping of dataset names to their corresponding classes
@@ -104,9 +118,16 @@ def build_dataset(
         'fps': fps,
         'wav2vec_model_path': wav2vec_model_path,
         'use_speaking_scores': use_speaking_scores,
-        'lia_version': lia_version
+        'lia_version': lia_version,
+        'lia_path': lia_path,
+        'use_alpha_mean': use_alpha_mean,
+        'use_alpha_std': use_alpha_std,
+        'use_speed_mean': use_speed_mean,
+        'use_speed_std': use_speed_std,
+        'use_accel_mean': use_accel_mean,
+        'use_accel_std': use_accel_std,
     }
-
+    
     datasets = []
     for dataset_name in dataset_names:
         if dataset_name not in dataset_classes:

@@ -240,3 +240,51 @@ def get_landmarks_relative_to_bbox(bbox_first_frame, detection_json):
         landmarks_relative.append(np.concatenate([landmarks_relative_x, landmarks_relative_y], axis=0))
     landmarks_relative = np.stack(landmarks_relative)
     return landmarks_relative
+
+def compute_alpha_stats(
+    alpha: torch.Tensor,
+    use_alpha_mean: bool = True,
+    use_alpha_std: bool = True,
+    use_speed_mean: bool = True,
+    use_speed_std: bool = True,
+    use_accel_mean: bool = True,
+    use_accel_std: bool = True
+):
+    """
+    alpha: (T, 20)
+    all return shape: (20,)
+    """
+    alpha_dict = {}
+
+    # 1) alpha statistics
+    if use_alpha_mean:
+        alpha_mean_over_time = alpha.mean(dim=0)                       # (K,)
+        alpha_dict['alpha_mean'] = alpha_mean_over_time
+    if use_alpha_std:
+        alpha_std_over_time  = alpha.std(dim=0, unbiased=False)        # (K,)
+        alpha_dict['alpha_std'] = alpha_std_over_time
+
+    # 2) first derivative statistics
+    if use_speed_mean or use_speed_std:
+        d1 = alpha[1:, :] - alpha[:-1, :]                       # (T-1, K)
+        abs_d1 = d1.abs()
+        if use_speed_mean:
+            abs_speed_mean_over_time = abs_d1.mean(dim=0)                                 # (K,)
+            alpha_dict['speed_mean'] = abs_speed_mean_over_time
+        if use_speed_std:
+            abs_speed_std_over_time  = abs_d1.std(dim=0, unbiased=False)                  # (K,)
+            alpha_dict['speed_std'] = abs_speed_std_over_time
+
+    # 3) second derivative statistics (|Δ²alpha_t| statistics)
+    if use_accel_mean or use_accel_std:
+        # Δ²alpha_t = alpha_{t+1} - 2*alpha_t + alpha_{t-1}
+        d2 = alpha[2:, :] - 2*alpha[1:-1, :] + alpha[:-2, :]  # (T-2, K)
+        abs_d2 = d2.abs()
+        if use_accel_mean:
+            abs_accel_mean_over_time = abs_d2.mean(dim=0)                                 # (K,)
+            alpha_dict['accel_mean'] = abs_accel_mean_over_time
+        if use_accel_std:
+            abs_accel_std_over_time  = abs_d2.std(dim=0, unbiased=False)                  # (K,)
+            alpha_dict['accel_std'] = abs_accel_std_over_time
+
+    return alpha_dict
