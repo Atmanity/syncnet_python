@@ -4,7 +4,7 @@ import time
 from float.models.FLOAT import FLOAT
 from float.data import build_dataset
 from float.options.train_options import TrainOptions
-from float.utils import save_video, WarmupCosineScheduler
+from float.utils import save_video, WarmupCosineScheduler, compute_alpha_stats
 from torch.utils.data import DataLoader
 from torchvision import transforms
 import torch
@@ -238,7 +238,7 @@ def save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global
     logger.info(f"Saved checkpoint: {checkpoint_path}")
 
 
-def save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch):
+def save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch, behavior_control):
     """Generate and save inference video."""
     if data_inference is None:
         return
@@ -247,10 +247,18 @@ def save_inference_video(accelerator, model, data_inference, checkpoint_dir, epo
     os.makedirs(f"{checkpoint_dir}/results", exist_ok=True)
 
     with torch.no_grad():
-        inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
-        inference_video = accelerator.unwrap_model(model).inference_from_latent(data_inference)['d_hat']
-        save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
-        logger.info(f"Saved inference video: {inference_video_path}")
+        if behavior_control:
+            for ref_video_idx in [0, 1]:
+                inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}_ref_video_{ref_video_idx}.mp4"
+                alpha_dict = compute_alpha_stats(data_inference[f"ref_video_{ref_video_idx}"])
+                inference_video = accelerator.unwrap_model(model).inference_from_latent(data_inference, alpha_dict=alpha_dict)['d_hat']
+                save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
+                logger.info(f"Saved inference video: {inference_video_path}")
+        else:
+            inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
+            inference_video = accelerator.unwrap_model(model).inference_from_latent(data_inference)['d_hat']
+            save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
+            logger.info(f"Saved inference video: {inference_video_path}")
 
     # Clean up GPU memory
     del inference_video
@@ -409,7 +417,9 @@ def main():
     rank, world = accelerator.process_index, accelerator.num_processes
     opt.rank, opt.ngpus = rank, world
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    behavior_control = opt.use_alpha_mean or opt.use_alpha_std or opt.use_speed_mean or opt.use_speed_std or opt.use_accel_mean or opt.use_accel_std
     logger.info(f"Options: {opt}")
+    logger.info(f"Behavior control: {behavior_control}")
 
     # Create checkpoint directory and setup logging
     checkpoint_dir = f"checkpoints/{opt.exp_name}"
@@ -426,7 +436,11 @@ def main():
 
     # Load inference data
     if opt.save_intermediate_video:
-        inference_path = Path(opt.root_dir) / f"data_inference_{opt.lia_version}.pth"
+        if behavior_control:
+            inference_path = Path(opt.root_dir) / "behavior_control" / f"data_inference_{opt.mode}_{opt.lia_version}.pth"
+        else:
+            inference_path = Path(opt.root_dir) / f"data_inference_{opt.lia_version}.pth"
+
         if inference_path.is_file():
             data_inference = torch.load(inference_path, map_location=opt.device)
         else:
@@ -483,7 +497,7 @@ def main():
         if accelerator.is_main_process and (epoch % opt.save_every_n_epochs == 0 or epoch == opt.epochs - 1):
             save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir)
             if opt.save_intermediate_video:
-                save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch)
+                save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch, behavior_control)
 
         # Wait for main process to finish saving before continuing
         accelerator.wait_for_everyone()

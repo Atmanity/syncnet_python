@@ -59,6 +59,7 @@ class BaseOptions():
 		parser.add_argument('--speed_std_scale', type=float, default=1.0, help='scale of the speed std')
 		parser.add_argument('--accel_mean_scale', type=float, default=1.0, help='scale of the accel mean')
 		parser.add_argument('--accel_std_scale', type=float, default=1.0, help='scale of the accel std')
+		parser.add_argument('--mode', type=str, default='talking', choices=['talking', 'listening'])
 
 		# option for FMT
 		parser.add_argument('--fmt_depth', default=8, type=int)

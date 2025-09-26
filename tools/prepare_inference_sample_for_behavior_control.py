@@ -58,20 +58,25 @@ def main(opt):
     with torch.no_grad():
         if opt.lia_version == "LIA_X":
             s_r, _, s_r_feats = motion_autoencoder.enc(s, input_target=None)
+            r_s_lambda = motion_autoencoder.enc.enc_r2t(s_r)
+            r_s = motion_autoencoder.dec.direction(r_s_lambda)
         else:
             s_r, _, s_r_feats = motion_autoencoder.enc(s, input_target=None)
-
+            r_s_lambda = motion_autoencoder.enc.fc(s_r)
+            r_s = motion_autoencoder.dec.direction(r_s_lambda)
+    
     # Phil Hellmuth example
     # s_r: torch.Size([1, 512])
     # a: torch.Size([1, 498579])
     # ref_video_0: torch.Size([150, 20])
     # ref_video_1: torch.Size([150, 20])
 
-    logger.info(f"s_r: {s_r.shape},  a: {a.shape}")
+    logger.info(f"s_r: {s_r.shape},  a: {a.shape}, r_s: {r_s.shape}, r_s_lambda: {r_s_lambda.shape}")
 
     data_inference = {
         's_r': s_r.cpu(),
         's_r_feats': [f.cpu() for f in s_r_feats],
+        'r_s': r_s.cpu(),
         'a': a.cpu(),
         'audio_path': opt.audio_path
     }
@@ -94,26 +99,27 @@ def main(opt):
         return s_vid
 
     ### Prepare reference videos
-    for idx, ref_vid_path in enumerate(opt.ref_vid_list):
-        ref_vid = process_video(ref_vid_path, no_crop=opt.no_crop, max_frames=150).to(opt.device)  # (T, 3, H, W)
-        with torch.no_grad():
-            ref_vid_x_r_lambda_all = []
-            for idx_batch, batch in enumerate(torch.split(ref_vid, opt.inference_batch_size, dim=0)):
-                if opt.lia_version == "LIA_X":
-                    s_r, _, _ = motion_autoencoder.enc(batch, input_target=None)
-                    ref_vid_x_r_lambda = motion_autoencoder.enc.enc_r2t(s_r) # (T, 40)
-                else:
-                    s_r, _, _ = motion_autoencoder.enc(batch, input_target=None)
-                    ref_vid_x_r_lambda = motion_autoencoder.enc.fc(s_r) # (T, 20)
-                logger.info(f"Processed batch {idx_batch} / {len(torch.split(ref_vid, opt.inference_batch_size, dim=0))}")
-                ref_vid_x_r_lambda_all.append(ref_vid_x_r_lambda)
-            ref_vid_x_r_lambda_all = torch.cat(ref_vid_x_r_lambda_all, dim=0)
-            data_inference[f"ref_video_{idx}"] = ref_vid_x_r_lambda_all.cpu()
-            logger.info(f"ref_vid: {ref_vid.shape}, ref_vid_x_r_lambda_all: {ref_vid_x_r_lambda_all.shape}")
+    for mode in ["talking", "listening"]:
+        for idx, ref_vid_path in enumerate(opt.ref_vid_list[mode]):
+            ref_vid = process_video(ref_vid_path, no_crop=opt.no_crop, max_frames=150).to(opt.device)  # (T, 3, H, W)
+            with torch.no_grad():
+                ref_vid_x_r_lambda_all = []
+                for idx_batch, batch in enumerate(torch.split(ref_vid, opt.inference_batch_size, dim=0)):
+                    if opt.lia_version == "LIA_X":
+                        s_r, _, _ = motion_autoencoder.enc(batch, input_target=None)
+                        ref_vid_x_r_lambda = motion_autoencoder.enc.enc_r2t(s_r) # (T, 40)
+                    else:
+                        s_r, _, _ = motion_autoencoder.enc(batch, input_target=None)
+                        ref_vid_x_r_lambda = motion_autoencoder.enc.fc(s_r) # (T, 20)
+                    logger.info(f"Processed batch {idx_batch} / {len(torch.split(ref_vid, opt.inference_batch_size, dim=0))}")
+                    ref_vid_x_r_lambda_all.append(ref_vid_x_r_lambda)
+                ref_vid_x_r_lambda_all = torch.cat(ref_vid_x_r_lambda_all, dim=0)
+                data_inference[f"ref_video_{idx}"] = ref_vid_x_r_lambda_all.cpu()
+                logger.info(f"ref_vid: {ref_vid.shape}, ref_vid_x_r_lambda_all: {ref_vid_x_r_lambda_all.shape}")
 
-    save_path = f"data/behavior_control/data_inference_{opt.lia_version}.pth"
-    torch.save(data_inference, save_path)
-    logger.info(f"Saved to {save_path}")
+        save_path = f"data/behavior_control/data_inference_{mode}_{opt.lia_version}.pth"
+        torch.save(data_inference, save_path)
+        logger.info(f"Saved to {save_path}")
 
 if __name__ == "__main__":
 
@@ -131,13 +137,18 @@ if __name__ == "__main__":
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
     # Set reference image and audio path
-    opt.ref_img_path = "/home/ysuh/code/float_mingi/test_assets/influencers_v1/PhilHellmuth/ref_img/phil_512x512.png"
-    opt.audio_path = "/home/ysuh/code/float_mingi/test_assets/influencers_v1/PhilHellmuth/audio/travel.wav"
-    opt.ref_vid_list = [
-        "/home/ysuh/code/float_mingi/influencer_reference_videos_v2/talking/PhilHellmuth/phil_meeting_4_shot_001_056_face0_spk1_seg000_talking__01.mp4",
-        "/home/ysuh/code/float_mingi/influencer_reference_videos_v2/talking/PhilHellmuth/phil_meeting_4_shot_001_008_face0_spk1_seg000_talking__02.mp4"
-    ]
-
+    opt.ref_img_path = "data/behavior_control/influencer_v1/ref_image/PhilHellmuth/phil_512x512.png"
+    opt.audio_path = "data/behavior_control/influencer_v1/audio/PhilHellmuth/happy.wav"
+    opt.ref_vid_list = {
+        "talking": [
+            "data/behavior_control/influencer_v1/ref_video/talking/PhilHellmuth/phil_meeting_4_shot_001_056_face0_spk1_seg000_talking__01.mp4",
+            "data/behavior_control/influencer_v1/ref_video/talking/PhilHellmuth/phil_meeting_4_shot_001_008_face0_spk1_seg000_talking__02.mp4"
+        ],
+        "listening": [
+            "data/behavior_control/influencer_v1/ref_video/listening/PhilHellmuth/phil_meeting_4_shot_001_007_face0_spk1_seg000_listening__01.mp4",
+            "data/behavior_control/influencer_v1/ref_video/listening/PhilHellmuth/phil_meeting_4_shot_001_025_face0_spk1_seg000_listening__01.mp4"
+        ]
+    }
     logger.info(opt)
 
     main(opt)

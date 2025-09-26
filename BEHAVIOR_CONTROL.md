@@ -169,6 +169,7 @@ The main goal is to provide a quick and convenient way to monitor training progr
 {
     "s_r": torch.tensor, # appearance latent: (1, 512)
     "s_r_feats": list of tensors, # [(1, C1, H1, W1), (1, C2, H2, W2), ...]
+    "r_s": torch.tensor, # motion latent: (1, 512)
     "a": torch.tensor, # audio feature
     "audio_path": /path/to/audio.wav,
     "ref_video_1": torch.tensor, # motion latents: (T1, 20)

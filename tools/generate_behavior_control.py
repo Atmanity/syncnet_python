@@ -1,7 +1,11 @@
 # Example usage
 # CUDA_VISIBLE_DEVICES=3 PYTHONPATH=./ python tools/generate_behavior_control.py \
 #     --ckpt_path /home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_HDTF_RAVDESS_Hallo3_alpha_std_speed10/600.pth \
-#     --use_alpha_std --use_speed_mean --speed_mean_scale 10.0 --mode talking --exp_name tmp3
+#     --use_alpha_std --use_speed_mean --speed_mean_scale 10.0 \
+#     --lia_version LIA_v3 \
+#     --lia_path checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth \
+#     --mode talking \
+#     --exp_name tmp3
 
 import argparse
 import os
@@ -14,29 +18,6 @@ import time
 import random
 from glob import glob
 from loguru import logger
-
-"""
-Usage:
-
-VIDEO_LIST: Text file containing video IDs (one per line without extension)
-FRAMES_DIR: Directory containing video folders where each folder contains reference images (video_id/00001.jpg)
-AUDIO_DIR: Directory containing audio files (video_id.wav)
-OUTPUT_DIR: Directory to save generated videos while preserving the folder structure of FRAMES_DIR
-CHECKPOINT_PATH: Path to the FLOAT checkpoint file
-a_cfg_scale: Control the strength of the audio conditioning
-r_cfg_scale: Control the strength of the reference conditioning
-e_cfg_scale: Control the strength of the emotion conditioning
-
-python tools/generate_videos.py \
-    --video_list VIDEO_LIST \
-    --ref_dir FRAMES_DIR \
-    --audio_dir AUDIO_DIR \
-    --res_dir OUTPUT_DIR \
-    --ckpt_path CHECKPOINT_PATH \
-    --a_cfg_scale 2.0 \
-    --r_cfg_scale 1.0 \
-    --e_cfg_scale 1.0
-"""
 
 def get_latent_path(ref_path: str, lia_version: str) -> str:
     """
@@ -118,7 +99,6 @@ if __name__ == '__main__':
     # Add batch processing arguments
     parser.add_argument("--test_asset_root", type=str, default="data/behavior_control/influencer_v1",
                         help="Root directory of the test assets")
-    parser.add_argument("--mode", type=str, required=True, choices=["listening", "talking"])
     parser.add_argument("--exp_name", type=str, required=True, help="Experiment name to save the results")
     # Parse arguments
     opt = parser.parse_args()

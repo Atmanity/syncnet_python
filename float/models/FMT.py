@@ -200,7 +200,7 @@ class FlowMatchingTransformer(BaseModel):
 		super().__init__()
 		self.opt = opt
 		self.num_stat_cond = int(self.opt.use_alpha_std) + int(self.opt.use_alpha_mean) + int(self.opt.use_speed_std) + int(self.opt.use_speed_mean) + int(self.opt.use_accel_std) + int(self.opt.use_accel_mean)
-		
+
 		self.num_frames_for_clip = int(self.opt.wav2vec_sec * self.opt.fps)
 		self.num_prev_frames = int(opt.num_prev_frames)
 		self.num_total_frames = self.num_prev_frames + self.num_frames_for_clip
@@ -225,7 +225,7 @@ class FlowMatchingTransformer(BaseModel):
 		# define FMT blocks
 		self.blocks = nn.ModuleList([FMTBlock(self.hidden_size, self.num_heads, mlp_ratio=self.mlp_ratio) for _ in range(self.fmt_depth)])
 		self.decoder = Decoder(self.hidden_size, self.opt.dim_w)
-		
+
 		if self.opt.use_alpha_mean:
 			self.alpha_mean_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
 			self.null_alpha_mean = nn.Parameter(torch.zeros(1, opt.dim_m_condition), requires_grad=True)
@@ -243,8 +243,8 @@ class FlowMatchingTransformer(BaseModel):
 			self.null_accel_mean = nn.Parameter(torch.zeros(1, opt.dim_m_condition), requires_grad=True)
 		if self.opt.use_accel_std:
 			self.accel_std_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
-			self.null_accel_std = nn.Parameter(torch.zeros(1,opt.dim_m_condition), requires_grad=True)
-		self.initialize_weights()		
+			self.null_accel_std = nn.Parameter(torch.zeros(1,optinference_from_latent.dim_m_condition), requires_grad=True)
+		self.initialize_weights()
 
 		# define alignment mask
 		alignment_mask = enc_dec_mask(self.num_total_frames, self.num_total_frames, 1, expansion=opt.attention_window).to(opt.rank)
@@ -313,7 +313,7 @@ class FlowMatchingTransformer(BaseModel):
 			sequence[batch_id_for_drop] = 0
 		return sequence
 
-	
+
 	def forward(
 		self,
 		t,
@@ -346,7 +346,7 @@ class FlowMatchingTransformer(BaseModel):
 		Returns:
 			velocity: (B, L, 512) / tensor of velocity of motion latent
 		"""
-		
+
 		B = x.shape[0]
 
 		# time encoding
@@ -356,36 +356,36 @@ class FlowMatchingTransformer(BaseModel):
 		wa = self.sequence_embedder(wa, dropout_prob = self.opt.audio_dropout_prob, train=train)
 		wr = self.sequence_embedder(wr.unsqueeze(1), dropout_prob = self.opt.ref_dropout_prob, train=train)
 		we = self.sequence_embedder(we, dropout_prob = self.opt.emotion_dropout_prob, train=train)
-		
+
 		# previous condition encoding
 		if prev_x is not None:
 			prev_x  = self.sequence_embedder(prev_x,  dropout_prob=0.5, train=train)
 			prev_wa = self.sequence_embedder(prev_wa, dropout_prob=0.5, train=train)
-			
-			x = torch.cat([prev_x, x], dim=1)	
+
+			x = torch.cat([prev_x, x], dim=1)
 			wa = torch.cat([prev_wa, wa], dim=1)
-		
+
 		x = self.x_embedder(x)
 
 		# Add control condition to the input
 		additional_x_input = []
 		if self.opt.use_alpha_mean:
-			alpha_mean = alpha_dict['alpha_mean'].unsqueeze(1) * self.opt.alpha_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_alpha_mean.unsqueeze(0)
+			alpha_mean = alpha_dict['alpha_mean'].unsqueeze(1) * self.opt.alpha_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_alpha_mean.unsqueeze(0).repeat(B, 1, 1)
 			additional_x_input.append(self.alpha_mean_embed(alpha_mean)) # (B, 1, dim_m_condition)
 		if self.opt.use_alpha_std:
-			alpha_std = alpha_dict['alpha_std'].unsqueeze(1) * self.opt.alpha_std_scale if (train and random.random() < 0.9) or (not train) else self.null_alpha_std.unsqueeze(0)
+			alpha_std = alpha_dict['alpha_std'].unsqueeze(1) * self.opt.alpha_std_scale if (train and random.random() < 0.9) or (not train) else self.null_alpha_std.unsqueeze(0).repeat(B, 1, 1)
 			additional_x_input.append(self.alpha_std_embed(alpha_std)) # (B, 1, dim_m_condition)
 		if self.opt.use_speed_mean:
-			speed_mean = alpha_dict['speed_mean'].unsqueeze(1) * self.opt.speed_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_speed_mean.unsqueeze(0)
+			speed_mean = alpha_dict['speed_mean'].unsqueeze(1) * self.opt.speed_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_speed_mean.unsqueeze(0).repeat(B, 1, 1)
 			additional_x_input.append(self.speed_mean_embed(speed_mean)) # (B, 1, dim_m_condition)
 		if self.opt.use_speed_std:
-			speed_std = alpha_dict['speed_std'].unsqueeze(1) * self.opt.speed_std_scale if (train and random.random() < 0.9) or (not train) else self.null_speed_std.unsqueeze(0)
+			speed_std = alpha_dict['speed_std'].unsqueeze(1) * self.opt.speed_std_scale if (train and random.random() < 0.9) or (not train) else self.null_speed_std.unsqueeze(0).repeat(B, 1, 1)
 			additional_x_input.append(self.speed_std_embed(speed_std)) # (B, 1, dim_m_condition)
 		if self.opt.use_accel_mean:
-			accel_mean = alpha_dict['accel_mean'].unsqueeze(1) * self.opt.accel_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_accel_mean.unsqueeze(0)
+			accel_mean = alpha_dict['accel_mean'].unsqueeze(1) * self.opt.accel_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_accel_mean.unsqueeze(0).repeat(B, 1, 1)
 			additional_x_input.append(self.accel_mean_embed(accel_mean)) # (B, 1, dim_m_condition)
 		if self.opt.use_accel_std:
-			accel_std = alpha_dict['accel_std'].unsqueeze(1) * self.opt.accel_std_scale if (train and random.random() < 0.9) or (not train) else self.null_accel_std.unsqueeze(0)
+			accel_std = alpha_dict['accel_std'].unsqueeze(1) * self.opt.accel_std_scale if (train and random.random() < 0.9) or (not train) else self.null_accel_std.unsqueeze(0).repeat(B, 1, 1)
 			additional_x_input.append(self.accel_std_embed(accel_std)) # (B, 1, dim_m_condition)
 
 		x = x + self.pos_embed		# (N, L + L', D), where T = opt.wav2vec_sec * opt.fps, D = dim_w
@@ -404,7 +404,7 @@ class FlowMatchingTransformer(BaseModel):
 			c = torch.cat([wr, wa, we], dim=-1)
 		c = self.c_embedder(c)
 		c = t + c
-		
+
 		# Add more dimensions to c for std embedding w/o t
 		if self.num_stat_cond > 0:
 			# TODO: it could be better to use a learned embedding for std
@@ -419,9 +419,9 @@ class FlowMatchingTransformer(BaseModel):
 		if self.num_stat_cond > 0:
 			x = x[:, :-self.num_stat_cond, :]  # remove the last dimension which is std embedding
 			c = c[:, :-self.num_stat_cond, :]  # remove the last dimension which is std embedding
-		
+
 		return self.decoder(x, c)
-		
+
 	@torch.no_grad()
 	def forward_with_cfv(
 		self,
