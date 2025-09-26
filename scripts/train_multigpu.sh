@@ -8,7 +8,7 @@ batch_size=128 # batch_size per GPU (total effective batch_size = batch_size * n
 # mode="talking"
 datasets="RealTalkListening PsychologyIsListening AmplifyMeHubListening SeamlessV3Listening" #"HDTF RAVDESS" # "TheSkinDeep"
 mode="listening"
-lr=1e-3 #1e-3 # 5e-4
+lr=5e-4 #1e-3 # 5e-4
 gc=1.0 # gradient clipping
 dim_w=512 # 1024 for LIA-X
 dim_m=20 # 40 for LIA-X
@@ -24,7 +24,8 @@ num_processes=$(echo $gpus | tr ',' '\n' | wc -l)
 
 datasets_str=$(echo $datasets | tr ' ' '_')
 total_batch_size=$((batch_size * num_processes * gradient_accumulation_steps))
-exp_name="epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}"
+# exp_name="BL010_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}"
+exp_name="tmp"
 
 netstat -tulpn | grep 29500
 
