@@ -213,7 +213,7 @@ class FlowMatchingTransformer(BaseModel):
 		self.x_embedder = SequenceEmbed(opt.dim_w, self.hidden_size)
 
 		# video time position encoding
-		self.pos_embed = nn.Parameter(torch.zeros(1, self.num_total_frames + self.num_stat_cond, self.hidden_size), requires_grad=False)
+		self.pos_embed = nn.Parameter(torch.zeros(1, self.num_total_frames, self.hidden_size), requires_grad=False)
 
 		# flow trajectory time encoding
 		self.t_embedder = TimestepEmbedder(self.hidden_size)
@@ -228,22 +228,22 @@ class FlowMatchingTransformer(BaseModel):
 		
 		if self.opt.use_alpha_mean:
 			self.alpha_mean_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
-			self.null_alpha_mean = nn.Parameter(torch.zeros(1, self.hidden_size), requires_grad=True)
+			self.null_alpha_mean = nn.Parameter(torch.zeros(1, opt.dim_m_condition), requires_grad=True)
 		if self.opt.use_alpha_std:
 			self.alpha_std_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
-			self.null_alpha_std = nn.Parameter(torch.zeros(1, self.hidden_size), requires_grad=True)
+			self.null_alpha_std = nn.Parameter(torch.zeros(1, opt.dim_m_condition), requires_grad=True)
 		if self.opt.use_speed_mean:
 			self.speed_mean_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
-			self.null_speed_mean = nn.Parameter(torch.zeros(1, self.hidden_size), requires_grad=True)
+			self.null_speed_mean = nn.Parameter(torch.zeros(1, opt.dim_m_condition), requires_grad=True)
 		if self.opt.use_speed_std:
 			self.speed_std_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
-			self.null_speed_std = nn.Parameter(torch.zeros(1, self.hidden_size), requires_grad=True)
+			self.null_speed_std = nn.Parameter(torch.zeros(1, opt.dim_m_condition), requires_grad=True)
 		if self.opt.use_accel_mean:
 			self.accel_mean_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
-			self.null_accel_mean = nn.Parameter(torch.zeros(1, self.hidden_size), requires_grad=True)
+			self.null_accel_mean = nn.Parameter(torch.zeros(1, opt.dim_m_condition), requires_grad=True)
 		if self.opt.use_accel_std:
 			self.accel_std_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
-			self.null_accel_std = nn.Parameter(torch.zeros(1,self.hidden_size), requires_grad=True)
+			self.null_accel_std = nn.Parameter(torch.zeros(1,opt.dim_m_condition), requires_grad=True)
 		self.initialize_weights()		
 
 		# define alignment mask
@@ -266,7 +266,7 @@ class FlowMatchingTransformer(BaseModel):
 
 		self.apply(_basic_init)
 
-		pos_embed = get_sinusoid_encoding_table(self.num_total_frames + self.num_stat_cond, self.hidden_size)
+		pos_embed = get_sinusoid_encoding_table(self.num_total_frames, self.hidden_size)
 		self.pos_embed.data.copy_(pos_embed.unsqueeze(0))
 
 		w = self.x_embedder.proj.weight.data
@@ -370,36 +370,30 @@ class FlowMatchingTransformer(BaseModel):
 		# Add control condition to the input
 		additional_x_input = []
 		if self.opt.use_alpha_mean:
-			additional_x_input.append(
-				self.alpha_mean_embed(alpha_dict['alpha_mean'].unsqueeze(1)) * self.opt.alpha_mean_scale if (train and random.random() < 0.9) else self.null_alpha_mean.unsqueeze(0).repeat(B, 1, 1)
-			) # (B, 1, dim_m_condition)
+			alpha_mean = alpha_dict['alpha_mean'].unsqueeze(1) * self.opt.alpha_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_alpha_mean.unsqueeze(0)
+			additional_x_input.append(self.alpha_mean_embed(alpha_mean)) # (B, 1, dim_m_condition)
 		if self.opt.use_alpha_std:
-			additional_x_input.append(
-				self.alpha_std_embed(alpha_dict['alpha_std'].unsqueeze(1)) * self.opt.alpha_std_scale if (train and random.random() < 0.9) else self.null_alpha_std.unsqueeze(0).repeat(B, 1, 1)
-			)   # (B, 1, dim_m_condition)
+			alpha_std = alpha_dict['alpha_std'].unsqueeze(1) * self.opt.alpha_std_scale if (train and random.random() < 0.9) or (not train) else self.null_alpha_std.unsqueeze(0)
+			additional_x_input.append(self.alpha_std_embed(alpha_std)) # (B, 1, dim_m_condition)
 		if self.opt.use_speed_mean:
-			additional_x_input.append(
-				self.speed_mean_embed(alpha_dict['speed_mean'].unsqueeze(1)) * self.opt.speed_mean_scale if (train and random.random() < 0.9) else self.null_speed_mean.unsqueeze(0).repeat(B, 1, 1)
-			) # (B, 1, dim_m_condition)
+			speed_mean = alpha_dict['speed_mean'].unsqueeze(1) * self.opt.speed_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_speed_mean.unsqueeze(0)
+			additional_x_input.append(self.speed_mean_embed(speed_mean)) # (B, 1, dim_m_condition)
 		if self.opt.use_speed_std:
-			additional_x_input.append(
-				self.speed_std_embed(alpha_dict['speed_std'].unsqueeze(1)) * self.opt.speed_std_scale if (train and random.random() < 0.9) else self.null_speed_std.unsqueeze(0).repeat(B, 1, 1)
-			)   # (B, 1, dim_m_condition)
+			speed_std = alpha_dict['speed_std'].unsqueeze(1) * self.opt.speed_std_scale if (train and random.random() < 0.9) or (not train) else self.null_speed_std.unsqueeze(0)
+			additional_x_input.append(self.speed_std_embed(speed_std)) # (B, 1, dim_m_condition)
 		if self.opt.use_accel_mean:
-			additional_x_input.append(
-				self.accel_mean_embed(alpha_dict['accel_mean'].unsqueeze(1)) * self.opt.accel_mean_scale if (train and random.random() < 0.9) else self.null_accel_mean.unsqueeze(0).repeat(B, 1, 1)
-			) # (B, 1, dim_m_condition)
+			accel_mean = alpha_dict['accel_mean'].unsqueeze(1) * self.opt.accel_mean_scale if (train and random.random() < 0.9) or (not train) else self.null_accel_mean.unsqueeze(0)
+			additional_x_input.append(self.accel_mean_embed(accel_mean)) # (B, 1, dim_m_condition)
 		if self.opt.use_accel_std:
-			additional_x_input.append(
-				self.accel_std_embed(alpha_dict['accel_std'].unsqueeze(1)) * self.opt.accel_std_scale if (train and random.random() < 0.9) else self.null_accel_std.unsqueeze(0).repeat(B, 1, 1)
-			)   # (B, 1, dim_m_condition)
+			accel_std = alpha_dict['accel_std'].unsqueeze(1) * self.opt.accel_std_scale if (train and random.random() < 0.9) or (not train) else self.null_accel_std.unsqueeze(0)
+			additional_x_input.append(self.accel_std_embed(accel_std)) # (B, 1, dim_m_condition)
+
+		x = x + self.pos_embed		# (N, L + L', D), where T = opt.wav2vec_sec * opt.fps, D = dim_w
 
 		# Concatenate alpha std to x after positional encoding
 		if self.num_stat_cond > 0:
-			additional_x_input = torch.cat(additional_x_input, dim=1)  # (B, 2, D)
+			additional_x_input = torch.cat(additional_x_input, dim=1)  # (B, self.num_stat_cond, D)
 			x = torch.cat([x, additional_x_input], dim=1) # (N, L + L' + self.num_stat_cond, D)
-
-		x = x + self.pos_embed		# (N, L + L' + self.num_stat_cond, D), where T = opt.wav2vec_sec * opt.fps, D = dim_w
 
 		wr = wr.repeat(1, wa.shape[1], 1)
 		we = we.repeat(1, wa.shape[1], 1)
@@ -445,6 +439,9 @@ class FlowMatchingTransformer(BaseModel):
 		s_cfg_scale=1.0,
 		**kwargs
 	) -> torch.Tensor:
+		if alpha_dict is not None:
+			alpha_dict = {k: v.unsqueeze(0) for k, v in alpha_dict.items()} # (20,) -> (1, 20)
+
 		if a_cfg_scale != 1.0 or r_cfg_scale != 1.0 or e_cfg_scale != 1.0 or s_cfg_scale != 1.0:
 			null_wa = torch.zeros_like(wa)
 			null_we = torch.zeros_like(we)
@@ -474,14 +471,18 @@ class FlowMatchingTransformer(BaseModel):
 				prev_x_cat  = torch.cat([prev_x, prev_x, prev_x], dim=0)
 				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa], dim=0)
 
-				alpha_dict_cat = {
-					'alpha_mean': torch.cat([alpha_dict['alpha_mean'], self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0),
-					'alpha_std': torch.cat([alpha_dict['alpha_std'], self.null_alpha_std, alpha_dict['alpha_std']], dim=0),
-					'speed_mean': torch.cat([alpha_dict['speed_mean'], self.null_speed_mean, alpha_dict['speed_mean']], dim=0),
-					'speed_std': torch.cat([alpha_dict['speed_std'], self.null_speed_std, alpha_dict['speed_std']], dim=0),
-					'accel_mean': torch.cat([alpha_dict['accel_mean'], self.null_accel_mean, alpha_dict['accel_mean']], dim=0),
-					'accel_std': torch.cat([alpha_dict['accel_std'], self.null_accel_std, alpha_dict['accel_std']], dim=0)
-				}
+				if self.opt.use_alpha_mean:
+					alpha_dict_cat['alpha_mean'] = torch.cat([alpha_dict['alpha_mean'], self.null_alpha_mean, self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0)
+				if self.opt.use_alpha_std:
+					alpha_dict_cat['alpha_std'] = torch.cat([alpha_dict['alpha_std'], self.null_alpha_std, self.null_alpha_std, alpha_dict['alpha_std']], dim=0)
+				if self.opt.use_speed_mean:
+					alpha_dict_cat['speed_mean'] = torch.cat([alpha_dict['speed_mean'], self.null_speed_mean, self.null_speed_mean, alpha_dict['speed_mean']], dim=0)
+				if self.opt.use_speed_std:
+					alpha_dict_cat['speed_std'] = torch.cat([alpha_dict['speed_std'], self.null_speed_std, self.null_speed_std, alpha_dict['speed_std']], dim=0)
+				if self.opt.use_accel_mean:
+					alpha_dict_cat['accel_mean'] = torch.cat([alpha_dict['accel_mean'], self.null_accel_mean, self.null_accel_mean, alpha_dict['accel_mean']], dim=0)
+				if self.opt.use_accel_std:
+					alpha_dict_cat['accel_std'] = torch.cat([alpha_dict['accel_std'], self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0)
 
 				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, train=False)
 				all_cond, uncond, emotion_uncond_stat = torch.chunk(model_output, chunks=3, dim=0)
@@ -511,14 +512,18 @@ class FlowMatchingTransformer(BaseModel):
 				prev_x_cat  = torch.cat([prev_x, prev_x, prev_x, prev_x], dim=0)
 				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa, prev_wa], dim=0)
 
-				alpha_dict_cat = {
-					'alpha_mean': torch.cat([alpha_dict['alpha_mean'], self.null_alpha_mean, self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0),
-					'alpha_std': torch.cat([alpha_dict['alpha_std'], self.null_alpha_std, self.null_alpha_std, alpha_dict['alpha_std']], dim=0),
-					'speed_mean': torch.cat([alpha_dict['speed_mean'], self.null_speed_mean, self.null_speed_mean, alpha_dict['speed_mean']], dim=0),
-					'speed_std': torch.cat([alpha_dict['speed_std'], self.null_speed_std, self.null_speed_std, alpha_dict['speed_std']], dim=0),
-					'accel_mean': torch.cat([alpha_dict['accel_mean'], self.null_accel_mean, self.null_accel_mean, alpha_dict['accel_mean']], dim=0),
-					'accel_std': torch.cat([alpha_dict['accel_std'], self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0)
-				}
+				if self.opt.use_alpha_mean:
+					alpha_dict_cat['alpha_mean'] = torch.cat([alpha_dict['alpha_mean'], self.null_alpha_mean, self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0)
+				if self.opt.use_alpha_std:
+					alpha_dict_cat['alpha_std'] = torch.cat([alpha_dict['alpha_std'], self.null_alpha_std, self.null_alpha_std, alpha_dict['alpha_std']], dim=0)
+				if self.opt.use_speed_mean:
+					alpha_dict_cat['speed_mean'] = torch.cat([alpha_dict['speed_mean'], self.null_speed_mean, self.null_speed_mean, alpha_dict['speed_mean']], dim=0)
+				if self.opt.use_speed_std:
+					alpha_dict_cat['speed_std'] = torch.cat([alpha_dict['speed_std'], self.null_speed_std, self.null_speed_std, alpha_dict['speed_std']], dim=0)
+				if self.opt.use_accel_mean:
+					alpha_dict_cat['accel_mean'] = torch.cat([alpha_dict['accel_mean'], self.null_accel_mean, self.null_accel_mean, alpha_dict['accel_mean']], dim=0)
+				if self.opt.use_accel_std:
+					alpha_dict_cat['accel_std'] = torch.cat([alpha_dict['accel_std'], self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0)
 
 				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, train=False)
 				all_cond, uncond, audio_uncond_all, all_uncond_emotion = torch.chunk(model_output, chunks=4, dim=0)

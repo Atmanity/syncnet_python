@@ -248,7 +248,8 @@ def compute_alpha_stats(
     use_speed_mean: bool = True,
     use_speed_std: bool = True,
     use_accel_mean: bool = True,
-    use_accel_std: bool = True
+    use_accel_std: bool = True,
+    device: str = None
 ):
     """
     alpha: (T, 20)
@@ -286,5 +287,8 @@ def compute_alpha_stats(
         if use_accel_std:
             abs_accel_std_over_time  = abs_d2.std(dim=0, unbiased=False)                  # (K,)
             alpha_dict['accel_std'] = abs_accel_std_over_time
+    
+    if device is not None:
+        alpha_dict = {k: v.to(device) for k, v in alpha_dict.items()}
 
     return alpha_dict

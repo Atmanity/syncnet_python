@@ -1,0 +1,143 @@
+# Example for the original FLOAT's LIA:
+# PYTHONPATH=./ python tools/prepare_inference_sample_for_behavior_control.py
+# Example for LIA_v3:
+# PYTHONPATH=./ python tools/prepare_inference_sample_for_behavior_control.py --lia_version LIA_v3 --lia_path checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth
+# Example for LIA-X:
+# PYTHONPATH=./ python tools/prepare_inference_sample_for_behavior_control.py --lia_version LIA_X --lia_path checkpoints/lia-x.pt
+
+
+from generate import DataProcessor, InferenceOptions
+import torch
+from loguru import logger
+import copy
+import argparse
+import numpy as np
+import cv2
+from typing import List
+
+class VideoDataProcessor(DataProcessor):
+
+    def default_video_loader(self, path: str) -> List[np.ndarray]:
+        cap = cv2.VideoCapture(path)
+        frames = []
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            frames.append(frame_rgb)
+        cap.release()
+        return frames
+
+def main(opt):
+
+    data_processor = VideoDataProcessor(opt)
+
+    ### Load LIA model
+    if opt.lia_version == "LIA_X":
+        from float.models.LIA_X.generator import Generator
+        motion_autoencoder = Generator(size = opt.input_size, motion_dim = opt.dim_m, scale=2)
+        motion_autoencoder.load_state_dict(torch.load("checkpoints/lia-x.pt", weights_only=True), strict=True)
+        logger.info(f"Rank {opt.rank}: Loaded LIA-X checkpoint from checkpoints/lia-x.pt")
+    else:
+        from float.models.generator import Generator
+        motion_autoencoder = Generator(size = opt.input_size, style_dim = opt.dim_w, motion_dim = opt.dim_m)
+        state_dict = torch.load(opt.lia_path)
+        motion_autoencoder.load_state_dict({k.replace("motion_autoencoder.", ""): v for k, v in state_dict.items() if k.startswith("motion_autoencoder.")})
+        logger.info(f"Loaded LIA weights from {opt.lia_path}")
+    logger.info("LIA version: " + opt.lia_version)
+    motion_autoencoder.cuda()
+    motion_autoencoder.eval()
+
+    ### Prepare reference image and audio
+    data, _ = data_processor.preprocess(opt.ref_img_path, opt.audio_path, no_crop=opt.no_crop)
+
+    s = data['s'].to(opt.device)
+    a = data['a']
+
+    with torch.no_grad():
+        if opt.lia_version == "LIA_X":
+            s_r, _, s_r_feats = motion_autoencoder.enc(s, input_target=None)
+        else:
+            s_r, _, s_r_feats = motion_autoencoder.enc(s, input_target=None)
+
+    # Phil Hellmuth example
+    # s_r: torch.Size([1, 512])
+    # a: torch.Size([1, 498579])
+    # ref_video_0: torch.Size([150, 20])
+    # ref_video_1: torch.Size([150, 20])
+
+    logger.info(f"s_r: {s_r.shape},  a: {a.shape}")
+
+    data_inference = {
+        's_r': s_r.cpu(),
+        's_r_feats': [f.cpu() for f in s_r_feats],
+        'a': a.cpu(),
+        'audio_path': opt.audio_path
+    }
+
+    def process_video(video_path, no_crop=False, max_frames=250):
+        raw_frames = data_processor.default_video_loader(video_path)
+        #
+        processed_frames = []
+        for f_index, f in enumerate(raw_frames):
+            if not no_crop:
+                f = data_processor.process_img(f)
+            # image transform
+            f_tensor = data_processor.transform(image=f)['image']  # (3, H, W)
+            processed_frames.append(f_tensor)
+            #
+            if len(processed_frames) >= max_frames:
+                break
+        # (T, 3, H, W) stack and add batch dimension
+        s_vid = torch.stack(processed_frames, dim=0)  # (T, 3, H, W)
+        return s_vid
+
+    ### Prepare reference videos
+    for idx, ref_vid_path in enumerate(opt.ref_vid_list):
+        ref_vid = process_video(ref_vid_path, no_crop=opt.no_crop, max_frames=150).to(opt.device)  # (T, 3, H, W)
+        with torch.no_grad():
+            ref_vid_x_r_lambda_all = []
+            for idx_batch, batch in enumerate(torch.split(ref_vid, opt.inference_batch_size, dim=0)):
+                if opt.lia_version == "LIA_X":
+                    s_r, _, _ = motion_autoencoder.enc(batch, input_target=None)
+                    ref_vid_x_r_lambda = motion_autoencoder.enc.enc_r2t(s_r) # (T, 40)
+                else:
+                    s_r, _, _ = motion_autoencoder.enc(batch, input_target=None)
+                    ref_vid_x_r_lambda = motion_autoencoder.enc.fc(s_r) # (T, 20)
+                logger.info(f"Processed batch {idx_batch} / {len(torch.split(ref_vid, opt.inference_batch_size, dim=0))}")
+                ref_vid_x_r_lambda_all.append(ref_vid_x_r_lambda)
+            ref_vid_x_r_lambda_all = torch.cat(ref_vid_x_r_lambda_all, dim=0)
+            data_inference[f"ref_video_{idx}"] = ref_vid_x_r_lambda_all.cpu()
+            logger.info(f"ref_vid: {ref_vid.shape}, ref_vid_x_r_lambda_all: {ref_vid_x_r_lambda_all.shape}")
+
+    save_path = f"data/behavior_control/data_inference_{opt.lia_version}.pth"
+    torch.save(data_inference, save_path)
+    logger.info(f"Saved to {save_path}")
+
+if __name__ == "__main__":
+
+    # Create InferenceOptions and add our custom arguments
+    opt_parser = InferenceOptions()
+    parser = opt_parser.initialize(argparse.ArgumentParser())
+
+    parser.add_argument("--inference_batch_size", type=int, default=16)
+
+    # Parse arguments
+    opt = parser.parse_args()
+    
+    # Set required attributes
+    opt.rank, opt.ngpus = 0, 1
+    opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
+    # Set reference image and audio path
+    opt.ref_img_path = "/home/ysuh/code/float_mingi/test_assets/influencers_v1/PhilHellmuth/ref_img/phil_512x512.png"
+    opt.audio_path = "/home/ysuh/code/float_mingi/test_assets/influencers_v1/PhilHellmuth/audio/travel.wav"
+    opt.ref_vid_list = [
+        "/home/ysuh/code/float_mingi/influencer_reference_videos_v2/talking/PhilHellmuth/phil_meeting_4_shot_001_056_face0_spk1_seg000_talking__01.mp4",
+        "/home/ysuh/code/float_mingi/influencer_reference_videos_v2/talking/PhilHellmuth/phil_meeting_4_shot_001_008_face0_spk1_seg000_talking__02.mp4"
+    ]
+
+    logger.info(opt)
+
+    main(opt)
