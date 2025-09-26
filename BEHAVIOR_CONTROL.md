@@ -84,11 +84,9 @@ Each `.pth` file uses the same filename as its corresponding reference image or 
 ```
 
 ## How to run inference
-1. To perform inference, execute the following command as an example:
+1. See the example command for running inference:
 ```bash
-PYTHONPATH=./ python tools/generate_behavior_control.py \
-    --reference_video_root /path/to/{Test Asset ID}/ \
-    --output_dir /path/to/output/folder/
+bash scripts/generate_behavior_control.sh
 ```
 2. This will generate videos organized in a directory structure that mirrors the input folder.
 ```bash
@@ -164,7 +162,7 @@ influencer_v1/
 
 # Setting up test assets for intermediate inference during training
 
-The main goal is to provide a quick and convenient way to monitor training progress. To do this, create a `data/behavior_control/data_inference_{LIA_VERSION}.pth` file containing: one reference image, one audio sample, and two reference videos—all from the same identity.
+The main goal is to provide a quick and convenient way to monitor training progress. To do this, create a `data/behavior_control/data_inference_{mode}_{LIA_VERSION}.pth` file containing: one reference image, one audio sample, and two reference videos—all from the same identity. Here, `mode` should be either `listening` or `talking`.
 ```python
 {
     "s_r": torch.tensor, # appearance latent: (1, 512)
@@ -176,27 +174,15 @@ The main goal is to provide a quick and convenient way to monitor training progr
     "ref_video_2": torch.tensor # motion latents: (T2, 20)
 }
 ```
+
 - Sample script to prepare test assets
 ```bash
-
+PYTHONPATH=./ python tools/prepare_test_assets.py
 ```
-- Sample script to prepare intermediate inference during training
+
+- Sample script to prepare data for intermediate inference during training
 ```bash
 PYTHONPATH=./ python tools/prepare_inference_sample_for_behavior_control.py \
     --lia_version LIA_X \
     --lia_path /path/to/lia.pth
 ```
-
-
-## TODOs
-- [x] explain about `latents_` -> separate pth files
-- [x] File structure for reference images and audios to use for generation
-- [x] Paths in a1 for the processed test assets
-- [x] Organize the test assets
-- [x] intermediate inference data preparation
-- [x] preprocess test assets
-- [x] explain about `video_list.txt`
-- [ ] Write the inference code
-- [ ] Monitor the inference runtime
-- [ ] intermediate inference during training
-- [ ] Add audio feature sizes

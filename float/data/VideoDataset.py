@@ -166,6 +166,17 @@ class VideoDataset(BaseDataset):
                 audio = torch.from_numpy(audio).float().squeeze(0)
                 r_s = f[f'r_s/{chunk_path}'][:]
                 r_s = torch.from_numpy(r_s).float()
+                #
+                alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
+                alpha_dict = compute_alpha_stats(
+                    alpha,
+                    use_alpha_mean=self.use_alpha_mean,
+                    use_alpha_std=self.use_alpha_std,
+                    use_speed_mean=self.use_speed_mean,
+                    use_speed_std=self.use_speed_std,
+                    use_accel_mean=self.use_accel_mean,
+                    use_accel_std=self.use_accel_std
+                )
                 if f'scores/{chunk_path}' in f:
                     speak_scores = f[f'scores/{chunk_path}'][:]
                     speak_scores = torch.from_numpy(speak_scores).float()

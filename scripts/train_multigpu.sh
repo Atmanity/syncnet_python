@@ -1,29 +1,30 @@
 #!/bin/bash
 
 # Training configuration
-gpus=3,4 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
+gpus=2,5 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
 epoch=300
 batch_size=128 # batch_size per GPU (total effective batch_size = batch_size * num_gpus * gradient_accumulation_steps)
-datasets="HDTF RAVDESS" #"HDTF RAVDESS" # "TheSkinDeep"
+# datasets="HDTF RAVDESS Hallo3" #"HDTF RAVDESS" # "TheSkinDeep"
+# mode="talking"
+datasets="RealTalkListening PsychologyIsListening AmplifyMeHubListening SeamlessV3Listening" #"HDTF RAVDESS" # "TheSkinDeep"
+mode="listening"
 lr=1e-3 #1e-3 # 5e-4
 gc=1.0 # gradient clipping
 dim_w=512 # 1024 for LIA-X
 dim_m=20 # 40 for LIA-X
 vel_loss_weight=1.0
 gradient_accumulation_steps=1 # gradient accumulation steps (1 = no accumulation)
-lia_version='highres' # highres | LIA_v3 | LIA_X
-lia_path="./checkpoints/float.pth" # highres
-# lia_path="./checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth" # LIA_v3
+lia_version='LIA_v3' # highres | LIA_v3 | LIA_X
+# lia_path="./checkpoints/float.pth" # highres
+lia_path="./checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth" # LIA_v3
 # lia_path="./checkpoints/lia-x.pt" # LIA_X
-mode="talking"
 data_root_dir="./data/"
 r_s_scale=1.0 # 10.0 for LIA-X
 num_processes=$(echo $gpus | tr ',' '\n' | wc -l)
 
 datasets_str=$(echo $datasets | tr ' ' '_')
 total_batch_size=$((batch_size * num_processes * gradient_accumulation_steps))
-# exp_name="epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}"
-exp_name="tmp_behavior_control_${lia_version}"
+exp_name="epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}"
 
 netstat -tulpn | grep 29500
 

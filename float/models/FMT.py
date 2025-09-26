@@ -488,7 +488,7 @@ class FlowMatchingTransformer(BaseModel):
 				all_cond, uncond, emotion_uncond_stat = torch.chunk(model_output, chunks=3, dim=0)
 
 				# Classifier-free vector field (cfv) incremental manner
-				return uncond + e_cfg_scale * (emotion_uncond_stat - uncond) + s_cfg_scale * (all_cond - emotion_uncond_stat)
+				return uncond + e_cfg_scale * (emotion_uncond_stat - uncond) + (1 - t) * s_cfg_scale * (all_cond - emotion_uncond_stat)
 			elif (not self.opt.disable_audio_condition) and self.num_stat_cond == 0:
 				audio_cat 	= torch.cat([wa, null_wa, wa], dim=0) 			# concat along batch
 				ref_cat  	= torch.cat([wr, wr, wr], dim=0)				# concat along batch
@@ -529,7 +529,7 @@ class FlowMatchingTransformer(BaseModel):
 				all_cond, uncond, audio_uncond_all, all_uncond_emotion = torch.chunk(model_output, chunks=4, dim=0)
 
 				# Classifier-free vector field (cfv) incremental manner
-				return uncond + a_cfg_scale * (audio_uncond_all - uncond) + s_cfg_scale * (all_uncond_emotion - audio_uncond_all) + e_cfg_scale * (all_cond - all_uncond_emotion)
+				return uncond + a_cfg_scale * (audio_uncond_all - uncond) + (1 - t) * s_cfg_scale * (all_uncond_emotion - audio_uncond_all) + e_cfg_scale * (all_cond - all_uncond_emotion)
 				# return uncond + a_cfg_scale * (audio_uncond_all - uncond) + (1 - t) * s_cfg_scale * (all_uncond_emotion - audio_uncond_all) + e_cfg_scale * (all_cond - all_uncond_emotion)
 		else:
 			return self.forward(t, x, wa, wr, we, alpha_dict, prev_x, prev_wa, train = False)
