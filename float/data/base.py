@@ -8,6 +8,7 @@ class BaseDataset(Dataset):
         self,
         root_dir,
         window_size=60,
+        curr_window_size=50,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -50,6 +51,7 @@ class BaseDataset(Dataset):
         """
         self.root_dir = Path(root_dir)
         self.window_size = window_size
+        self.curr_window_size = curr_window_size
         self.transform = transform
         self.audio_transform = audio_transform
         self.audio_sample_rate = audio_sample_rate

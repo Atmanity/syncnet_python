@@ -9,6 +9,7 @@ class TFHPDataset(BaseDataset):
         self,
         root_dir,
         window_size=60,
+        curr_window_size=50,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -37,6 +38,7 @@ class TFHPDataset(BaseDataset):
         super().__init__(
             root_dir,
             window_size,
+            curr_window_size,
             transform,
             audio_transform,
             audio_sample_rate,

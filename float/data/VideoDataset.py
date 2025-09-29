@@ -19,6 +19,7 @@ class VideoDataset(BaseDataset):
         self,
         root_dir,
         window_size=60,
+        curr_window_size=50,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -62,6 +63,7 @@ class VideoDataset(BaseDataset):
         super().__init__(
             root_dir,
             window_size,
+            curr_window_size,
             transform,
             audio_transform,
             audio_sample_rate,
@@ -169,7 +171,7 @@ class VideoDataset(BaseDataset):
                 #
                 alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
                 alpha_dict = compute_alpha_stats(
-                    alpha,
+                    alpha[-self.curr_window_size:, :],
                     use_alpha_mean=self.use_alpha_mean,
                     use_alpha_std=self.use_alpha_std,
                     use_speed_mean=self.use_speed_mean,
