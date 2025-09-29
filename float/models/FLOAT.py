@@ -188,6 +188,12 @@ class FLOAT(BaseModel):
         # print(f"x_t: {x_t.shape}, wa_t: {wa_t.shape}, r_s: {r_s.shape}, we: {we.shape}, prev_x: {prev_x.shape}, prev_wa: {prev_wa.shape}")
         # dx1_pred: (B, L, 512)
 
+        if self.fmt.num_stat_cond > 0:
+            if random.random() < 0.9:
+                alpha_dict = {k: v.unsqueeze(1) for k, v in alpha_dict.items()}
+            else:
+                alpha_dict = self.fmt.get_null_alpha_statistics(B)
+
         if random.random() < 0.9:
             dx1_pred = self.fmt.forward(
                 t, x_t, wa_t, r_s_0, we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, train=True
