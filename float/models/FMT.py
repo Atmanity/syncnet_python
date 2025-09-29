@@ -459,7 +459,7 @@ class FlowMatchingTransformer(BaseModel):
 
 			alpha_dict_cat = {}
 			if self.opt.disable_audio_condition and self.num_stat_cond == 0:
-				logger.info("disable_audio_condition and num_stat_cond == 0")
+				# logger.info("disable_audio_condition and num_stat_cond == 0")
 				audio_cat 	= torch.cat([wa, wa], dim=0) 			# concat along batch
 				ref_cat  	= torch.cat([wr, wr], dim=0)				# concat along batch
 				emotion_cat = torch.cat([we, null_we], dim=0)		# concat along batch
@@ -474,7 +474,7 @@ class FlowMatchingTransformer(BaseModel):
 				# Classifier-free vector field (cfv) incremental manner
 				return uncond + e_cfg_scale * (all_cond - uncond)
 			elif self.opt.disable_audio_condition and self.num_stat_cond > 0:
-				logger.info("disable_audio_condition and num_stat_cond > 0")
+				# logger.info("disable_audio_condition and num_stat_cond > 0")
 				audio_cat 	= torch.cat([wa, wa, wa], dim=0) 			# concat along batch
 				ref_cat  	= torch.cat([wr, wr, wr], dim=0)				# concat along batch
 				emotion_cat = torch.cat([we, null_we, we], dim=0)		# concat along batch
@@ -484,17 +484,17 @@ class FlowMatchingTransformer(BaseModel):
 				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa], dim=0)
 
 				if self.opt.use_alpha_mean:
-					alpha_dict_cat['alpha_mean'] = torch.cat([alpha_dict['alpha_mean'], self.null_alpha_mean, self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0)
+					alpha_dict_cat['alpha_mean'] = torch.stack([alpha_dict['alpha_mean'], self.null_alpha_mean, self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0)
 				if self.opt.use_alpha_std:
-					alpha_dict_cat['alpha_std'] = torch.cat([alpha_dict['alpha_std'], self.null_alpha_std, self.null_alpha_std, alpha_dict['alpha_std']], dim=0)
+					alpha_dict_cat['alpha_std'] = torch.stack([alpha_dict['alpha_std'], self.null_alpha_std, self.null_alpha_std, alpha_dict['alpha_std']], dim=0)
 				if self.opt.use_speed_mean:
-					alpha_dict_cat['speed_mean'] = torch.cat([alpha_dict['speed_mean'], self.null_speed_mean, self.null_speed_mean, alpha_dict['speed_mean']], dim=0)
+					alpha_dict_cat['speed_mean'] = torch.stack([alpha_dict['speed_mean'], self.null_speed_mean, self.null_speed_mean, alpha_dict['speed_mean']], dim=0)
 				if self.opt.use_speed_std:
-					alpha_dict_cat['speed_std'] = torch.cat([alpha_dict['speed_std'], self.null_speed_std, self.null_speed_std, alpha_dict['speed_std']], dim=0)
+					alpha_dict_cat['speed_std'] = torch.stack([alpha_dict['speed_std'], self.null_speed_std, self.null_speed_std, alpha_dict['speed_std']], dim=0)
 				if self.opt.use_accel_mean:
-					alpha_dict_cat['accel_mean'] = torch.cat([alpha_dict['accel_mean'], self.null_accel_mean, self.null_accel_mean, alpha_dict['accel_mean']], dim=0)
+					alpha_dict_cat['accel_mean'] = torch.stack([alpha_dict['accel_mean'], self.null_accel_mean, self.null_accel_mean, alpha_dict['accel_mean']], dim=0)
 				if self.opt.use_accel_std:
-					alpha_dict_cat['accel_std'] = torch.cat([alpha_dict['accel_std'], self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0)
+					alpha_dict_cat['accel_std'] = torch.stack([alpha_dict['accel_std'], self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0)
 
 				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, train=False)
 				all_cond, uncond, emotion_uncond_stat = torch.chunk(model_output, chunks=3, dim=0)
@@ -502,7 +502,7 @@ class FlowMatchingTransformer(BaseModel):
 				# Classifier-free vector field (cfv) incremental manner
 				return uncond + e_cfg_scale * (emotion_uncond_stat - uncond) + (1 - t) * s_cfg_scale * (all_cond - emotion_uncond_stat)
 			elif (not self.opt.disable_audio_condition) and self.num_stat_cond == 0:
-				logger.info("use_audio_condition and num_stat_cond == 0")
+				# logger.info("use_audio_condition and num_stat_cond == 0")
 				audio_cat 	= torch.cat([wa, null_wa, wa], dim=0) 			# concat along batch
 				ref_cat  	= torch.cat([wr, wr, wr], dim=0)				# concat along batch
 				emotion_cat = torch.cat([we, null_we, null_we], dim=0)		# concat along batch
@@ -517,7 +517,7 @@ class FlowMatchingTransformer(BaseModel):
 				# Classifier-free vector field (cfv) incremental manner
 				return uncond + a_cfg_scale * (audio_uncond_emotion - uncond) + e_cfg_scale * (all_cond - audio_uncond_emotion)
 			else:
-				logger.info("use_audio_condition and num_stat_cond > 0")
+				# logger.info("use_audio_condition and num_stat_cond > 0")
 				audio_cat 	= torch.cat([wa, null_wa, wa, wa], dim=0) 			# concat along batch
 				ref_cat  	= torch.cat([wr, wr, wr, wr], dim=0)				# concat along batch
 				emotion_cat = torch.cat([we, null_we, null_we, we], dim=0)		# concat along batch
@@ -527,17 +527,17 @@ class FlowMatchingTransformer(BaseModel):
 				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa, prev_wa], dim=0)
 
 				if self.opt.use_alpha_mean:
-					alpha_dict_cat['alpha_mean'] = torch.cat([self.null_alpha_mean, self.null_alpha_mean, self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0)
+					alpha_dict_cat['alpha_mean'] = torch.stack([self.null_alpha_mean, self.null_alpha_mean, self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0)
 				if self.opt.use_alpha_std:
-					alpha_dict_cat['alpha_std'] = torch.cat([self.null_alpha_std, self.null_alpha_std, self.null_alpha_std, alpha_dict['alpha_std']], dim=0)
+					alpha_dict_cat['alpha_std'] = torch.stack([self.null_alpha_std, self.null_alpha_std, self.null_alpha_std, alpha_dict['alpha_std']], dim=0)
 				if self.opt.use_speed_mean:
-					alpha_dict_cat['speed_mean'] = torch.cat([self.null_speed_mean, self.null_speed_mean, self.null_speed_mean, alpha_dict['speed_mean']], dim=0)
+					alpha_dict_cat['speed_mean'] = torch.stack([self.null_speed_mean, self.null_speed_mean, self.null_speed_mean, alpha_dict['speed_mean']], dim=0)
 				if self.opt.use_speed_std:
-					alpha_dict_cat['speed_std'] = torch.cat([self.null_speed_std, self.null_speed_std, self.null_speed_std, alpha_dict['speed_std']], dim=0)
+					alpha_dict_cat['speed_std'] = torch.stack([self.null_speed_std, self.null_speed_std, self.null_speed_std, alpha_dict['speed_std']], dim=0)
 				if self.opt.use_accel_mean:
-					alpha_dict_cat['accel_mean'] = torch.cat([self.null_accel_mean, self.null_accel_mean, self.null_accel_mean, alpha_dict['accel_mean']], dim=0)
+					alpha_dict_cat['accel_mean'] = torch.stack([self.null_accel_mean, self.null_accel_mean, self.null_accel_mean, alpha_dict['accel_mean']], dim=0)
 				if self.opt.use_accel_std:
-					alpha_dict_cat['accel_std'] = torch.cat([self.null_accel_std, self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0)
+					alpha_dict_cat['accel_std'] = torch.stack([self.null_accel_std, self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0)
 
 				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, train=False)
 				all_cond, uncond, audio_uncond_emotion, std_cond = torch.chunk(model_output, chunks=4, dim=0)
