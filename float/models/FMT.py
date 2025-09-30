@@ -372,6 +372,7 @@ class FlowMatchingTransformer(BaseModel):
 		wa = self.sequence_embedder(wa, dropout_prob = self.opt.audio_dropout_prob, train=train)
 		wr = self.sequence_embedder(wr.unsqueeze(1), dropout_prob = self.opt.ref_dropout_prob, train=train)
 		we = self.sequence_embedder(we, dropout_prob = self.opt.emotion_dropout_prob, train=train)
+		alpha_dict = {k: self.sequence_embedder(v, dropout_prob = self.opt.alpha_dropout_prob, train=train) for k, v in alpha_dict.items()}
 
 		# previous condition encoding
 		if prev_x is not None:
@@ -386,17 +387,17 @@ class FlowMatchingTransformer(BaseModel):
 		# Add control condition to the input
 		additional_x_input = []
 		if self.opt.use_alpha_mean:
-			additional_x_input.append(self.alpha_mean_embed(alpha_dict['alpha_mean']) * self.opt.alpha_mean_scale) # (B, 1, dim_m_condition)
+			additional_x_input.append(self.alpha_mean_embed(alpha_dict['alpha_mean'] * self.opt.alpha_mean_scale)) # (B, 1, dim_m_condition)
 		if self.opt.use_alpha_std:
-			additional_x_input.append(self.alpha_std_embed(alpha_dict['alpha_std']) * self.opt.alpha_std_scale) # (B, 1, dim_m_condition)
+			additional_x_input.append(self.alpha_std_embed(alpha_dict['alpha_std'] * self.opt.alpha_std_scale)) # (B, 1, dim_m_condition)
 		if self.opt.use_speed_mean:
-			additional_x_input.append(self.speed_mean_embed(alpha_dict['speed_mean']) * self.opt.speed_mean_scale) # (B, 1, dim_m_condition)
+			additional_x_input.append(self.speed_mean_embed(alpha_dict['speed_mean'] * self.opt.speed_mean_scale)) # (B, 1, dim_m_condition)
 		if self.opt.use_speed_std:
-			additional_x_input.append(self.speed_std_embed(alpha_dict['speed_std']) * self.opt.speed_std_scale) # (B, 1, dim_m_condition)
+			additional_x_input.append(self.speed_std_embed(alpha_dict['speed_std'] * self.opt.speed_std_scale)) # (B, 1, dim_m_condition)
 		if self.opt.use_accel_mean:
-			additional_x_input.append(self.accel_mean_embed(alpha_dict['accel_mean']) * self.opt.accel_mean_scale) # (B, 1, dim_m_condition)
+			additional_x_input.append(self.accel_mean_embed(alpha_dict['accel_mean'] * self.opt.accel_mean_scale)) # (B, 1, dim_m_condition)
 		if self.opt.use_accel_std:
-			additional_x_input.append(self.accel_std_embed(alpha_dict['accel_std']) * self.opt.accel_std_scale) # (B, 1, dim_m_condition)
+			additional_x_input.append(self.accel_std_embed(alpha_dict['accel_std'] * self.opt.accel_std_scale)) # (B, 1, dim_m_condition)
 
 		x = x + self.pos_embed		# (N, L + L', D), where T = opt.wav2vec_sec * opt.fps, D = dim_w
 

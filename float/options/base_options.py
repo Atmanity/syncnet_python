@@ -34,6 +34,7 @@ class BaseOptions():
 		parser.add_argument('--audio_dropout_prob', default=0.1, type=float)
 		parser.add_argument('--ref_dropout_prob', default=0.1, type=float)
 		parser.add_argument('--emotion_dropout_prob', default=0.1, type=float)
+		parser.add_argument('--alpha_dropout_prob', default=0.1, type=float)
 
 		# model Hyper Parameters
 		parser.add_argument('--style_dim', type=int, default=512, help='w latent dimension')
