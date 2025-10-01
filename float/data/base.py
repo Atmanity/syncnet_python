@@ -2,6 +2,7 @@ from torch.utils.data import Dataset
 from pathlib import Path
 from transformers import Wav2Vec2FeatureExtractor
 import torch
+from loguru import logger
 
 class BaseDataset(Dataset):
     def __init__(
@@ -74,6 +75,7 @@ class BaseDataset(Dataset):
         self.index_dataset()
         lia_Q_key = 'dec.direction.weight' if lia_version == 'LIA_X' else 'motion_autoencoder.dec.direction.weight'
         self.lia_Q = torch.load(self.lia_path, map_location="cpu")[lia_Q_key] # (512, 20) if highres or LIA_v3,  (1024, 40) if LIA_X
+        logger.info(f"In BaseDataset: Loaded LIA checkpoint from {self.lia_path}")
 
         self.use_alpha_mean = use_alpha_mean
         self.use_alpha_std = use_alpha_std

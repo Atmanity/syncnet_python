@@ -169,16 +169,6 @@ class VideoDataset(BaseDataset):
                 r_s = f[f'r_s/{chunk_path}'][:]
                 r_s = torch.from_numpy(r_s).float()
                 #
-                alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
-                alpha_dict = compute_alpha_stats(
-                    alpha[-self.curr_window_size:, :],
-                    use_alpha_mean=self.use_alpha_mean,
-                    use_alpha_std=self.use_alpha_std,
-                    use_speed_mean=self.use_speed_mean,
-                    use_speed_std=self.use_speed_std,
-                    use_accel_mean=self.use_accel_mean,
-                    use_accel_std=self.use_accel_std
-                )
                 if f'scores/{chunk_path}' in f:
                     speak_scores = f[f'scores/{chunk_path}'][:]
                     speak_scores = torch.from_numpy(speak_scores).float()
@@ -204,30 +194,34 @@ class VideoDataset(BaseDataset):
                     speak_scores2 = f[f'scores/{next_chunk_path}'][:]
                     speak_scores2 = torch.from_numpy(speak_scores2).float()
 
+                # concat
                 audio = torch.cat([audio1, audio2], dim=0)
                 r_s = torch.cat([r_s1, r_s2], dim=0)
                 if f'scores/{chunk_path}' in f and f'scores/{next_chunk_path}' in f:
                     speak_scores = torch.cat([speak_scores1, speak_scores2], dim=0)
 
+                # sample window
                 start_frame = random.randint(0, r_s.shape[0] - self.window_size)
                 end_frame = start_frame + self.window_size
                 r_s = r_s[start_frame:end_frame, :] # [T, 512]
-                alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
-                alpha_dict = compute_alpha_stats(
-                    alpha,
-                    use_alpha_mean=self.use_alpha_mean,
-                    use_alpha_std=self.use_alpha_std,
-                    use_speed_mean=self.use_speed_mean,
-                    use_speed_std=self.use_speed_std,
-                    use_accel_mean=self.use_accel_mean,
-                    use_accel_std=self.use_accel_std
-                )
                 if f'scores/{chunk_path}' in f and f'scores/{next_chunk_path}' in f:
                     speak_scores = speak_scores[start_frame:end_frame]
 
                 audio_start = start_frame * self.audio_sample_rate // self.fps
                 audio_end = audio_start + self.window_size * self.audio_sample_rate // self.fps
                 audio = audio[audio_start:audio_end]
+
+            # compute alpha
+            alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
+            alpha_dict = compute_alpha_stats(
+                alpha[-self.curr_window_size:, :],
+                use_alpha_mean=self.use_alpha_mean,
+                use_alpha_std=self.use_alpha_std,
+                use_speed_mean=self.use_speed_mean,
+                use_speed_std=self.use_speed_std,
+                use_accel_mean=self.use_accel_mean,
+                use_accel_std=self.use_accel_std
+            )
 
         if self.audio_transform:
             audio = self.audio_transform(audio)
