@@ -21,6 +21,16 @@ from float.data import RAVDESSDataset
 from torch.utils.data import DataLoader
 from torchvision import transforms
 
+from tools.detect_failure_case import DetectFailureCase
+
+# Add this import at the top of generate.py
+try:
+    from insightface.app import FaceAnalysis
+    INSIGHTFACE_AVAILABLE = True
+except ImportError:
+    INSIGHTFACE_AVAILABLE = False
+    print("Warning: InsightFace not available. Install with: pip install insightface")
+
 class DataProcessor:
     def __init__(self, opt):
         self.opt = opt
@@ -29,6 +39,9 @@ class DataProcessor:
         self.input_size = opt.input_size
 
         self.fa = face_alignment.FaceAlignment(face_alignment.LandmarksType.TWO_D, flip_input=False)
+
+        # Initialize InsightFace app as None - will be initialized on first use
+        self.insightface_app = None
 
         # wav2vec2 audio preprocessor
         self.wav2vec_preprocessor = Wav2Vec2FeatureExtractor.from_pretrained(opt.wav2vec_model_path, local_files_only=True)
@@ -55,11 +68,170 @@ class DataProcessor:
         mx  = int((bboxes[0] + bboxes[2]) / 2)
 
         bs = int(max(bsy, bsx) * 1.6)
+        # bs = int(max(bsy, bsx) * 1.2)  # larger face
+        # bs = int(max(bsy, bsx) * 1.8)  # smaller face
         img = cv2.copyMakeBorder(img, bs, bs, bs, bs, cv2.BORDER_CONSTANT, value=0)
         my, mx  = my + bs, mx + bs      # BBox center y, bbox center x
 
         crop_img = img[my - bs:my + bs,mx - bs:mx + bs]
         crop_img = cv2.resize(crop_img, dsize = (self.input_size, self.input_size), interpolation = cv2.INTER_AREA if mult < 1. else cv2.INTER_CUBIC)
+        return crop_img
+
+    # TODO: This is a long method, will put it into an utility or tool folder.
+    @torch.no_grad()
+    def process_img_insightface(self, img: np.ndarray, use_padding: bool = True) -> np.ndarray:
+        """
+        Process image using InsightFace detection and video pipeline cropping logic.
+        This replaces the original process_img() method to use the same detection
+        and cropping approach as detect_faces_video.py and crop_video.py.
+
+        Args:
+            img: Input image as numpy array (H, W, C)
+            use_padding: If True, adds padding to ensure full crop size even near boundaries.
+                        If False, crops without padding and may result in smaller crops near edges.
+
+        Returns:
+            Cropped and resized face image as numpy array (input_size, input_size, C)
+        """
+        # Import InsightFace here to avoid dependency issues if not available
+        try:
+            from insightface.app import FaceAnalysis
+        except ImportError:
+            print("Warning: InsightFace not available, falling back to face_alignment")
+            return self.process_img(img)
+
+        # Initialize InsightFace app if not already done
+        if not hasattr(self, 'insightface_app') or self.insightface_app is None:
+            try:
+                self.insightface_app = FaceAnalysis(
+                    name="buffalo_l",
+                    providers=["CUDAExecutionProvider"] if torch.cuda.is_available() else ["CPUExecutionProvider"],
+                    batch_size=1
+                )
+                self.insightface_app.prepare(ctx_id=0, det_size=(640, 640))
+            except Exception as e:
+                print(f"Warning: Failed to initialize InsightFace: {e}, falling back to face_alignment")
+                return self.process_img(img)
+
+        # Detect faces using InsightFace (same as detect_faces_video.py)
+        try:
+            faces = self.insightface_app.get(img, max_num=0)
+        except Exception as e:
+            print(f"Warning: InsightFace detection failed: {e}, falling back to face_alignment")
+            return self.process_img(img)
+
+        if not faces:
+            # Fallback to original face_alignment if no faces detected
+            print("Warning: No faces detected with InsightFace, falling back to face_alignment")
+            return self.process_img(img)
+
+        # Find the best face using the same logic as detect_faces_video.py
+        best_face = None
+        best_score = 0
+
+        for f in faces:
+            # Calculate bounding box area (size)
+            bbox_area = (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1])
+            # Combine confidence score and size (normalize area by image size)
+            img_area = img.shape[0] * img.shape[1]
+            size_ratio = bbox_area / img_area
+            # Score combines detection confidence and relative size
+            combined_score = f.det_score * (1 + size_ratio)
+
+            if combined_score > best_score:
+                best_score = combined_score
+                best_face = f
+
+        if best_face is None:
+            print("Warning: No suitable face found, falling back to face_alignment")
+            return self.process_img(img)
+
+        # Get bounding box from InsightFace (format: [x1, y1, x2, y2])
+        bbox = best_face.bbox.tolist()
+
+        # Use the same enlargement logic as crop_video.py
+        enlargement_factor = 1.6
+        # enlargement_factor = 1.2
+        # enlargement_factor = 1.8
+        img_height, img_width = img.shape[:2]
+
+        # Calculate current width and height
+        x1, y1, x2, y2 = bbox
+        width = x2 - x1
+        height = y2 - y1
+
+        # Calculate center point
+        center_x = (x1 + x2) / 2
+        center_y = (y1 + y2) / 2
+
+        # Calculate enlarged dimensions
+        new_width = width * enlargement_factor
+        new_height = height * enlargement_factor
+
+        # Make it square by using the maximum dimension
+        square_size = max(new_width, new_height)
+
+        if use_padding:
+            # Calculate the required padding (similar to original process_img)
+            # This is the radius from center to edge of the square
+            bs = int(square_size / 2)
+
+            # Pad the image with zeros (same as original process_img)
+            img = cv2.copyMakeBorder(img, bs, bs, bs, bs, cv2.BORDER_CONSTANT, value=0)
+
+            # Adjust center coordinates by adding the padding offset
+            center_x += bs
+            center_y += bs
+
+            # Calculate square bbox coordinates centered on the adjusted center
+            new_x1 = int(center_x - square_size / 2)
+            new_y1 = int(center_y - square_size / 2)
+            new_x2 = int(center_x + square_size / 2)
+            new_y2 = int(center_y + square_size / 2)
+
+        else:
+            # No padding approach - clamp to image bounds
+            new_x1 = center_x - square_size / 2
+            new_y1 = center_y - square_size / 2
+            new_x2 = center_x + square_size / 2
+            new_y2 = center_y + square_size / 2
+
+            # Clamp to image bounds
+            new_x1 = max(0, int(new_x1))
+            new_y1 = max(0, int(new_y1))
+            new_x2 = min(img_width, int(new_x2))
+            new_y2 = min(img_height, int(new_y2))
+
+            # After clamping, the bbox might not be perfectly square anymore
+            # So we need to adjust to maintain square aspect ratio within bounds
+            actual_width = new_x2 - new_x1
+            actual_height = new_y2 - new_y1
+
+            if actual_width != actual_height:
+                # Make it square by using the smaller dimension (due to boundary constraints)
+                min_size = min(actual_width, actual_height)
+
+                # Recalculate centered square bbox with the constrained size
+                new_x1 = max(0, int(center_x - min_size / 2))
+                new_y1 = max(0, int(center_y - min_size / 2))
+                new_x2 = min(img_width, new_x1 + min_size)
+                new_y2 = min(img_height, new_y1 + min_size)
+
+                # Final adjustment to ensure it fits within bounds
+                if new_x2 > img_width:
+                    new_x1 = img_width - min_size
+                    new_x2 = img_width
+                if new_y2 > img_height:
+                    new_y1 = img_height - min_size
+                    new_y2 = img_height
+
+        # Crop the image using the enlarged bounding box
+        crop_img = img[new_y1:new_y2, new_x1:new_x2]
+
+        # Resize to target input size
+        crop_img = cv2.resize(crop_img, dsize=(self.input_size, self.input_size),
+                            interpolation=cv2.INTER_AREA if crop_img.shape[0] > self.input_size else cv2.INTER_CUBIC)
+
         return crop_img
 
     def default_img_loader(self, path) -> np.ndarray:
@@ -68,7 +240,38 @@ class DataProcessor:
 
     def default_aud_loader(self, path: str) -> torch.Tensor:
         speech_array, sampling_rate = librosa.load(path, sr = self.sampling_rate)
+        print('### speech_array (before)', speech_array)
+        # speech_array = np.zeros_like(speech_array)  # idle
+        print('### speech_array (after)', speech_array)
         return self.wav2vec_preprocessor(speech_array, sampling_rate = sampling_rate, return_tensors = 'pt').input_values[0]
+
+    def default_aud_loader_mix_audio_silence(self, path: str, chunk_second: int = 8) -> torch.Tensor:
+        """
+        Mix audio with the original audio and silence every n-second chunk to check the model's ability to handle silence.
+        - If the chunk index is even, replace the chunk with silence.
+        - If the chunk index is odd, keep the original chunk.
+        """
+        speech_array, sampling_rate = librosa.load(path, sr=self.sampling_rate)
+
+        # Number of samples in n seconds
+        chunk_size = int(chunk_second * sampling_rate)
+
+        # Create a copy to modify
+        modified_array = speech_array.copy()
+
+        # Iterate over chunks
+        for i in range(0, len(modified_array), chunk_size):
+            chunk_idx = i // chunk_size
+            if chunk_idx % 2 == 0:
+                # Even index → silence
+                modified_array[i : i + chunk_size] = 0.0
+            # Odd index → keep original (do nothing)
+
+        return self.wav2vec_preprocessor(
+            modified_array,
+            sampling_rate=sampling_rate,
+            return_tensors="pt"
+        ).input_values[0]
 
     def preprocess(
         self,
@@ -81,6 +284,7 @@ class DataProcessor:
         s = self.default_img_loader(ref_path)
         if not no_crop:
             s = self.process_img(s)
+            # s = self.process_img_insightface(s, use_padding=False)  # same as training data
         s = self.transform(image=s)['image'].unsqueeze(0)
         a = self.default_aud_loader(audio_path).unsqueeze(0)
         if prev_r_s_path is not None:
@@ -229,7 +433,8 @@ class InferenceAgent:
         no_crop: bool         = False,
         seed: int            = 25,
         verbose: bool         = False,
-        save_latent: bool     = False
+        save_latent: bool     = False,
+        detect_failure_case: bool = False
     ) -> str:
 
         data, prev_a_temp_path = self.data_processor.preprocess(
@@ -263,6 +468,12 @@ class InferenceAgent:
             print(f"> [Done] result saved at {res_video_path}")
             if save_latent:
                 print(f"> [Done] latent saved at {latent_path}")
+
+        # detect failure case
+        if detect_failure_case:
+            failure_case_detector = DetectFailureCase(self.opt, self.G.motion_autoencoder, data, res_video_path)
+            failure_case_detector.detect_failure(output['r_d'])
+
         return res_video_path
 
 
@@ -292,6 +503,8 @@ class InferenceOptions(BaseOptions):
                 default="./results", type=str, help='result dir')
         parser.add_argument('--save_latent',
                 action = 'store_true', help = 'save latent')
+        parser.add_argument('--detect_failure_case',
+                action = 'store_true', help = 'detect failure case')
         return parser
 
 
@@ -327,8 +540,10 @@ if __name__ == '__main__':
         emo         = opt.emo,
         nfe            = opt.nfe,
         no_crop     = opt.no_crop,
-        seed         = opt.seed,
-        save_latent = opt.save_latent
+        seed        = opt.seed,
+        # is_speaking = opt.is_speaking,
+        save_latent = opt.save_latent,
+        detect_failure_case = opt.detect_failure_case
     )
 
     ### For debugging

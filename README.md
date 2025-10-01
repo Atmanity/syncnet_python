@@ -264,6 +264,13 @@ python generate.py \
 | `--e_cfg_scale` | Emotion classifier-free guidance scale | `1` |
 | `--ckpt_path` | Path to model checkpoint | Required |
 
+
+### Failure Detection
+To enable failure detection during the inference, simply add the ```--detect_failure_case``` flag.
+
+For quality analysis and failure detection of generated videos, see [Failure Detection Documentation](run_failure_detection.md).
+
+
 ## Tools
 
 We keep utility scripts in the `tools/` directory. 
