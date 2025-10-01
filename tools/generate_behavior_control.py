@@ -178,8 +178,7 @@ if __name__ == '__main__':
                     logger.info("-" * 50)
                     cnt += 1
 
-                    if True:
-                    # try:
+                    try:
                         # Run inference for this combination
                         agent.run_inference_from_latent(
                             res_video_path,
@@ -196,10 +195,38 @@ if __name__ == '__main__':
                         )
                         logger.info(f"  ✓ Successfully generated: {res_video_path}")
                         successful += 1
-                    # except Exception as e:
-                    #     logger.info(f"  ✗ Error processing {ref_vid_path}: {str(e)}")
-                    #     failed += 1
-                    #     continue
+                    except Exception as e:
+                        logger.info(f"  ✗ Error processing {ref_vid_path}: {str(e)}")
+                        failed += 1
+                        continue
+                
+                # null reference video    
+                try:
+                    # Generate output video path
+                    res_video_path = str(Path(opt.res_dir) / influencer / Path(ref_img_path).stem / Path(audio_path).stem / "null.mp4")
+                    os.makedirs(Path(res_video_path).parent, exist_ok=True)
+                    logger.info(f"res_video_path: {res_video_path}")
+
+                    # Run inference
+                    agent.run_inference_from_latent(
+                        res_video_path,
+                        data_inference,
+                        a_cfg_scale = opt.a_cfg_scale,
+                        r_cfg_scale = opt.r_cfg_scale,
+                        e_cfg_scale = opt.e_cfg_scale,
+                        emo         = opt.emo,
+                        nfe         = opt.nfe,
+                        seed        = opt.seed,
+                        verbose     = True,
+                        save_latent = opt.save_latent,
+                        alpha_dict = None
+                    )
+                    logger.info(f"  ✓ Successfully generated: {res_video_path}")
+                    successful += 1
+                except Exception as e:
+                    logger.info(f"  ✗ Error processing null reference video: {str(e)}")
+                    failed += 1
+                    continue
 
     logger.info(f"\n" + "=" * 50)
     logger.info("Batch processing completed!")

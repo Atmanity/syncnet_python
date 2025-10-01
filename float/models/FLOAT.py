@@ -233,25 +233,34 @@ class FLOAT(BaseModel):
         seed: int = None,
         alpha_dict = None
     ) -> torch.Tensor:
+        """
+        alpha_dict: dict, alpha statistics (alpha_mean, alpha_std, speed_mean, speed_std, accel_mean, accel_std). shape: (dim_m_condition,) or None (null conditioning)
+        """
 
         if self.opt.use_alpha_mean and (alpha_dict is None or "alpha_mean" not in alpha_dict):
-            raise ValueError("Warning: FMT is trained with alpha_mean conditioning, but alpha_mean is not provided. Using null values.")
-            # alpha_dict["alpha_mean"] = self.fmt.null_alpha_mean.unsqueeze(0)
+            logger.warning("Warning: FMT is trained with alpha_mean conditioning, but alpha_mean is not provided. Using null values.")
+            alpha_dict = {} if alpha_dict is None else alpha_dict
+            alpha_dict["alpha_mean"] = self.fmt.null_alpha_mean.squeeze()
         if self.opt.use_alpha_std and (alpha_dict is None or "alpha_std" not in alpha_dict):
-            raise ValueError("Warning: FMT is trained with alpha_std conditioning, but alpha_std is not provided. Using null values.")
-            # alpha_dict["alpha_std"] = self.fmt.null_alpha_std.unsqueeze(0)
+            logger.warning("Warning: FMT is trained with alpha_std conditioning, but alpha_std is not provided. Using null values.")
+            alpha_dict = {} if alpha_dict is None else alpha_dict
+            alpha_dict["alpha_std"] = self.fmt.null_alpha_std.squeeze()
         if self.opt.use_speed_mean and (alpha_dict is None or "speed_mean" not in alpha_dict):
-            raise ValueError("Warning: FMT is trained with speed_mean conditioning, but speed_mean is not provided. Using null values.")
-            # alpha_dict["alpha_speed"] = self.fmt.null_alpha_speed.unsqueeze(0)
+            logger.warning("Warning: FMT is trained with speed_mean conditioning, but speed_mean is not provided. Using null values.")
+            alpha_dict = {} if alpha_dict is None else alpha_dict
+            alpha_dict["speed_mean"] = self.fmt.null_speed_mean.squeeze()
         if self.opt.use_speed_std and (alpha_dict is None or "speed_std" not in alpha_dict):
-            raise ValueError("Warning: FMT is trained with speed_std conditioning, but speed_std is not provided. Using null values.")
-            # alpha_dict["alpha_speed_std"] = self.fmt.null_alpha_speed_std.unsqueeze(0)
+            logger.warning("Warning: FMT is trained with speed_std conditioning, but speed_std is not provided. Using null values.")
+            alpha_dict = {} if alpha_dict is None else alpha_dict
+            alpha_dict["speed_std"] = self.fmt.null_speed_std.squeeze()
         if self.opt.use_accel_mean and (alpha_dict is None or "accel_mean" not in alpha_dict):
-            raise ValueError("Warning: FMT is trained with accel_mean conditioning, but accel_mean is not provided. Using null values.")
-            # alpha_dict["alpha_accel"] = self.fmt.null_alpha_accel.unsqueeze(0)
+            logger.warning("Warning: FMT is trained with accel_mean conditioning, but accel_mean is not provided. Using null values.")
+            alpha_dict = {} if alpha_dict is None else alpha_dict
+            alpha_dict["accel_mean"] = self.fmt.null_accel_mean.squeeze()
         if self.opt.use_accel_std and (alpha_dict is None or "accel_std" not in alpha_dict):
-            raise ValueError("Warning: FMT is trained with accel_std conditioning, but accel_std is not provided. Using null values.")
-            # alpha_dict["alpha_accel_std"] = self.fmt.null_alpha_accel_std.unsqueeze(0)
+            logger.warning("Warning: FMT is trained with accel_std conditioning, but accel_std is not provided. Using null values.")
+            alpha_dict = {} if alpha_dict is None else alpha_dict
+            alpha_dict["accel_std"] = self.fmt.null_accel_std.squeeze()
 
         r_s, a = data['r_s'], data['a']
         B = a.shape[0]
