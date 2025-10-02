@@ -211,17 +211,17 @@ class VideoDataset(BaseDataset):
                 audio_end = audio_start + self.window_size * self.audio_sample_rate // self.fps
                 audio = audio[audio_start:audio_end]
 
-            # compute alpha
-            alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
-            alpha_dict = compute_alpha_stats(
-                alpha[-self.curr_window_size:, :],
-                use_alpha_mean=self.use_alpha_mean,
-                use_alpha_std=self.use_alpha_std,
-                use_speed_mean=self.use_speed_mean,
-                use_speed_std=self.use_speed_std,
-                use_accel_mean=self.use_accel_mean,
-                use_accel_std=self.use_accel_std
-            )
+        # compute alpha
+        alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
+        alpha_dict = compute_alpha_stats(
+            alpha[-self.curr_window_size:, :],
+            use_alpha_mean=self.use_alpha_mean,
+            use_alpha_std=self.use_alpha_std,
+            use_speed_mean=self.use_speed_mean,
+            use_speed_std=self.use_speed_std,
+            use_accel_mean=self.use_accel_mean,
+            use_accel_std=self.use_accel_std
+        )
 
         if self.audio_transform:
             audio = self.audio_transform(audio)
