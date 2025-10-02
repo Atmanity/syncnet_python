@@ -267,6 +267,7 @@ def compute_alpha_stats(
 
     # 2) first derivative statistics
     if use_speed_mean or use_speed_std:
+        assert T >= 2, "T must be greater than or equal to 2"
         d1 = alpha[1:, :] - alpha[:-1, :]                       # (T-1, K)
         abs_d1 = d1.abs()
         if use_speed_mean:
@@ -278,6 +279,7 @@ def compute_alpha_stats(
 
     # 3) second derivative statistics (|Δ²alpha_t| statistics)
     if use_accel_mean or use_accel_std:
+        assert T >= 3, "T must be greater than or equal to 3"
         # Δ²alpha_t = alpha_{t+1} - 2*alpha_t + alpha_{t-1}
         d2 = alpha[2:, :] - 2*alpha[1:-1, :] + alpha[:-2, :]  # (T-2, K)
         abs_d2 = d2.abs()
