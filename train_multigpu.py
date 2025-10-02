@@ -4,7 +4,7 @@ import time
 from float.models.FLOAT import FLOAT
 from float.data import build_dataset
 from float.options.train_options import TrainOptions
-from float.utils import save_video, WarmupCosineScheduler
+from float.utils import save_video, WarmupCosineScheduler, compute_alpha_stats
 from torch.utils.data import DataLoader
 from torchvision import transforms
 import torch
@@ -46,7 +46,14 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_sample_rate=16000,
         fps=25,
         use_speaking_scores=opt.use_speaking_scores,
-        lia_version=opt.lia_version
+        lia_version=opt.lia_version,
+        lia_path=opt.lia_path,
+        use_alpha_mean=opt.use_alpha_mean,
+        use_alpha_std=opt.use_alpha_std,
+        use_speed_mean=opt.use_speed_mean,
+        use_speed_std=opt.use_speed_std,
+        use_accel_mean=opt.use_accel_mean,
+        use_accel_std=opt.use_accel_std
     )
     dataloader_train = DataLoader(
         dataset_train,
@@ -67,7 +74,14 @@ def setup_datasets_and_dataloaders(opt, transform):
         audio_sample_rate=16000,
         fps=25,
         use_speaking_scores=opt.use_speaking_scores,
-        lia_version=opt.lia_version
+        lia_version=opt.lia_version,
+        lia_path=opt.lia_path,
+        use_alpha_mean=opt.use_alpha_mean,
+        use_alpha_std=opt.use_alpha_std,
+        use_speed_mean=opt.use_speed_mean,
+        use_speed_std=opt.use_speed_std,
+        use_accel_mean=opt.use_accel_mean,
+        use_accel_std=opt.use_accel_std
     )
     dataloader_val = DataLoader(
         dataset_val,
@@ -224,7 +238,7 @@ def save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global
     logger.info(f"Saved checkpoint: {checkpoint_path}")
 
 
-def save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch):
+def save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch, behavior_control):
     """Generate and save inference video."""
     if data_inference is None:
         return
@@ -233,10 +247,18 @@ def save_inference_video(accelerator, model, data_inference, checkpoint_dir, epo
     os.makedirs(f"{checkpoint_dir}/results", exist_ok=True)
 
     with torch.no_grad():
-        inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
-        inference_video = accelerator.unwrap_model(model).inference_from_latent(data_inference)['d_hat']
-        save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
-        logger.info(f"Saved inference video: {inference_video_path}")
+        if behavior_control:
+            for ref_video_idx in [0, 1]:
+                inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}_ref_video_{ref_video_idx}.mp4"
+                alpha_dict = compute_alpha_stats(data_inference[f"ref_video_{ref_video_idx}"])
+                inference_video = accelerator.unwrap_model(model).inference_from_latent(data_inference, alpha_dict=alpha_dict)['d_hat']
+                save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
+                logger.info(f"Saved inference video: {inference_video_path}")
+        else:
+            inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}.mp4"
+            inference_video = accelerator.unwrap_model(model).inference_from_latent(data_inference)['d_hat']
+            save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
+            logger.info(f"Saved inference video: {inference_video_path}")
 
     # Clean up GPU memory
     del inference_video
@@ -273,8 +295,8 @@ def run_validation(accelerator, model, dataloader_val, opt, global_step):
 
     with torch.no_grad():
         for batch in dataloader_val:
-            r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
-            loss_dict = model(r_s=r_s, audio=audio)
+            r_s, audio, alpha_dict, metadata = batch['r_s'], batch['audio'], batch['alpha_dict'], batch['metadata']
+            loss_dict = model(r_s=r_s, audio=audio, alpha_dict=alpha_dict)
             val_losses.append(loss_dict['loss'].item())
             val_losses_ot.append(loss_dict['loss_ot'].item())
             val_losses_vel.append(loss_dict['loss_vel'].item())
@@ -321,13 +343,13 @@ def train_one_epoch(accelerator, model, optimizer, scheduler, dataloader_train, 
 
         # Data loading
         data_load_start = time.perf_counter()
-        r_s, audio, metadata = batch['r_s'], batch['audio'], batch['metadata']
+        r_s, audio, alpha_dict, metadata = batch['r_s'], batch['audio'], batch['alpha_dict'], batch['metadata']
         data_load_time = time.perf_counter() - data_load_start
 
         # Forward and backward pass with gradient accumulation
         forward_start = time.perf_counter()
         with accelerator.accumulate(model):
-            loss_dict = model(r_s, audio)
+            loss_dict = model(r_s=r_s, audio=audio, alpha_dict=alpha_dict)
             loss = loss_dict['loss']
             forward_time = time.perf_counter() - forward_start
 
@@ -378,7 +400,7 @@ def main():
     if num_processes == 1:
         # Single GPU mode - initialize without distributed settings
         accelerator = Accelerator(
-            mixed_precision="bf16",
+            mixed_precision="fp16",
             gradient_accumulation_steps=opt.gradient_accumulation_steps
         )
     else:
@@ -387,7 +409,7 @@ def main():
         print(f"ddp_kwargs: {ddp_kwargs}")
         # Multi GPU mode - use distributed settings
         accelerator = Accelerator(
-            mixed_precision="bf16",
+            mixed_precision="fp16",
             gradient_accumulation_steps=opt.gradient_accumulation_steps,
             kwargs_handlers=[ddp_kwargs]
         )
@@ -395,7 +417,9 @@ def main():
     rank, world = accelerator.process_index, accelerator.num_processes
     opt.rank, opt.ngpus = rank, world
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    behavior_control = opt.use_alpha_mean or opt.use_alpha_std or opt.use_speed_mean or opt.use_speed_std or opt.use_accel_mean or opt.use_accel_std
     logger.info(f"Options: {opt}")
+    logger.info(f"Behavior control: {behavior_control}")
 
     # Create checkpoint directory and setup logging
     checkpoint_dir = f"checkpoints/{opt.exp_name}"
@@ -412,7 +436,11 @@ def main():
 
     # Load inference data
     if opt.save_intermediate_video:
-        inference_path = Path(opt.root_dir) / f"data_inference_{opt.lia_version}.pth"
+        if behavior_control:
+            inference_path = Path(opt.root_dir) / "behavior_control" / f"data_inference_{opt.mode}_{opt.lia_version}.pth"
+        else:
+            inference_path = Path(opt.root_dir) / f"data_inference_{opt.lia_version}.pth"
+
         if inference_path.is_file():
             data_inference = torch.load(inference_path, map_location=opt.device)
         else:
@@ -469,7 +497,7 @@ def main():
         if accelerator.is_main_process and (epoch % opt.save_every_n_epochs == 0 or epoch == opt.epochs - 1):
             save_checkpoint(accelerator, model, optimizer, scheduler, opt, epoch, global_step, loss, checkpoint_dir)
             if opt.save_intermediate_video:
-                save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch)
+                save_inference_video(accelerator, model, data_inference, checkpoint_dir, epoch, behavior_control)
 
         # Wait for main process to finish saving before continuing
         accelerator.wait_for_everyone()

@@ -6,6 +6,7 @@ from loguru import logger
 import h5py
 import os
 import pandas as pd
+from float.utils import compute_alpha_stats
 
 def get_video_id_from_rel_video_path(rel_video_path):
     return rel_video_path.split("/")[-1].split(".")[0]
@@ -18,6 +19,7 @@ class VideoDataset(BaseDataset):
         self,
         root_dir,
         window_size=60,
+        curr_window_size=50,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -28,6 +30,13 @@ class VideoDataset(BaseDataset):
         wav2vec_model_path='./checkpoints/wav2vec2-base-960h',
         use_speaking_scores=False,
         lia_version='highres',
+        lia_path='./checkpoints/float.pth',
+        use_alpha_mean=True,
+        use_alpha_std=True,
+        use_speed_mean=True,
+        use_speed_std=True,
+        use_accel_mean=True,
+        use_accel_std=True,
     ):
         """
         Args:
@@ -43,10 +52,18 @@ class VideoDataset(BaseDataset):
             wav2vec_model_path (str): Path to the wav2vec model
             use_speaking_scores (bool): Whether to use speaking scores (default: False)
             lia_version (str): Version of LIA (default: 'highres')
+            lia_path (str): Path to LIA checkpoint (default: './checkpoints/float.pth')
+            use_alpha_mean (bool): Whether to use alpha mean (default: True)
+            use_alpha_std (bool): Whether to use alpha std (default: True)
+            use_speed_mean (bool): Whether to use speed mean (default: True)
+            use_speed_std (bool): Whether to use speed std (default: True)
+            use_accel_mean (bool): Whether to use accel mean (default: True)
+            use_accel_std (bool): Whether to use accel std (default: True)
         """
         super().__init__(
             root_dir,
             window_size,
+            curr_window_size,
             transform,
             audio_transform,
             audio_sample_rate,
@@ -57,6 +74,13 @@ class VideoDataset(BaseDataset):
             wav2vec_model_path,
             use_speaking_scores,
             lia_version=lia_version,
+            lia_path=lia_path,
+            use_alpha_mean=use_alpha_mean,
+            use_alpha_std=use_alpha_std,
+            use_speed_mean=use_speed_mean,
+            use_speed_std=use_speed_std,
+            use_accel_mean=use_accel_mean,
+            use_accel_std=use_accel_std,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
 
@@ -144,6 +168,7 @@ class VideoDataset(BaseDataset):
                 audio = torch.from_numpy(audio).float().squeeze(0)
                 r_s = f[f'r_s/{chunk_path}'][:]
                 r_s = torch.from_numpy(r_s).float()
+                #
                 if f'scores/{chunk_path}' in f:
                     speak_scores = f[f'scores/{chunk_path}'][:]
                     speak_scores = torch.from_numpy(speak_scores).float()
@@ -169,20 +194,34 @@ class VideoDataset(BaseDataset):
                     speak_scores2 = f[f'scores/{next_chunk_path}'][:]
                     speak_scores2 = torch.from_numpy(speak_scores2).float()
 
+                # concat
                 audio = torch.cat([audio1, audio2], dim=0)
                 r_s = torch.cat([r_s1, r_s2], dim=0)
                 if f'scores/{chunk_path}' in f and f'scores/{next_chunk_path}' in f:
                     speak_scores = torch.cat([speak_scores1, speak_scores2], dim=0)
 
+                # sample window
                 start_frame = random.randint(0, r_s.shape[0] - self.window_size)
                 end_frame = start_frame + self.window_size
-                r_s = r_s[start_frame:end_frame, :]
+                r_s = r_s[start_frame:end_frame, :] # [T, 512]
                 if f'scores/{chunk_path}' in f and f'scores/{next_chunk_path}' in f:
                     speak_scores = speak_scores[start_frame:end_frame]
 
                 audio_start = start_frame * self.audio_sample_rate // self.fps
                 audio_end = audio_start + self.window_size * self.audio_sample_rate // self.fps
                 audio = audio[audio_start:audio_end]
+
+        # compute alpha
+        alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
+        alpha_dict = compute_alpha_stats(
+            alpha[-self.curr_window_size:, :],
+            use_alpha_mean=self.use_alpha_mean,
+            use_alpha_std=self.use_alpha_std,
+            use_speed_mean=self.use_speed_mean,
+            use_speed_std=self.use_speed_std,
+            use_accel_mean=self.use_accel_mean,
+            use_accel_std=self.use_accel_std
+        )
 
         if self.audio_transform:
             audio = self.audio_transform(audio)
@@ -191,6 +230,7 @@ class VideoDataset(BaseDataset):
 
         item = {
             'r_s': r_s, # [T, 512]
+            'alpha_dict': alpha_dict,
             'audio': audio, # [T*sr/25]
             'metadata': {
                 'num_frame': r_s.shape[0],
