@@ -72,6 +72,7 @@ if __name__ == "__main__":
         ("PsychologyIsListening", "LIA_v3"),
         ("AmplifyMeHubListening", "LIA_v3"),
         ("RealTalkListening", "LIA_v3"),
+        ("SeamlessV2Listening", "LIA_v3"),
         ("RAVDESS", "LIA_X"),
         ("HDTF", "LIA_X"),
     ]:

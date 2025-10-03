@@ -255,6 +255,9 @@ def compute_alpha_stats(
     alpha: (T, 20)
     all return shape: (20,)
     """
+
+    assert alpha.ndim == 2, "alpha must be a 2D tensor"
+    T = alpha.shape[0]
     alpha_dict = {}
 
     # 1) alpha statistics
@@ -289,7 +292,7 @@ def compute_alpha_stats(
         if use_accel_std:
             abs_accel_std_over_time  = abs_d2.std(dim=0, unbiased=False)                  # (K,)
             alpha_dict['accel_std'] = abs_accel_std_over_time
-    
+
     if device is not None:
         alpha_dict = {k: v.to(device) for k, v in alpha_dict.items()}
 
