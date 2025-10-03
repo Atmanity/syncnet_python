@@ -255,6 +255,8 @@ def compute_alpha_stats(
     alpha: (T, 20)
     all return shape: (20,)
     """
+    assert alpha.ndim == 2, "alpha must be a 2D tensor"
+    T = alpha.shape[0]
     alpha_dict = {}
 
     # 1) alpha statistics

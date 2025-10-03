@@ -311,13 +311,20 @@ class PsychologyIsListeningDataset(VideoDataset):
         self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'PsychologyIs_listening_preprocessed.h5'
         self.more_than_one_person_paths = read_lines(Path(root_dir) / 'more_than_one_speakers' / 'PsychologyIs.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
+        # Filter out videos with hyperiqa>=50 and low self-reconstruction quality
+        self.self_reconstruction_quality_path = Path(root_dir) / "self-reconstruction_psnr" / "PsychologyIs_visual_quality.csv"
+        df_self_reconstruction_quality = pd.read_csv(self.self_reconstruction_quality_path)
+        filtered_self_reconstruction = set(df_self_reconstruction_quality[df_self_reconstruction_quality["PSNR_dB"] > 23]["vid_name"]) # > 23dB
+        filtered_self_reconstruction = {v.replace(".mp4", "") for v in filtered_self_reconstruction}
+        ###
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"PsychologyIsListeningDataset: {len(self.video_ids)} videos")
         self.video_ids = [
             video_id for video_id in self.video_ids
             if video_id not in self.more_than_one_person_paths and
-            "ge7P5zl5koY" not in video_id #
+            "ge7P5zl5koY" not in video_id and
+            video_id in filtered_self_reconstruction
         ]
         logger.info(f"PsychologyIsListeningDataset: {len(self.video_ids)} videos after filtering")
         ### Filter out videos with low visual quality
@@ -339,12 +346,19 @@ class AmplifyMeHubListeningDataset(VideoDataset):
         self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'AmplifyMeHub_listening_preprocessed.h5'
         self.more_than_one_person_paths = read_lines(Path(root_dir) / 'more_than_one_speakers' / 'AmplifyMeHub.txt')
         self.more_than_one_person_paths = [os.path.basename(line).split(".")[0] for line in self.more_than_one_person_paths]
+        # Filter out videos with hyperiqa>=50 and low self-reconstruction quality
+        self.self_reconstruction_quality_path = Path(root_dir) / "self-reconstruction_psnr" / "AmplifyMeHub_visual_quality.csv"
+        df_self_reconstruction_quality = pd.read_csv(self.self_reconstruction_quality_path)
+        filtered_self_reconstruction = set(df_self_reconstruction_quality[df_self_reconstruction_quality["PSNR_dB"] > 23]["vid_name"]) # > 23dB
+        filtered_self_reconstruction = {v.replace(".mp4", "") for v in filtered_self_reconstruction}
+        ###
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
         logger.info(f"AmplifyMeHubListeningDataset: {len(self.video_ids)} videos")
         self.video_ids = [
             video_id for video_id in self.video_ids
-            if video_id not in self.more_than_one_person_paths
+            if video_id not in self.more_than_one_person_paths and
+            video_id in filtered_self_reconstruction
         ]
         logger.info(f"AmplifyMeHubListeningDataset: {len(self.video_ids)} videos after filtering")
         ### Filter out videos with low visual quality
@@ -393,12 +407,18 @@ class RealTalkListeningDataset(VideoDataset):
         self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'RealTalk_listening_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
-        ### Filter out videos with low visual quality
-        selected_video_ids = pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'RealTalk_visual_quality.csv')['video_id'].tolist()
-        selected_video_ids = set([video_id.split("/")[0] + "_" + video_id.split("/")[-1].split(".")[0] for video_id in selected_video_ids])
-        self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
-        logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
-        print(f"video_ids: {self.video_ids[:10]}")
+        ### Filter out videos with hyperiqa>=50 and low self-reconstruction quality
+        self.self_reconstruction_quality_path = Path(root_dir) / "self-reconstruction_psnr" / "RealTalk_visual_quality.csv"
+        df_self_reconstruction_quality = pd.read_csv(self.self_reconstruction_quality_path)
+        filtered_self_reconstruction = set(df_self_reconstruction_quality[df_self_reconstruction_quality["PSNR_dB"] > 23]["vid_name"]) # > 23dB
+        filtered_self_reconstruction = {v.replace(".mp4", "") for v in filtered_self_reconstruction}
+        #
+        logger.info(f"RealTalkListeningDataset: {len(self.video_ids)} videos")
+        self.video_ids = [
+            video_id for video_id in self.video_ids
+            if video_id in filtered_self_reconstruction
+        ]
+        logger.info(f"RealTalkListeningDataset: {len(self.video_ids)} videos after filtering")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -457,6 +477,34 @@ class SeamlessV1ListeningDataset(VideoDataset):
         item['is_speaking'] = False
         if self.use_speaking_scores and item['speak_scores'] is None:
             logger.info(f"speak_scores is None for SeamlessV1ListeningDataset {index}!!!!")
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
+        return item
+
+class SeamlessV2ListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'Seamless_v2_listening_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        ### Filter out videos with hyperiqa>=50 and low self-reconstruction quality
+        self.self_reconstruction_quality_path = Path(root_dir) / "self-reconstruction_psnr" / "Seamless_v2_listening_visual_quality.csv"
+        df_self_reconstruction_quality = pd.read_csv(self.self_reconstruction_quality_path)
+        filtered_self_reconstruction = set(df_self_reconstruction_quality[df_self_reconstruction_quality["PSNR_dB"] > 23]["vid_name"]) # > 23dB
+        filtered_self_reconstruction = {v.replace(".mp4", "") for v in filtered_self_reconstruction}
+        #
+        logger.info(f"SeamlessV2ListeningDataset: {len(self.video_ids)} videos before filtering")
+        self.video_ids = [
+            video_id for video_id in self.video_ids
+            if video_id in filtered_self_reconstruction
+        ]
+        logger.info(f"SeamlessV2ListeningDataset: {len(self.video_ids)} videos after filtering")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            logger.info(f"speak_scores is None for SeamlessV2ListeningDataset {index}!!!!")
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
         return item
 
