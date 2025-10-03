@@ -162,7 +162,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
     parser.add_argument('dataset', type=str,
-                       choices=['RAVDESS', 'HDTF', 'TFHP', 'Hallo3Talking',
+                       choices=['RAVDESS', 'HDTF', 'TFHP', 'Hallo3',
                                'TheSkinDeepListening', 'TheSkinDeepTalking',
                                'PsychologyIsListening', 'PsychologyIsTalking',
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
@@ -175,7 +175,7 @@ if __name__ == "__main__":
                                'GeorgiaHassaratiTalking', 'IsabelTimermanTalking', 'JamieHessTalking',
                                'JessicaWeissTalking'
                                ],
-                       help='Dataset name (RAVDESS, HDTF, TFHP, Hallo3Talking, TheSkinDeepListening, '
+                       help='Dataset name (RAVDESS, HDTF, TFHP, Hallo3, TheSkinDeepListening, '
                             'TheSkinDeepTalking, PsychologyIsListening, PsychologyIsTalking, '
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '

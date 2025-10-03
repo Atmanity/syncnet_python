@@ -252,8 +252,12 @@ class Hallo3Dataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
         self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'Hallo3_talking_preprocessed.h5'
-        self.video_ids = sorted(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'Hallo3_visual_quality.csv')['video_id'].tolist())
-        logger.info(f"Hallo3Dataset: {len(self.video_ids)} videos")
+        # Filter out videos with hyperiqa>=50 and low self-reconstruction quality
+        self.self_reconstruction_quality_path = Path(root_dir) / "self-reconstruction_psnr" / "Hallo3_visual_quality.csv"
+        df_self_reconstruction_quality = pd.read_csv(self.self_reconstruction_quality_path)
+        filtered_self_reconstruction = list(df_self_reconstruction_quality[df_self_reconstruction_quality["PSNR_dB"] > 23]["vid_name"]) # > 23dB
+        self.video_ids = [v.replace(".mp4", "") for v in filtered_self_reconstruction]
+        logger.info(f"Hallo3Dataset: {len(self.video_ids)} videos after filtering")
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):

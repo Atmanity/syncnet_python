@@ -4,6 +4,9 @@ from .base import BaseDataset
 from pathlib import Path
 import random
 import h5py
+import pandas as pd
+from loguru import logger
+import os
 
 class HDTFDataset(BaseDataset):
     def __init__(
@@ -52,6 +55,13 @@ class HDTFDataset(BaseDataset):
             use_accel_std (bool): Whether to use accel std
         """
         self.hdf5_path = Path(root_dir) / f'hdf5_{lia_version}' / 'HDTF_talking_preprocessed.h5'
+        # Filter out videos with hyperiqa>=50 and low self-reconstruction quality
+        self.self_reconstruction_quality_path = Path(root_dir) / "self-reconstruction_psnr" / "HDTF_visual_quality.csv"
+        df_self_reconstruction_quality = pd.read_csv(self.self_reconstruction_quality_path)
+        filtered_self_reconstruction = list(df_self_reconstruction_quality[df_self_reconstruction_quality["PSNR_dB"] > 23]["vid_name"]) # > 23dB
+        self.video_ids = [os.path.basename(v).replace(".mp4", "") for v in filtered_self_reconstruction]
+        logger.info(f"HDTFDataset: {len(self.video_ids)} videos after filtering")
+        ###
         super().__init__(
             root_dir,
             window_size,
@@ -99,6 +109,8 @@ class HDTFDataset(BaseDataset):
         identities_chunk_num = {}
         with h5py.File(self.hdf5_path, 'r') as f:
             for actor_id in f['r_s'].keys():
+                if actor_id not in self.video_ids:
+                    continue
                 all_identities.append(actor_id)
                 chunks = f[f'r_s/{actor_id}'].keys()
                 identities_chunk_num[actor_id] = len(chunks)
