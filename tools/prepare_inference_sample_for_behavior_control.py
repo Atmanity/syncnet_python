@@ -64,7 +64,7 @@ def main(opt):
             s_r, _, s_r_feats = motion_autoencoder.enc(s, input_target=None)
             r_s_lambda = motion_autoencoder.enc.fc(s_r)
             r_s = motion_autoencoder.dec.direction(r_s_lambda)
-    
+
     # Phil Hellmuth example
     # s_r: torch.Size([1, 512])
     # a: torch.Size([1, 498579])
@@ -131,7 +131,7 @@ if __name__ == "__main__":
 
     # Parse arguments
     opt = parser.parse_args()
-    
+
     # Set required attributes
     opt.rank, opt.ngpus = 0, 1
     opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -141,12 +141,14 @@ if __name__ == "__main__":
     opt.audio_path = "data/behavior_control/influencer_v1/audio/PhilHellmuth/happy.wav"
     opt.ref_vid_list = {
         "talking": [
-            "data/behavior_control/influencer_v1/ref_video/talking/PhilHellmuth/phil_meeting_4_shot_001_056_face0_spk1_seg000_talking__01.mp4",
-            "data/behavior_control/influencer_v1/ref_video/talking/PhilHellmuth/phil_meeting_4_shot_001_008_face0_spk1_seg000_talking__02.mp4"
+            "data/behavior_control/influencer_v1/ref_video/talking/PhilHellmuth/phil_meeting_4_shot_001_008_face0_spk1_seg000_talking__02.mp4", # neutral
+            "data/behavior_control/influencer_v1/ref_video/talking/PhilHellmuth/phil_meeting_4_shot_001_056_face0_spk1_seg000_talking__01.mp4", # smile
+            "data/behavior_control/influencer_v1/ref_video/talking/PhilHellmuth/phil_meeting_4_shot_001_043_face0_spk1_seg000_talking.mp4", # body motion (forward <-> backward)
         ],
         "listening": [
-            "data/behavior_control/influencer_v1/ref_video/listening/PhilHellmuth/phil_meeting_4_shot_001_007_face0_spk1_seg000_listening__01.mp4",
-            "data/behavior_control/influencer_v1/ref_video/listening/PhilHellmuth/phil_meeting_4_shot_001_025_face0_spk1_seg000_listening__01.mp4"
+            "data/behavior_control/influencer_v1/ref_video/listening/PhilHellmuth/phil_meeting_4_shot_001_003_face0_spk1_seg000_listening.mp4", # neutral
+            "data/behavior_control/influencer_v1/ref_video/listening/PhilHellmuth/phil_meeting_4_shot_001_007_face0_spk1_seg000_listening__01.mp4", # smile
+            "data/behavior_control/influencer_v1/ref_video/listening/PhilHellmuth/phil_meeting_4_shot_001_039_face0_spk1_seg000_listening.mp4", # nodding
         ]
     }
     logger.info(opt)

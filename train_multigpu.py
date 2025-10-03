@@ -248,8 +248,8 @@ def save_inference_video(accelerator, model, data_inference, checkpoint_dir, epo
 
     with torch.no_grad():
         if behavior_control:
-            for ref_video_idx in [0, 1]:
-                inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}_ref_video_{ref_video_idx}.mp4"
+            for (ref_video_idx, behavior) in enumerate(["neutral", "smile", "motion"]):
+                inference_video_path = f"{checkpoint_dir}/results/inference_video_{epoch+1:03d}_ref_video_{behavior}.mp4"
                 alpha_dict = compute_alpha_stats(data_inference[f"ref_video_{ref_video_idx}"])
                 inference_video = accelerator.unwrap_model(model).inference_from_latent(data_inference, alpha_dict=alpha_dict)['d_hat']
                 save_video(inference_video, inference_video_path, audio_path=data_inference['audio_path'], fps=25)
