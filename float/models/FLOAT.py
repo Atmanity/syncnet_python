@@ -389,6 +389,7 @@ class FLOAT(BaseModel):
         if a_cfg_scale is None: a_cfg_scale = self.opt.a_cfg_scale
         if r_cfg_scale is None: r_cfg_scale = self.opt.r_cfg_scale
         if e_cfg_scale is None: e_cfg_scale = self.opt.e_cfg_scale
+        if s_cfg_scale is None: s_cfg_scale = self.opt.s_cfg_scale
 
         sample = self.sample(
             data,
@@ -422,7 +423,7 @@ class FLOAT(BaseModel):
         emo = None,
         nfe = 10,
         seed = None,
-        alpha_dict = None,    
+        alpha_dict = None,
     ) -> dict:
         """
         Args:
