@@ -200,6 +200,7 @@ class FlowMatchingTransformer(BaseModel):
 		super().__init__()
 		self.opt = opt
 		self.num_stat_cond = int(self.opt.use_alpha_std) + int(self.opt.use_alpha_mean) + int(self.opt.use_speed_std) + int(self.opt.use_speed_mean) + int(self.opt.use_accel_std) + int(self.opt.use_accel_mean)
+		self.num_null_cond = int(self.opt.num_null_cond)
 
 		self.num_frames_for_clip = int(self.opt.wav2vec_sec * self.opt.fps)
 		self.num_prev_frames = int(opt.num_prev_frames)
@@ -244,17 +245,26 @@ class FlowMatchingTransformer(BaseModel):
 		if self.opt.use_accel_std:
 			self.accel_std_embed = nn.Linear(opt.dim_m_condition, self.hidden_size)
 			self.null_accel_std = nn.Parameter(torch.zeros(1,opt.dim_m_condition), requires_grad=True)
+		if self.opt.num_null_cond > 0:
+			self.null_cond_embeds = nn.ModuleList([
+				nn.Linear(opt.dim_m_condition, self.hidden_size)
+				for _ in range(self.num_null_cond)
+			])
+			self.null_conds = nn.ParameterList([
+				nn.Parameter(torch.zeros(1, opt.dim_m_condition), requires_grad=True)
+				for _ in range(self.num_null_cond)
+			])
 		self.initialize_weights()
 
 		# define alignment mask
 		alignment_mask = enc_dec_mask(self.num_total_frames, self.num_total_frames, 1, expansion=opt.attention_window).to(opt.rank)
 		self.register_buffer('alignment_mask', alignment_mask)
 
-		if self.num_stat_cond > 0:
-			expanded_mask = torch.ones(self.num_total_frames+self.num_stat_cond, self.num_total_frames+self.num_stat_cond, device=self.alignment_mask.device, dtype=self.alignment_mask.dtype)
+		if self.num_stat_cond + self.num_null_cond > 0:
+			expanded_mask = torch.ones(self.num_total_frames+self.num_stat_cond+self.num_null_cond, self.num_total_frames+self.num_stat_cond+self.num_null_cond, device=self.alignment_mask.device, dtype=self.alignment_mask.dtype)
 			expanded_mask[:self.num_total_frames, :self.num_total_frames] = self.alignment_mask
-			expanded_mask[self.num_total_frames:, :] = 0  # motion_std_num number of rows are all 0
-			expanded_mask[:, self.num_total_frames:] = 0  # motion_std_num number of columns are all 0
+			expanded_mask[self.num_total_frames:, :] = 0  # num_stat_cond + num_null_cond number of rows are all 0
+			expanded_mask[:, self.num_total_frames:] = 0  # num_stat_cond + num_null_cond number of columns are all 0
 			self.alignment_mask = expanded_mask.bool()
 
 	def initialize_weights(self) -> None:
@@ -300,6 +310,10 @@ class FlowMatchingTransformer(BaseModel):
 		if self.opt.use_accel_std:
 			nn.init.xavier_uniform_(self.accel_std_embed.weight)
 			nn.init.constant_(self.accel_std_embed.bias, 0)
+		if self.opt.num_null_cond > 0:
+			for null_cond_embed in self.null_cond_embeds:
+				nn.init.xavier_uniform_(null_cond_embed.weight)
+				nn.init.constant_(null_cond_embed.bias, 0)
 
 		# Zero-out output layers:
 		nn.init.constant_(self.decoder.adaLN_modulation[-1].weight, 0)
@@ -398,13 +412,15 @@ class FlowMatchingTransformer(BaseModel):
 			additional_x_input.append(self.accel_mean_embed(alpha_dict['accel_mean'] * self.opt.accel_mean_scale)) # (B, 1, dim_m_condition)
 		if self.opt.use_accel_std:
 			additional_x_input.append(self.accel_std_embed(alpha_dict['accel_std'] * self.opt.accel_std_scale)) # (B, 1, dim_m_condition)
+		if self.opt.num_null_cond > 0:
+			additional_x_input.extend([self.null_cond_embeds[i](self.null_conds[i]).unsqueeze(1).repeat(B, 1, 1) for i in range(self.num_null_cond)]) # (B, self.num_null_cond, D)
 
 		x = x + self.pos_embed		# (N, L + L', D), where T = opt.wav2vec_sec * opt.fps, D = dim_w
 
 		# Concatenate alpha std to x after positional encoding
-		if self.num_stat_cond > 0:
+		if self.num_stat_cond + self.num_null_cond > 0:
 			additional_x_input = torch.cat(additional_x_input, dim=1)  # (B, self.num_stat_cond, D)
-			x = torch.cat([x, additional_x_input], dim=1) # (N, L + L' + self.num_stat_cond, D)
+			x = torch.cat([x, additional_x_input], dim=1) # (N, L + L' + self.num_stat_cond + self.num_null_cond, D)
 
 		wr = wr.repeat(1, wa.shape[1], 1)
 		we = we.repeat(1, wa.shape[1], 1)
@@ -417,19 +433,19 @@ class FlowMatchingTransformer(BaseModel):
 		c = t + c
 
 		# Add more dimensions to c for std embedding w/o t
-		if self.num_stat_cond > 0:
+		if self.num_stat_cond + self.num_null_cond > 0:
 			# TODO: it could be better to use a learned embedding for std
-			zero_c = torch.zeros(c.shape[0], self.num_stat_cond, c.shape[2], device=c.device, dtype=c.dtype) # (B, self.motion_std_num, D)
-			c = torch.cat([c, zero_c], dim=1)  # (B, L + L' + self.motion_std_num, D), where D = dim_w + dim_a + dim_e
+			zero_c = torch.zeros(c.shape[0], self.num_stat_cond + self.num_null_cond, c.shape[2], device=c.device, dtype=c.dtype) # (B, self.num_stat_cond + self.num_null_cond, D)
+			c = torch.cat([c, zero_c], dim=1)  # (B, L + L' + self.num_stat_cond + self.num_null_cond, D), where D = dim_w + dim_a + dim_e
 
 		# Forwarding FMT Blocks
 		for block in self.blocks:
 			x = block(x, c, self.alignment_mask)  # (N, T, D)
 
 		# Remove std embedding from x and c
-		if self.num_stat_cond > 0:
-			x = x[:, :-self.num_stat_cond, :]  # remove the last dimension which is std embedding
-			c = c[:, :-self.num_stat_cond, :]  # remove the last dimension which is std embedding
+		if self.num_stat_cond + self.num_null_cond > 0:
+			x = x[:, :-self.num_stat_cond - self.num_null_cond, :]  # remove the last dimension which is std embedding
+			c = c[:, :-self.num_stat_cond - self.num_null_cond, :]  # remove the last dimension which is std embedding
 
 		return self.decoder(x, c)
 

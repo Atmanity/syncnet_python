@@ -1,12 +1,12 @@
 #!/bin/bash
 
 # Training configuration
-gpus=2,5 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
-epoch=300
+gpus=4,5 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
+epoch=600
 batch_size=128 # batch_size per GPU (total effective batch_size = batch_size * num_gpus * gradient_accumulation_steps)
 # datasets="HDTF RAVDESS Hallo3" #"HDTF RAVDESS" # "TheSkinDeep"
 # mode="talking"
-datasets="RealTalkListening PsychologyIsListening AmplifyMeHubListening SeamlessV3Listening" #"HDTF RAVDESS" # "TheSkinDeep"
+datasets="RealTalkListening PsychologyIsListening AmplifyMeHubListening SeamlessV2Listening" #"HDTF RAVDESS" # "TheSkinDeep"
 mode="listening"
 lr=5e-4 #1e-3 # 5e-4
 gc=1.0 # gradient clipping
@@ -24,8 +24,7 @@ num_processes=$(echo $gpus | tr ',' '\n' | wc -l)
 
 datasets_str=$(echo $datasets | tr ' ' '_')
 total_batch_size=$((batch_size * num_processes * gradient_accumulation_steps))
-# exp_name="BL010_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}"
-exp_name="tmp"
+exp_name="BL024_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}"
 
 netstat -tulpn | grep 29500
 
@@ -89,6 +88,7 @@ else
         --use_speed_mean \
         --speed_mean_scale 10.0 \
         --mode $mode \
+        --num_null_cond 2
         # --save_intermediate_video \
         # --disable_motion_latent_condition
 fi
