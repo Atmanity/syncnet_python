@@ -12,9 +12,12 @@ import cv2
 from loguru import logger
 
 def load_audio_from_mp4(path):
-    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
-        subprocess.run(["ffmpeg", "-y", "-i", path, "-vn", tmp.name], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        waveform, sr = torchaudio.load(tmp.name)
+    try:
+        waveform, sr = torchaudio.load(str(path))
+    except:
+        with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+            subprocess.run(["ffmpeg", "-y", "-i", path, "-vn", tmp.name], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            waveform, sr = torchaudio.load(tmp.name)
     return waveform, sr
 
 def save_preprocessed_data_hdf5(
