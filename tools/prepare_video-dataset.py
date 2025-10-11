@@ -1,6 +1,8 @@
 from pathlib import Path
 import torch
 import torchaudio
+import tempfile
+import subprocess
 from transformers import Wav2Vec2FeatureExtractor
 import h5py
 from tqdm import tqdm
@@ -8,6 +10,12 @@ import numpy as np
 import os
 import cv2
 from loguru import logger
+
+def load_audio_from_mp4(path):
+    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+        subprocess.run(["ffmpeg", "-y", "-i", path, "-vn", tmp.name], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        waveform, sr = torchaudio.load(tmp.name)
+    return waveform, sr
 
 def save_preprocessed_data_hdf5(
     root_dir: str,
@@ -89,7 +97,7 @@ def save_preprocessed_data_hdf5(
                     logger.info(f"extracted audio from {wav_path}")
                 else:
                     # Extract audio directly from video file
-                    audio, original_sr = torchaudio.load(str(video_path))
+                    audio, original_sr = load_audio_from_mp4(str(video_path))
 
                 # Resample to target sample rate if needed
                 if original_sr != audio_sample_rate:
