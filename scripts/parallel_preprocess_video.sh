@@ -16,6 +16,8 @@
 # Example: bash ./scripts/parallel_preprocess_video.sh 0,1 PsychologyIs listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/PsychologyIs_listening.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 0,1 AmplifyMeHub listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/AmplifyMeHub_listening.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 0,1 TheSkinDeep listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/TheSkinDeep_listening.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 2,3 SeamlessV2 listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/SeamlessV2_listening.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 2,3 RealTalk listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/RealTalk_listening.txt
 
 
 # Default values
@@ -86,10 +88,16 @@ pascal_to_folder_name() {
 # ### A4
 if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" ] || [ "$DATASET_NAME" == "TheSkinDeep" ] || [ "$DATASET_NAME" == "TheWellnessTheory" ]; then
     DATASET_ROOT_DIR="/mnt/667A81BA54BECACE/data/${DATASET_NAME}/cropped_highres/"
+elif [ "$DATASET_NAME" == "Hallo3" ]; then
+    DATASET_ROOT_DIR="/mnt/667A81BA54BECACE/data/Hallo3/cropped_highres/"
 elif [ "$DATASET_NAME" == "RAVDESS" ]; then
     DATASET_ROOT_DIR="/mnt/667A81BA54BECACE/data/RAVDESS/cropped_highres_new/"
 elif [ "$DATASET_NAME" == "HDTF" ]; then
     DATASET_ROOT_DIR="/mnt/667A81BA54BECACE/data/HDTF/clipped_segments_cropped_highres/"
+elif [ "$DATASET_NAME" == "RealTalk" ]; then
+    DATASET_ROOT_DIR="/mnt/667A81BA54BECACE/data/RealTalk/RealTalk/"
+elif [ "$DATASET_NAME" == "SeamlessV2" ]; then
+    DATASET_ROOT_DIR="/mnt/667A81BA54BECACE/data/Seamless/v2/segments/"
 else
     echo "Dataset $DATASET_NAME not available in A2"
 fi
