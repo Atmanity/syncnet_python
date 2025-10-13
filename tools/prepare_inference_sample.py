@@ -1,4 +1,5 @@
 # Example for the original FLOAT's LIA: PYTHONPATH=./ python tools/prepare_inference_sample.py
+# Example for LIA_v4: PYTHONPATH=./ python tools/prepare_inference_sample.py --lia_version LIA_v4 --lia_path data/checkpoints/lia_4.pth
 # Example for LIA-X: PYTHONPATH=./ python tools/prepare_inference_sample.py --LIA-X --dim_m 40
 
 
@@ -18,7 +19,7 @@ def main():
     logger.info(opt)
 
     data_processor = DataProcessor(opt)
-    data = data_processor.preprocess(ref_path, audio_path, no_crop=False)
+    data, _ = data_processor.preprocess(ref_path, audio_path, no_crop=False)
 
     model = FLOAT(opt)
     if opt.lia_version == "LIA_X":
