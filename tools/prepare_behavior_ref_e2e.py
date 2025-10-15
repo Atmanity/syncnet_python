@@ -80,7 +80,6 @@ def get_Q_from_lia(lia_path):
     Q, _ = torch.linalg.qr(checkpoint['motion_autoencoder.dec.direction.weight'])
     return Q
 
-mode = "listening"
 lia_version = "LIA_v4"
 lia_path = "data/checkpoints/lia_v4.pth"
 Q = get_Q_from_lia(lia_path)
