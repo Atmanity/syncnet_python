@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neutral Pose Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .btn-angle {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-angle:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-angle.active {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 8px 20px rgba(245, 87, 108, 0.4);
+        }
+        
+        .info {
+            text-align: center;
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 0.95em;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+        
+        .image-container {
+            width: 100%;
+            aspect-ratio: 1;
+            background: #e9ecef;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .image-container .placeholder {
+            color: #adb5bd;
+            font-size: 12px;
+            text-align: center;
+        }
+        
+        .card-info {
+            padding: 12px;
+            background: white;
+        }
+        
+        .card-title {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9em;
+            margin-bottom: 6px;
+        }
+        
+        .card-value {
+            color: #f5576c;
+            font-size: 0.85em;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        
+        .card-poses {
+            font-size: 0.75em;
+            color: #666;
+            line-height: 1.4;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 Neutral Pose Visualization</h1>
+        
+        <div class="controls">
+            <button class="btn btn-angle active" data-angle="yaw">Yaw (Y)</button>
+            <button class="btn btn-angle" data-angle="pitch">Pitch (P)</button>
+            <button class="btn btn-angle" data-angle="roll">Roll (R)</button>
+            <button class="btn btn-angle" data-angle="pose_sum">Pose Sum</button>
+            <button class="btn btn-angle" data-angle="expr_score">Expr Score</button>
+        </div>
+        
+        <div class="info" id="info">
+            Click a button to view frames sorted by head angle
+        </div>
+        
+        <div id="content" class="loading">
+            <div class="spinner"></div>
+            <p>Loading data...</p>
+        </div>
+    </div>
+    
+    <script>
+        let allData = {};
+        let currentAngle = 'yaw';
+        
+        // Fetch data on page load
+        fetch('/api/data')
+            .then(response => response.json())
+            .then(data => {
+                allData = data;
+                renderGrid(currentAngle);
+            })
+            .catch(error => console.error('Error loading data:', error));
+        
+        // Setup angle buttons
+        document.querySelectorAll('.btn-angle').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.btn-angle').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentAngle = btn.dataset.angle;
+                renderGrid(currentAngle);
+            });
+        });
+        
+        function renderGrid(angle) {
+            const frames = allData[angle] || [];
+            const angleLabels = { yaw: 'Yaw', pitch: 'Pitch', roll: 'Roll', pose_sum: 'Pose Sum', expr_score: 'Expression Score' };
+            
+            let html = `<div class="info">Showing ${frames.length} frames sorted by ${angleLabels[angle]}</div>`;
+            html += '<div class="grid">';
+            
+            frames.forEach(frame => {
+                const value = frame.value.toFixed(2);
+                html += `
+                    <div class="card">
+                        <div class="image-container">
+                            <img src="/images/${frame.filename}" alt="${frame.pid}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block'">
+                            <div class="placeholder" style="display:none;">No Image</div>
+                        </div>
+                        <div class="card-info">
+                            <div class="card-title">${frame.pid}</div>
+                            <div class="card-value">${angleLabels[angle]}: ${value}°</div>
+                            <div class="card-poses">
+                                Y: ${frame.yaw.toFixed(1)}°<br>
+                                P: ${frame.pitch.toFixed(1)}°<br>
+                                R: ${frame.roll.toFixed(1)}°<br>
+                                Sum: ${(Math.abs(frame.yaw) + Math.abs(frame.pitch) + Math.abs(frame.roll)).toFixed(2)}<br>
+                                Expr: ${frame.expr_score.toFixed(2)}<br>
+                                Gaze: ${frame.gaze_angle.toFixed(2)}<br>
+                                Smile: ${frame.smile_strength.toFixed(2)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            document.getElementById('content').innerHTML = html;
+        }
+    </script>
+</body>
+</html>

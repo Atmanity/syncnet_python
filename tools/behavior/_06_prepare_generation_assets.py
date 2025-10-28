@@ -59,7 +59,7 @@ def prepare_generation_assets(avatar_name, num_sample=5):
     """
     # Run the command
     print(f"generated_assets_dir: {generation_assets_dir}")
-    # os.system(cmd)
+    os.system(cmd)
 
     #
     ### 4. Prepare the combined pth file for the reference videos
