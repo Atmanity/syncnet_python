@@ -1,39 +1,26 @@
 import csv
 from pathlib import Path
 import sys
-from tools.behavior.common_paths import generation_assets_dir as GENERATION_ASSETS_DIR
+from tools.behavior.common_paths import gallery_dir as GALLERY_DIR
+from tools.behavior.common_paths import mapping_csv as MAPPING_CSV
 
-# ---------- 설정 ----------
-mapping_csv = "Seamless_mp4_path_mapping.csv"  # 이미 만들어둔 파일
-avatar_names = [
-    "PhilHellmuth",
-    "JamieHess",
-    "ChristiLukasiak",
-    "JessicaWeiss",
-    "GeorgiaHassarati",
-    "IsabelTimerman",
-    "CatherineMccord",
-]
+def save_original_video_timestamp():
+    # ---------- 1. Read mapping CSV ----------
+    filename_to_path = {}
+    with open(MAPPING_CSV, newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            # row["filename"] may include extension (.mp4)
+            stem = Path(row["filename"]).stem
+            filename_to_path[stem] = row["absolute_path"]
 
-# ---------- 1. Read mapping CSV ----------
-filename_to_path = {}
-with open(mapping_csv, newline="") as f:
-    reader = csv.DictReader(f)
-    for row in reader:
-        # row["filename"] may include extension (.mp4)
-        stem = Path(row["filename"]).stem
-        filename_to_path[stem] = row["absolute_path"]
+    print(f"Loaded {len(filename_to_path)} entries from {MAPPING_CSV}\n")
 
-print(f"Loaded {len(filename_to_path)} entries from {mapping_csv}\n")
-
-# ---------- 2. Process each avatar ----------
-for avatar in avatar_names:
-    avatar_dir = GENERATION_ASSETS_DIR / avatar
-    ref_list_path = avatar_dir / "ref_vid_list.txt"
-    output_csv = avatar_dir / "original_video_path_timestamp.csv"
+    ref_list_path = GALLERY_DIR / "vid_list.txt"
+    output_csv = GALLERY_DIR / "original_video_path_timestamp.csv"
 
     if not ref_list_path.exists():
-        sys.exit(f"❌ {avatar}: ref_vid_list.txt not found at {ref_list_path}")
+        sys.exit(f"❌ : vid_list.txt not found at {ref_list_path}")
 
     rows = []
     with open(ref_list_path, "r") as f:
@@ -44,14 +31,14 @@ for avatar in avatar_names:
             stem = Path(video_path).stem  # e.g. V01_S0743_I00001210_P1515_110.880_115.620
             parts = stem.split("_")
             if len(parts) < 6:
-                sys.exit(f"❌ {avatar}: Unexpected filename format: {stem}")
+                sys.exit(f"❌ : Unexpected filename format: {stem}")
 
             base_id = "_".join(parts[:4])  # V01_S0743_I00001210_P1515
             start, end = parts[4], parts[5]
             abs_path = filename_to_path.get(base_id)
 
             if abs_path is None:
-                sys.exit(f"❌ {avatar}: Cannot find video in mapping: {base_id}")
+                sys.exit(f"❌ : Cannot find video in mapping: {base_id}")
 
             rows.append({
                 "video_id": base_id,
@@ -67,6 +54,6 @@ for avatar in avatar_names:
         writer.writeheader()
         writer.writerows(rows)
 
-    print(f"✅ {avatar}: saved {len(rows)} entries → {output_csv}")
+    print(f"✅ : saved {len(rows)} entries → {output_csv}")
 
-print("\n🎉 All avatars processed successfully.")
+    print("\n🎉 All processed successfully.")

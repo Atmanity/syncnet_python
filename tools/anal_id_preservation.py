@@ -23,7 +23,8 @@ from tools.behavior import (
     _03_extract_neutral_latents as step3,
     _04_analyze_shape_similarity as step4,
     # _05_visualize_similarity_scores as step5,
-    _06_prepare_generation_assets as step6,
+    # _06_prepare_generation_assets as step6,
+    _06_prepare_generation_assets_v2 as step6,
     _07_save_original_video_timestamp as step7,
 )
 
