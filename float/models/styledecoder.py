@@ -500,12 +500,51 @@ class Synthesis(nn.Module):
 
         self.n_latent = self.log_size * 2 - 2
 
+    def multiref_inference(self, wa, feats):
+        """
+        Args:
+            wa: (B, 512) appearance latents + motion latents
+            feats: list of (B, C, H, W) feature maps
+        Returns:
+            img: (B, 3, H, W) = (B, 3, 512, 512)
+            flow: (B, h, w, 2) = (B, 64, 64, 2) = (B, 32, 32, 2) = ... = (B, 4, 4, 2)
+        """
+        bs = wa.shape[0]
+        inject_index = self.n_latent
+        latent = wa.unsqueeze(1).repeat(1, inject_index, 1) # (B, inject_index, 512)
+
+        out = self.input(latent) # (B, 512, 4, 4)
+        out = self.conv1(out, latent[:, 0])
+
+        i = 1
+        for conv1, conv2, to_rgb, to_flow, feat in zip(self.convs[::2], self.convs[1::2], self.to_rgbs,
+                                                       self.to_flows, feats):
+            out = conv1(out, latent[:, i])
+            out = conv2(out, latent[:, i + 1])
+            if out.size(2) == 8:
+                out_warp, out, skip_flow, _ = to_flow(out, latent[:, i + 2], feat)
+                out_warp_mean = out_warp.mean(dim=0, keepdim=True)
+                skip = to_rgb(out_warp_mean)
+            elif out.size(2) == 64:
+                out_warp, out, skip_flow, flow = to_flow(out, latent[:, i + 2], feat, skip_flow)
+                out_warp_mean = out_warp.mean(dim=0, keepdim=True)
+                skip = to_rgb(out_warp_mean, skip)                
+            else:
+                out_warp, out, skip_flow, _ = to_flow(out, latent[:, i + 2], feat, skip_flow)
+                out_warp_mean = out_warp.mean(dim=0, keepdim=True)
+                skip = to_rgb(out_warp_mean, skip)
+            i += 2
+
+        img = skip
+        
+        return img, flow
+
     def forward(self, wa, alpha, feats):
         """
         Args:
-            wa: (B, 512)
+            wa: (B, 512) appearance latents
             alpha: (B, 20) -> None at inference
-            feats: (B, C, H, W)
+            feats: (B, C, H, W) feature maps
         Returns:
             img: (B, 3, H, W) = (B, 3, 512, 512)
             flow: (B, h, w, 2) = (B, 64, 64, 2)
@@ -526,9 +565,9 @@ class Synthesis(nn.Module):
             latent = wa
 
         inject_index = self.n_latent
-        latent = latent.unsqueeze(1).repeat(1, inject_index, 1)
+        latent = latent.unsqueeze(1).repeat(1, inject_index, 1) # (B, inject_index, 512)
 
-        out = self.input(latent)
+        out = self.input(latent) # (B, 512, 4, 4)
         out = self.conv1(out, latent[:, 0])
 
         i = 1
