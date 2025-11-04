@@ -23,6 +23,7 @@ import gc
 import multiprocessing as mp
 import argparse
 import tempfile
+from tools.behavior.common_paths import all_frames_pose_csv as INPUT_CSV, all_frames_pose_csv_with_emotion as OUTPUT_CSV
 
 # Try to import psutil for CPU affinity control
 try:
@@ -259,7 +260,7 @@ def process_csv_with_emotions(
     
     # Initialize checkpoint path if not provided
     if checkpoint_path is None:
-        checkpoint_path = output_csv_path.replace('.csv', f'_checkpoint_{start_row}_{end_row}.csv')
+        checkpoint_path = str(output_csv_path).replace('.csv', f'_checkpoint_{start_row}_{end_row}.csv')
     
     # Check if we can resume from checkpoint
     start_idx = 0
@@ -289,7 +290,7 @@ def process_csv_with_emotions(
             emotions = df_processed['emotion'].tolist()
         
         # Determine part output file
-        part_output = output_csv_path.replace('.csv', f'_part_{start_row}_{end_row}.csv')
+        part_output = str(output_csv_path).replace('.csv', f'_part_{start_row}_{end_row}.csv')
         
         # Create PyTorch Dataset and DataLoader for efficient prefetching
         df_to_process = df.iloc[start_idx:]
@@ -359,8 +360,8 @@ def merge_emotion_parts(output_csv_path: str, num_parts: int = 4) -> None:
     print("Merging emotion prediction results...")
     
     # Find all part files
-    base_path = output_csv_path.replace('.csv', '')
-    part_files = sorted([f for f in os.listdir(os.path.dirname(output_csv_path) or '.')
+    base_path = str(output_csv_path).replace('.csv', '')
+    part_files = sorted([f for f in os.listdir(os.path.dirname(str(output_csv_path)) or '.')
                         if f.startswith(os.path.basename(base_path) + '_part_')])
     
     if not part_files:
@@ -372,7 +373,7 @@ def merge_emotion_parts(output_csv_path: str, num_parts: int = 4) -> None:
     # Read and combine all parts
     dfs = []
     for part_file in part_files:
-        full_path = os.path.join(os.path.dirname(output_csv_path) or '.', part_file)
+        full_path = os.path.join(os.path.dirname(str(output_csv_path)) or '.', part_file)
         print(f"  Reading {part_file}...")
         df = pd.read_csv(full_path)
         dfs.append(df)
@@ -385,10 +386,10 @@ def merge_emotion_parts(output_csv_path: str, num_parts: int = 4) -> None:
     df_final.to_csv(output_csv_path, index=False)
     
     # Clean up part files
-    print("Cleaning up part files...")
-    for part_file in part_files:
-        full_path = os.path.join(os.path.dirname(output_csv_path) or '.', part_file)
-        os.remove(full_path)
+    # print("Cleaning up part files...")
+    # for part_file in part_files:
+    #     full_path = os.path.join(os.path.dirname(output_csv_path) or '.', part_file)
+    #     os.remove(full_path)
     
     print(f"✓ Merged {len(part_files)} parts into {output_csv_path}")
     
@@ -431,10 +432,9 @@ if __name__ == "__main__":
     os.environ['OMP_NUM_THREADS'] = str(args.num_cpus)
     os.environ['OPENBLAS_NUM_THREADS'] = str(args.num_cpus)
     os.environ['MKL_NUM_THREADS'] = str(args.num_cpus)
-    
-    input_csv = "/home/ysuh/code/float/data/behavior_analysis/Seamless_v3_listening_all_frames_pose.csv"
-    output_csv = "/home/ysuh/code/float/data/behavior_analysis/Seamless_v3_listening_all_frames_pose_with_emotion.csv"
-    
+
+    print(f"input_csv: {INPUT_CSV}")
+    print(f"output_csv: {OUTPUT_CSV}")
     # Construct device string with GPU ID
     if args.device == "cuda":
         device = f"cuda:{args.gpu_id}"
@@ -446,11 +446,11 @@ if __name__ == "__main__":
     print(f"CPU cores limit: {args.num_cpus}")
     
     # Generate unique checkpoint path for this instance
-    checkpoint_csv = output_csv.replace('.csv', f'_checkpoint_{args.start_row}_{args.end_row}.csv')
+    checkpoint_csv = str(OUTPUT_CSV).replace('.csv', f'_checkpoint_{args.start_row}_{args.end_row}.csv')
     
     process_csv_with_emotions(
-        input_csv, 
-        output_csv, 
+        INPUT_CSV, 
+        OUTPUT_CSV, 
         checkpoint_path=checkpoint_csv, 
         device=device,
         start_row=args.start_row,
@@ -458,3 +458,4 @@ if __name__ == "__main__":
         num_cpus=args.num_cpus,
         gpu_id=args.gpu_id
     )
+    merge_emotion_parts(OUTPUT_CSV)

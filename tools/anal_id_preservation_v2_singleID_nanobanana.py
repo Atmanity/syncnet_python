@@ -4,8 +4,11 @@ from tools.behavior import (
     _03_extract_neutral_latents as step3,
     _06_prepare_generation_assets_v2 as step6,
     _07_save_original_video_timestamp as step7,
+    _08_add_emotion_to_pose_csv as step8,
+    _08_1_visualize_emotion_results as step8_1,
 )
 from tools.behavior.common_paths import neutral_pose_frames_dir as NEUTRAL_POSE_FRAMES_DIR
+import tools.behavior.common_paths as common_paths
 
 if __name__ == "__main__":
     # ==================== STEP 1: VIDEO QUALITY FILTERING ====================
@@ -85,9 +88,9 @@ if __name__ == "__main__":
         - speed_std_list: (num_ref, 20) - std alpha speeds
         - r_s_refvid_0: (num_ref, 512) - motion latent vectors for the neutral pose and expression frame of the corresponding reference video
     """
-    avatar_name = "P0066"
-    # step6.prepare_generation_assets_singleID(avatar_name)
-    step6.prepare_generation_assets(avatar_name)
+    avatar_name_list = ["P0002", "P0003", "P0004", "P0005", "P0006"]
+    step6.prepare_generation_assets_singleID(avatar_name_list)
+    # step6.prepare_generation_assets(avatar_name)
     
     # ==================== STEP 7: SAVE ORIGINAL VIDEO TIMESTAMP ====================
     print("\nStep 7: Saving original video timestamp...")
@@ -99,3 +102,32 @@ if __name__ == "__main__":
     - "behavior_ref.pth" (combined behavior latent from reference videos)
     """
     step7.save_original_video_timestamp()
+
+    # ==================== STEP 8: ADD EMOTION TO POSE CSV ====================
+    print("\nStep 8: Adding emotion to pose CSV...")
+    # step8.add_emotion_to_pose_csv()
+    # step8.merge_emotion_parts(common_paths.all_frames_pose_csv_with_emotion)
+
+    # ==================== STEP 8-1: VISUALIZE EMOTION RESULTS ====================
+    # print("\nStep 8-1: Visualizing emotion results...")
+    # Run `PYTHONPATH=./ python tools/behavior/_08_1_visualize_emotion_results.py --port 5001` to visualize emotion results
+
+    # ==================== STEP 9: FILTER BY EMOTION BALANCED GALLERY ====================
+    print("\nStep 9: Filtering by emotion balanced gallery...")
+    print(f"Run `PYTHONPATH=./ python tools/behavior/_09_emotion_balanced_gallery.py` to filter by emotion balanced gallery")
+
+    # Visualize the emotion balanced gallery
+    print("\nStep 9-1: Visualizing emotion balanced gallery...")
+    print(f"Run `PYTHONPATH=./ python tools/behavior/_09_1_visualize_emotion_balanced_gallery.py` to visualize emotion balanced gallery")
+
+    # Prepare generation assets from gallery csv
+    step6.prepare_generation_assets_Seamless_v3_from_gallery_csv(common_paths.gallery_csv)
+
+    # ==================== STEP 10: GENERATE VIDEO ====================
+    print("\nStep 10: Generating video...")
+    print("cd to /home/ysuh/code/e2e_pipeline/avatar_service/audio-to-avatar/")
+    avatar_name = "P0066"
+    cmd = f"""
+    uv run python tests/offline_inference_v2.py {avatar_name} {common_paths.generation_assets_dir / "behavior_ref.pth"} {common_paths.gallery_assets_dir / "results"}
+    """
+    print("Run `uv run python tests/offline_inference_v2.py` to generate video")

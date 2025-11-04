@@ -1,8 +1,10 @@
 import os
 from glob import glob
 import torch
+import numpy as np
 from pathlib import Path
 import pandas as pd
+import h5py
 from tools.prepare_behavior_ref_e2e import get_Q_from_lia, get_ref_behaviors
 from tools.behavior.common_paths import lia_version as LIA_VERSION
 from tools.behavior.common_paths import lia_path as LIA_PATH
@@ -23,7 +25,7 @@ def prepare_generation_assets_singleID(avatar_name):
     """
     #
     data = pd.read_csv(ALL_FRAMES_POSE_CSV)
-    is_pid = data['participant_id'] == avatar_name
+    is_pid = data['participant_id'].isin(avatar_name) if isinstance(avatar_name, list) else data['participant_id'] == avatar_name
     video_list = sorted(list(set(data[is_pid]['video_path'].tolist())))
     print(f"len(video_list): {len(video_list)}")
     os.makedirs(GALLERY_DIR, exist_ok=True)
@@ -54,18 +56,71 @@ def prepare_generation_assets_singleID(avatar_name):
     torch.save(ref_behavior, behavior_ref_save_path)
     print(f"saved {behavior_ref_save_path}")
     #
-    
+
     #
     ### 5. Generate videos
-    ref_appearance_pid = "P0086"
-    cmd = f"""
-    CUDA_VISIBLE_DEVICES={GPU_ID} PYTHONPATH=./ uv run python tests/offline_inference_v2.py \
-    {avatar_name} \
-    {behavior_ref_save_path} \
-    {GALLERY_DIR}/results/
+    # ref_appearance_pid = "P0086"
+    # cmd = f"""
+    # CUDA_VISIBLE_DEVICES={GPU_ID} PYTHONPATH=./ uv run python tests/offline_inference_v2.py \
+    # {avatar_name} \
+    # {behavior_ref_save_path} \
+    # {GALLERY_DIR}/results/
+    # """
+    # print("Run the command in avatar_service/audio-to_avatar/")
+    # print(cmd)
+
+def prepare_generation_assets_Seamless_v3_listening_singleID(avatar_name):
     """
-    print("Run the command in avatar_service/audio-to_avatar/")
-    print(cmd)
+    Generate video for the participant with the highest similarity score
+    """
+    #
+    data = pd.read_csv(ALL_FRAMES_POSE_CSV)
+    is_pid = data['participant_id'].isin(avatar_name) if isinstance(avatar_name, list) else data['participant_id'] == avatar_name
+    video_list = sorted(list(set(data[is_pid]['video_path'].tolist())))
+    print(f"len(video_list): {len(video_list)}")
+    os.makedirs(GALLERY_DIR, exist_ok=True)
+    write_txt(video_list, GALLERY_DIR / "vid_list.txt")
+
+    ### 4. Prepare the combined pth file for the reference videos
+    key_list = [Path(path).stem for path in video_list]
+    with h5py.File("data/hdf5_LIA_v4/Seamless_v3_listening_preprocessed.h5") as f:
+        motion_latents_list = [torch.from_numpy(np.concatenate([f['r_s'][key][chunk][()] for chunk in f['r_s'][key].keys()], axis=0)).float() for key in key_list]
+    Q = get_Q_from_lia(LIA_PATH)
+    print(f"len(motion_latents_list): {len(motion_latents_list)}")
+    ref_behavior = get_ref_behaviors(Q, motion_latents_list)
+    identity_list = [Path(path).stem.split("_")[3].replace("A", "") for path in video_list]
+    r_s_refvid_0 = torch.cat([torch.load(SHAPES_DIR / f"{id}.pth")['r_s'] for id in identity_list], dim=0) # (num_ref, 512)
+    ref_behavior['r_s_refvid_0'] = r_s_refvid_0
+    behavior_ref_save_path = f"{GALLERY_DIR}/behavior_ref.pth"
+    os.makedirs(os.path.dirname(behavior_ref_save_path), exist_ok=True)
+    torch.save(ref_behavior, behavior_ref_save_path)
+    print(f"saved {behavior_ref_save_path}")
+
+def prepare_generation_assets_Seamless_v3_from_gallery_csv(gallery_csv):
+    """
+    Generate video for the participant with the highest similarity score
+    """
+    #
+    data = pd.read_csv(gallery_csv)
+    video_list = sorted(list(set(data['video_path'].tolist())))
+    print(f"len(video_list): {len(video_list)}")
+    os.makedirs(GALLERY_DIR, exist_ok=True)
+    write_txt(video_list, GALLERY_DIR / "vid_list.txt")
+
+    ### 4. Prepare the combined pth file for the reference videos
+    key_list = [Path(path).stem for path in video_list]
+    with h5py.File("data/hdf5_LIA_v4/Seamless_v3_listening_preprocessed.h5") as f:
+        motion_latents_list = [torch.from_numpy(np.concatenate([f['r_s'][key][chunk][()] for chunk in f['r_s'][key].keys()], axis=0)).float() for key in key_list]
+    Q = get_Q_from_lia(LIA_PATH)
+    print(f"len(motion_latents_list): {len(motion_latents_list)}")
+    ref_behavior = get_ref_behaviors(Q, motion_latents_list)
+    identity_list = [Path(path).stem.split("_")[3].replace("A", "") for path in video_list]
+    r_s_refvid_0 = torch.cat([torch.load(SHAPES_DIR / f"{id}.pth")['r_s'] for id in identity_list], dim=0) # (num_ref, 512)
+    ref_behavior['r_s_refvid_0'] = r_s_refvid_0
+    behavior_ref_save_path = f"{GALLERY_DIR}/behavior_ref.pth"
+    os.makedirs(os.path.dirname(behavior_ref_save_path), exist_ok=True)
+    torch.save(ref_behavior, behavior_ref_save_path)
+    print(f"saved {behavior_ref_save_path}")
 
 def prepare_generation_assets(avatar_name, num_sample=5):
     """

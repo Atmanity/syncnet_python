@@ -2,6 +2,8 @@
 # PYTHONPATH=./ python tools/prepare_inference_sample_for_behavior_control.py
 # Example for LIA_v3:
 # PYTHONPATH=./ python tools/prepare_inference_sample_for_behavior_control.py --lia_version LIA_v3 --lia_path checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth
+# Example for LIA_v4:
+# PYTHONPATH=./ python tools/prepare_inference_sample_for_behavior_control.py --lia_version LIA_v4 --lia_path data/checkpoints/lia_v4.pth
 # Example for LIA-X:
 # PYTHONPATH=./ python tools/prepare_inference_sample_for_behavior_control.py --lia_version LIA_X --lia_path checkpoints/lia-x.pt
 

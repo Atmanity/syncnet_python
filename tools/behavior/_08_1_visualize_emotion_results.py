@@ -34,49 +34,11 @@ from flask import Flask, render_template_string, jsonify
 import cv2
 import base64
 from io import BytesIO
-from tools.behavior.common_paths import BEHAV_ANAL, dataset_name
+from tools.behavior.common_paths import BEHAV_ANAL
+from tools.behavior.common_paths import all_frames_pose_csv_with_emotion as EMOTION_CSV
+from tools.behavior.common_paths import emotion_visualization_html as EMOTION_HTML
 
 app = Flask(__name__)
-
-# Checkpoint CSV paths
-OUTPUT_CSV = os.path.join(BEHAV_ANAL, f"{dataset_name}_all_frames_pose_with_emotion.csv")
-
-
-def get_checkpoint_files():
-    """Get all checkpoint CSV files."""
-    pattern = os.path.join(BEHAV_ANAL, "*_checkpoint_*.csv")
-    files = sorted(glob.glob(pattern))
-    print(f"DEBUG: Looking for pattern: {pattern}")
-    print(f"DEBUG: Found {len(files)} checkpoint files: {files}")
-    return files
-
-
-def load_all_emotion_data():
-    """Load all checkpoint data."""
-    checkpoints = get_checkpoint_files()
-    if not checkpoints:
-        print("DEBUG: No checkpoint files found!")
-        return None
-    
-    dfs = []
-    for checkpoint_file in checkpoints:
-        try:
-            print(f"DEBUG: Loading {checkpoint_file}...")
-            df = pd.read_csv(checkpoint_file)
-            print(f"DEBUG: Loaded {len(df)} rows")
-            dfs.append(df)
-        except Exception as e:
-            print(f"DEBUG: Error loading {checkpoint_file}: {e}")
-            pass
-    
-    if dfs:
-        result = pd.concat(dfs, ignore_index=True).drop_duplicates(subset=['video_path', 'frame_index'])
-        print(f"DEBUG: Total loaded: {len(result)} rows")
-        return result
-    
-    print("DEBUG: No data frames loaded!")
-    return None
-
 
 def get_frame_from_video(video_path, frame_index):
     """Extract frame from video."""
@@ -110,7 +72,7 @@ def get_frame_from_video(video_path, frame_index):
 
 def generate_html_content():
     """Generate HTML content for visualization."""
-    df = load_all_emotion_data()
+    df = pd.read_csv(str(EMOTION_CSV))
     
     if df is None or len(df) == 0:
         return """
@@ -239,7 +201,7 @@ def generate_html_content():
 def save_standalone_html(output_path=None):
     """Generate and save standalone HTML file."""
     if output_path is None:
-        output_path = os.path.join(BEHAV_ANAL, f"{dataset_name}_emotion_visualization.html")
+        output_path = str(EMOTION_HTML)
     
     print(f"Generating standalone HTML...")
     html_content = generate_html_content()
@@ -260,7 +222,7 @@ def index():
 @app.route('/api/stats')
 def get_stats():
     """Get emotion statistics."""
-    df = load_all_emotion_data()
+    df = pd.read_csv(str(EMOTION_CSV))
     
     if df is None:
         return jsonify({'error': 'No data'})

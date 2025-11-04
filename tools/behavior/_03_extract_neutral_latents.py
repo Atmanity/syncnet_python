@@ -3,6 +3,7 @@ import pandas as pd
 from tqdm import tqdm
 from pathlib import Path
 import os
+from glob import glob
 from generate import DataProcessor, InferenceOptions
 from float.models.generator import Generator
 from tools.behavior.common_paths import (
@@ -25,11 +26,14 @@ def extract_neutral_latents():
                          if k.startswith("motion_autoencoder.")})
     mae.to(device).eval()
 
-    df = pd.read_csv(NEUTRAL_POSE_CSV)
+    # df = pd.read_csv(NEUTRAL_POSE_CSV)
+    ref_img_list = sorted(glob(str(NEUTRAL_POSE_FRAMES_DIR / "nanobanana_cropped" / "*.png")))
     os.makedirs(SHAPES_DIR, exist_ok=True)
 
-    for _, row in tqdm(df.iterrows(), total=len(df)):
-        ref_img = row["image_path"]
+    # for _, row in tqdm(df.iterrows(), total=len(df)):
+    #     ref_img = row["image_path"]
+    for ref_img in tqdm(ref_img_list):
+        print(ref_img)
         save_path = Path(SHAPES_DIR) / f"{Path(ref_img).stem}.pth"
         data, _ = data_processor.preprocess(ref_img, dummy_audio, no_crop=True)
         s = data["s"].to(device)

@@ -21,7 +21,7 @@ from tools.behavior import (
     _01_filter_psnr_and_list as step1,
     # _02_save_head_pose_to_csv as step2,
     _03_extract_neutral_latents as step3,
-    _04_analyze_shape_similarity as step4,
+    # _04_analyze_shape_similarity as step4,
     # _05_visualize_similarity_scores as step5,
     # _06_prepare_generation_assets as step6,
     _06_prepare_generation_assets_v2 as step6,
@@ -77,7 +77,8 @@ if __name__ == "__main__":
     NOTE: This step runs externally and must be executed manually before proceeding
           Run: python tools/behavior/_02_save_head_pose_to_csv.py
     """
-    # step2.main()
+    # step2.main(is_seamless=True) # If Seamless dataset is used
+    # step2.main(is_seamless=False)
 
     # ==================== STEP 3: LATENT REPRESENTATION ====================
     print("\nStep 3: Extracting neutral pose latents...")
