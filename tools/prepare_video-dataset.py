@@ -95,6 +95,7 @@ def save_preprocessed_data_hdf5(
 
             try:
                 wav_path = str(video_path).replace(".mp4", ".wav")
+                # wav_path = str(video_path).replace(".mp4", "_speak.wav")
                 if os.path.exists(wav_path):
                     audio, original_sr = torchaudio.load(str(wav_path))
                     logger.info(f"extracted audio from {wav_path}")

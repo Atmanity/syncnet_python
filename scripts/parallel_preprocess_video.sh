@@ -18,6 +18,7 @@
 # Example: bash ./scripts/parallel_preprocess_video.sh 0,1 TheSkinDeep listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/TheSkinDeep_listening.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 2,3 SeamlessV2 listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/SeamlessV2_listening.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 2,3 RealTalk listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/RealTalk_listening.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 0,1,2,3 Seamless_v3 listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/Seamless_v3_listening.txt
 
 
 # Default values
@@ -85,7 +86,7 @@ pascal_to_folder_name() {
 # else
 #     echo "Dataset $DATASET_NAME not available in A2"
 # fi
-# ### A4
+### A4
 if [ "$DATASET_NAME" == "PsychologyIs" ] || [ "$DATASET_NAME" == "AmplifyMeHub" ] || [ "$DATASET_NAME" == "TheSkinDeep" ] || [ "$DATASET_NAME" == "TheWellnessTheory" ]; then
     DATASET_ROOT_DIR="/mnt/667A81BA54BECACE/data/${DATASET_NAME}/cropped_highres/"
 elif [ "$DATASET_NAME" == "Hallo3" ]; then
@@ -160,7 +161,8 @@ echo "All preprocessing completed. Concatenating results..."
 # Concatenate the results
 python tools/concatenate_latents.py \
     --output_name "$LATENTS_PATH" \
-    --num_gpus $NUM_GPUS
+    --num_gpus $NUM_GPUS \
+    --no_cleanup
 
 echo "Parallel preprocessing and concatenation completed!"
 echo "Final output saved to: $LATENTS_PATH"

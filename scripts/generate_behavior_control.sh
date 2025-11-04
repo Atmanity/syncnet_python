@@ -2,35 +2,42 @@
 
 # Define arrays of (exp_name, ckpt_path) pairs
 declare -a exp_names=(
-    "mingi"
-    "BT002"
-    "BT008"
-    "BL007"
-    "BL008"
+    # "mingi"
+    # "BT002"
+    # "BT008"
+    # "BL007"
+    # "BL008"
+    "BT022"
+    "BL022"
 )
 
 declare -a ckpt_paths=(
-    "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_HDTF_RAVDESS_Hallo3_alpha_std_speed_state_dict_only.pth" # mingi
-    "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_HDTF_RAVDESS_Hallo3_alpha_std_speed10/600_converted.pth" # BT002
-    "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_HDTF_RAVDESS_Hallo3_alpha_mean_std_speed-mean-std-10/600_converted.pth" # BT008
-    "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_RealTalkListening_PsychologyIsListening_AmplifyMeHubListening_alpha_std_speed10/600_converted.pth"
-    "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_RealTalkListening_PsychologyIsListening_AmplifyMeHubListening_SeamlessV3Listening_alpha_mean_std_speed-mean-std-10/201_converted.pth"
+    # "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_HDTF_RAVDESS_Hallo3_alpha_std_speed_state_dict_only.pth" # mingi
+    # "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_HDTF_RAVDESS_Hallo3_alpha_std_speed10/600_converted.pth" # BT002
+    # "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_HDTF_RAVDESS_Hallo3_alpha_mean_std_speed-mean-std-10/600_converted.pth" # BT008
+    # "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_RealTalkListening_PsychologyIsListening_AmplifyMeHubListening_alpha_std_speed10/600_converted.pth"
+    # "/home/ysuh/code/float_mingi/checkpoints/epoch_600_lr_5e-4_bs_256_RealTalkListening_PsychologyIsListening_AmplifyMeHubListening_SeamlessV3Listening_alpha_mean_std_speed-mean-std-10/201_converted.pth"
+    ""
 )
 
 declare -a modes=(
+    # "talking"
+    # "talking"
+    # "talking"
+    # "listening"
+    # "listening"
     "talking"
-    "talking"
-    "talking"
-    "listening"
     "listening"
 )
 
 # Define custom arguments for each experiment
 declare -a custom_args=(
-    "--use_alpha_std --use_speed_mean --speed_mean_scale 1.0"
-    "--use_alpha_std --use_speed_mean --speed_mean_scale 10.0"
+    # "--use_alpha_std --use_speed_mean --speed_mean_scale 1.0"
+    # "--use_alpha_std --use_speed_mean --speed_mean_scale 10.0"
+    # "--use_alpha_mean --use_alpha_std --use_speed_mean --use_speed_std --speed_mean_scale 10.0 --speed_std_scale 10.0"
+    # "--use_alpha_std --use_speed_mean --speed_mean_scale 10.0"
+    # "--use_alpha_mean --use_alpha_std --use_speed_mean --use_speed_std --speed_mean_scale 10.0 --speed_std_scale 10.0"
     "--use_alpha_mean --use_alpha_std --use_speed_mean --use_speed_std --speed_mean_scale 10.0 --speed_std_scale 10.0"
-    "--use_alpha_std --use_speed_mean --speed_mean_scale 10.0"
     "--use_alpha_mean --use_alpha_std --use_speed_mean --use_speed_std --speed_mean_scale 10.0 --speed_std_scale 10.0"
 )
 
