@@ -472,6 +472,49 @@ def save_neutral_pose_frames():
         cv2.imwrite(str(save_path.as_posix()), frame)
         print(f"✅ Saved {row['participant_id']} to {save_path}")
 
+def save_neutral_pose_frames_from_all_frames_pose_csv():
+    """
+    Save neutral pose frames CSV from all frames pose CSV
+    INPUT: ALL_FRAMES_POSE_CSV
+    OUTPUT: NEUTRAL_POSE_CSV
+    """
+    df = pd.read_csv(ALL_FRAMES_POSE_CSV)
+    
+    def get_best_neutral_frame(group):
+        # STEP 1: Apply hard constraint on head pose (yaw, pitch, roll < 20 degrees)
+        valid_frames = group[
+            (group['yaw'].abs() < 20) & 
+            (group['pitch'].abs() < 10) & 
+            (group['roll'].abs())
+        ]
+        
+        # If no frames satisfy the hard constraint, fallback to all frames
+        if len(valid_frames) == 0:
+            print(f"⚠️ No frames satisfy hard constraint for participant {group['participant_id'].iloc[0]}, using all frames")
+            valid_frames = group
+        
+        # STEP 2: Among valid frames, select based on expression, gaze, and smile
+        # Normalize metrics to 0~1 range
+        expr_max = max(valid_frames['expr_score'].max(), 1.0)  # Avoid division by zero
+        valid_frames = valid_frames.copy()
+        valid_frames['expr_norm'] = valid_frames['expr_score'] / expr_max
+        
+        # Apply weights to expression, gaze, and smile only
+        weights = {
+            'expression': 1.0,  # Expression neutrality
+        }
+        
+        valid_frames['neutral_pose_score'] = (
+            weights['expression'] * valid_frames['expr_norm']
+        )
+        
+        # Return the frame with the lowest neutral pose score
+        return valid_frames.loc[valid_frames['neutral_pose_score'].idxmin()]
+    
+    neutral_pose_info = df.groupby('participant_id').apply(get_best_neutral_frame).reset_index(drop=True)
+    neutral_pose_info.to_csv(NEUTRAL_POSE_CSV, index=False)
+    print(f"✅ Saved {len(neutral_pose_info)} neutral pose info to {NEUTRAL_POSE_CSV}")
+
 if __name__ == "__main__":
     import sys
     

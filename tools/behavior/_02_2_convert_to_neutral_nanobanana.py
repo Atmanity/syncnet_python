@@ -4,7 +4,9 @@ from io import BytesIO
 from glob import glob
 from pathlib import Path
 import os
+import time
 from tqdm import tqdm
+import random
 from tools.behavior.common_paths import neutral_pose_frames_dir as NEUTRAL_POSE_FRAMES_DIR
 
 genai.configure(api_key="AIzaSyAYiUXmV5b7Y-dI4u6RJSFRCY09Jn3L-H8")
@@ -17,11 +19,14 @@ prompt = (
     "Make the face front-facing and upright with neutral expression. "
     "Eyes open, mouth closed, looking straight ahead. "
 )
+negative = "eyes wide open"
 # negative = "tilted head, off-center, looking sideways, open mouth, closed eyes, exaggerated expressions"
 
 # Load the input image
 ref_img_list = sorted(glob(str(Path(neutral_pose_dir) / "*.png")))
-for ref_img_path in tqdm(ref_img_list):
+for idx, ref_img_path in tqdm(enumerate(ref_img_list)):
+    if idx < 193: continue
+    time.sleep(random.uniform(1.0, 3.0))
     save_path = Path(save_dir) / Path(ref_img_path).name
     with open(ref_img_path, "rb") as f:
         image_bytes = f.read()
@@ -35,7 +40,7 @@ for ref_img_path in tqdm(ref_img_list):
                 }
             },
             {"text": prompt},
-            # {"text": "Do not: " + negative},
+            {"text": "Do not: " + negative},
         ]
     )
     #
