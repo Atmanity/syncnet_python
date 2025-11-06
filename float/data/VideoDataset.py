@@ -228,12 +228,15 @@ class VideoDataset(BaseDataset):
 
         assert audio.shape[0] == int(self.set_audio_length), f"video_id: {video_id}, chunk_name: {chunk_path}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
+        ref_video_path, start_frame_idx = self.chunk_path_to_ref_video_path(chunk_path)
         item = {
             'r_s': r_s, # [T, 512]
             'alpha_dict': alpha_dict,
             'audio': audio, # [T*sr/25]
             'metadata': {
                 'num_frame': r_s.shape[0],
+                'ref_video_path': ref_video_path,
+                'start_frame_idx': start_frame_idx,
             }
         }
         if self.use_speaking_scores:
@@ -243,6 +246,15 @@ class VideoDataset(BaseDataset):
             else:
                 item['speak_scores'] = None
         return item
+
+    def chunk_path_to_ref_video_path(self, chunk_path):
+        # chunk_path: video_id_000/chunk_000 -> video_id_000.mp4
+        # video_id: video_id_000
+        # chunk_id: chunk_000
+        video_id = chunk_path.split('/')[0]
+        chunk_idx = int(chunk_path.split('/')[1].split('_')[1])
+        start_frame_idx = chunk_idx * 60
+        return f"{video_id}.mp4", start_frame_idx
 
     def get_metadata(self, subdir):
         return {}
@@ -535,15 +547,23 @@ class SeamlessV3ListeningDataset(VideoDataset):
         self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'Seamless_v3_listening_preprocessed.h5'
         with h5py.File(self.hdf5_path, 'r') as f:
             self.video_ids = list(f['r_s'].keys())
+        ###
+        self.neutral_pose = torch.load(Path(root_dir) / "neutral_pose" / "Seamless_v3_listening" / "v1" / f'latents_{kwargs.get("lia_version")}.pth')
+        self.video_ids = [video_id for video_id in self.video_ids if self.get_pid_from_video_id(video_id) in self.neutral_pose]
         logger.info(f"SeamlessV3ListeningDataset: {len(self.video_ids)} videos")
         super().__init__(*args, **kwargs)
 
+    def get_pid_from_video_id(self, video_id):
+        return video_id.split("_")[3].replace("A", "")
+        
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = False
         if self.use_speaking_scores and item['speak_scores'] is None:
             logger.info(f"speak_scores is None for SeamlessV3ListeningDataset {index}!!!!")
             item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
+        pid = self.get_pid_from_video_id(item['metadata']['ref_video_path'])
+        item['r_s_refvid_0'] = self.neutral_pose[pid]
         return item
 
 ########################################################################################

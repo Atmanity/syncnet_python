@@ -11,7 +11,6 @@ import torchvision
 from generate import DataProcessor
 from generate import InferenceOptions
 from float.models.FLOAT import FLOAT
-from torchvision.utils import save_image
 from loguru import logger
 
 def save_video_with_audio(vid_tensor: torch.Tensor, video_path: str, audio_tensor: torch.Tensor, fps: float = 25.0, sampling_rate: int = 16000) -> str:
@@ -25,7 +24,6 @@ def save_video_with_audio(vid_tensor: torch.Tensor, video_path: str, audio_tenso
         fps: Frames per second
         sampling_rate: Audio sampling rate
     """
-    import torchaudio
 
     with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
         temp_video_path = temp_video.name
@@ -102,8 +100,16 @@ def main(args):
     s = s.to(opt.device)
 
     with torch.no_grad():
-        ### Encode the image into latent
-        s_r, _, s_r_feats = model.motion_autoencoder.enc(s, input_target=None)
+        if args.lia_version == "LIA_X":
+            s_r, _, s_r_feats = model.motion_autoencoder.enc(s, input_target=None)
+            if args.use_relative_latent:
+                r_s_lambda = model.motion_autoencoder.enc.enc_r2t(s_r)
+                r_s_app_0 = model.motion_autoencoder.dec.direction(r_s_lambda)
+        else:
+            s_r, _, s_r_feats = model.motion_autoencoder.enc(s, input_target=None)
+            if args.use_relative_latent:
+                r_s_app_lambda = model.motion_autoencoder.enc.fc(s_r)
+                r_s_app_0 = model.motion_autoencoder.dec.direction(r_s_app_lambda)
 
     transform = transforms.Compose([
         transforms.Resize((512, 512)),
@@ -131,12 +137,23 @@ def main(args):
         sample = dataset[idx]
         r_s = sample['r_s']
         audio = sample['audio']
-        # metadata = sample['metadata']
-
+        ref_video_path = sample['metadata']['ref_video_path']
+        start_frame_idx = sample['metadata']['start_frame_idx']
+        end_frame_idx = start_frame_idx + r_s.shape[0]
+        print(f"sample {idx}: ref_video_path: {ref_video_path}, start_frame_idx: {start_frame_idx}, end_frame_idx: {end_frame_idx}")
+        
+        if args.use_relative_latent:
+            assert 'r_s_refvid_0' in sample, f"sample {idx} does not have r_s_refvid_0"
+            r_s_refvid0 = sample['r_s_refvid_0']
+            
         ### Decode the latent into image
         img_recon = []
         for r_s_now in r_s:
-            s_r_d_t = s_r + r_s_now.cuda()
+            if args.use_relative_latent:
+                s_r_d_t = s_r + r_s_now.cuda() + r_s_app_0.cuda() - r_s_refvid0.cuda()
+            else:
+                s_r_d_t = s_r + r_s_now.cuda()
+
             if args.lia_version == "LIA_X":
                 img_recon_now = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
             else:
@@ -158,6 +175,21 @@ def main(args):
             print(f"Saved {save_video_path_now}")
         else:
             print(f"Failed to save {save_video_path_now}")
+        
+        # If ref_video_dir is provided, copy the reference video to the output directory
+        # -> copy from the start_frame_idx-th frame to the end_frame_idx-th frame
+        if args.ref_video_dir is not None:
+            os.makedirs(os.path.join(args.output, 'reference_videos'), exist_ok=True)
+            # Convert frame indices to seconds for ffmpeg
+            start_time = start_frame_idx / opt.fps
+            duration = (end_frame_idx - start_frame_idx) / opt.fps
+            cmd = f"ffmpeg -i {os.path.join(args.ref_video_dir, ref_video_path)} -ss {start_time} -t {duration} -c:v libx264 -crf 0 -preset veryfast -c:a aac -b:a 48k -ar 16000 -ac 1 -avoid_negative_ts make_zero -v info {os.path.join(args.output, 'reference_videos', f'{idx:05d}.mp4')}"
+            result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+            if result.returncode != 0:
+                print(f"ffmpeg failed with return code {result.returncode}")
+                print(f"Error output: {result.stderr}")
+                return None
+            print(f"Saved {os.path.join(args.output, 'reference_videos', f'{idx:05d}.mp4')}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
@@ -199,6 +231,10 @@ if __name__ == "__main__":
                        help='Root directory of the dataset')
     parser.add_argument('--ref_path', type=str, default="./assets/sam_altman.webp",
                        help='Reference image path')
+    parser.add_argument('--ref_video_dir', type=str, default=None,
+                       help='Reference video directory (default: None)')
+    parser.add_argument('--use_relative_latent', action='store_true', default=False,
+                       help='Use relative latent (default: False)')
     args = parser.parse_args()
 
     if args.output is None:

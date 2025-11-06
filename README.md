@@ -119,12 +119,21 @@ ln -s /mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/ data
 |   |-- RealTalk_visual_quality.csv
 |   |-- PsychologyIs_visual_quality.csv
 |   |-- AmplifyMeHub_visual_quality.csv
-|   `--  TheWellnessTheory_visual_quality.csv
+|   `-- TheWellnessTheory_visual_quality.csv
 |-- csvs_iqa40/
-`-- more_than_one_speakers/
-    |-- AmplifyMeHub.txt
-    |-- PsychologyIs.txt
-    |-- TheWellnessTheory.txt
+|-- more_than_one_speakers/
+|   |-- AmplifyMeHub.txt
+|   |-- PsychologyIs.txt
+|   |-- TheWellnessTheory.txt
+`-- neutral_pose
+    |-- Seamless_v3_listening/
+    |   |-- v1/                                       # neutral pose version
+    |   |   |-- pid_list.txt
+    |   |   |-- images/
+    |   |   |   |-- {pid_000}.png
+    |   |   |   |-- {pid_001}.png
+    |   |   |   `-- ...
+    |   |   |-- latents_{lia_version}.pth             # Dictionary of {pid: (512,)-dimensional tensor}
 ```
 #### LIA Version Options
 Choose the appropriate LIA version based on your requirements:
@@ -147,7 +156,9 @@ All datasets share the same high-level HDF5 structure:
 ├── scores/                     # 🎵 Optional speak scores extracted from [TalkNet-ASD](https://github.com/TaoRuijie/TalkNet-ASD) (same structure as r_s)
 └── metadata/                   # 📊 Metadata for each sample (same structure as r_s)
     └── */                     # Groups containing metadata attributes
-        └── num_frame          # Number of frames in the video chunk (Unused)
+        ├── num_frame          # Number of frames in the video chunk (Unused)
+        ├── ref_video_path     # Relative path to the reference video file; may vary by server/data root location
+        └── start_frame_idx    # Index of the starting frame
 ```
 
 **Dataset-Specific r_s/ Organization:**
@@ -315,6 +326,16 @@ Example for LIA-X:
 PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \
 --lia_version LIA_X \
 --output dataset_validation_LIA-X/RAVDESS
+```
+
+Example for using the `relative` option & save the reference videos:
+```bash
+PYTHONPATH=./ CUDA_VISIBLE_DEVICES=3 python tools/validate_dataset.py RAVDESS \
+--lia_version LIA_X \
+--ref_path assets/sam_altman_neutral.png \
+--ref_video_dir /data/RAVDESS/cropped_highres_new/ \
+--use_relative_latent \
+--output dataset_validation_test/
 ```
 
 ### Model Tools

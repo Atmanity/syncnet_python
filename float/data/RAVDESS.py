@@ -12,9 +12,6 @@ from tqdm import tqdm
 from loguru import logger
 import h5py
 
-def get_actor_id_from_sample_id(sample_id):
-    return "_".join(sample_id.split('_')[:2])
-
 class RAVDESSDataset(BaseDataset):
     def __init__(
         self,
@@ -85,7 +82,28 @@ class RAVDESSDataset(BaseDataset):
             use_accel_std=use_accel_std,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
+        # TODO: fix this. adhoc implementation
+        self.neutral_pose = torch.load(Path(root_dir) / "neutral_pose" / "RAVDESS" / "v1" / f'latents_{lia_version}.pth')
 
+    def get_actor_id_from_sample_id(self, sample_id):
+        return "_".join(sample_id.split('_')[:2])
+
+    def get_filename_from_sample_id(self, sample_id):
+        return sample_id.split('_')[2] + ".mp4"
+
+    def chunk_path_to_ref_video_path(self, chunk_path):
+        # chunk_path: Actor_24_01-01-05-02-02-02-24/chunk_000 -> {root}/Actor_24/01-01-05-02-02-02-24.mp4
+        # actor_id: Actor_24
+        # filename: 01-01-05-02-02-02-24.mp4
+        # chunk_id: chunk_000
+
+        sample_id = chunk_path.split('/')[0]
+        chunk_idx = int(chunk_path.split('/')[1].split('_')[1])
+        start_frame_idx = chunk_idx * 60
+        actor_id = self.get_actor_id_from_sample_id(sample_id)
+        filename = self.get_filename_from_sample_id(sample_id)
+        return f"{actor_id}/{filename}", start_frame_idx
+        
     def index_dataset(self):
         """
         Index RAVDESS dataset by finding all batch-video chunks with sufficient frames.
@@ -106,7 +124,7 @@ class RAVDESSDataset(BaseDataset):
         sample_chunk_num = {}
         with h5py.File(self.hdf5_path, 'r') as f:
             for sample_id in f['r_s'].keys():
-                actor_id = get_actor_id_from_sample_id(sample_id)
+                actor_id = self.get_actor_id_from_sample_id(sample_id)
                 all_identities.append(actor_id)
                 chunks = f[f'r_s/{sample_id}'].keys()
                 sample_chunk_num[sample_id] = len(chunks)
@@ -126,10 +144,10 @@ class RAVDESSDataset(BaseDataset):
 
         if self.split == 'train':
             selected_identities = all_identities[:split_idx]
-            self.subdirs = [x for x in all_subdirs if get_actor_id_from_sample_id(x.split('/')[0]) in selected_identities]
+            self.subdirs = [x for x in all_subdirs if self.get_actor_id_from_sample_id(x.split('/')[0]) in selected_identities]
         elif self.split == 'val':
             selected_identities = all_identities[split_idx:]
-            self.subdirs = [x for x in all_subdirs if get_actor_id_from_sample_id(x.split('/')[0]) in selected_identities]
+            self.subdirs = [x for x in all_subdirs if self.get_actor_id_from_sample_id(x.split('/')[0]) in selected_identities]
         else:
             raise ValueError(f"Split must be 'train' or 'val', got {self.split}")
 
@@ -144,6 +162,7 @@ class RAVDESSDataset(BaseDataset):
         sample_id = chunk_path.split('/')[0]
         chunk_name = chunk_path.split('/')[1]
         chunk_id = int(chunk_name.split('_')[1])
+        actor_id = self.get_actor_id_from_sample_id(sample_id)
 
         if chunk_id + 1 >= self.sample_chunk_num[sample_id] - 1:
             # chunk_id = 0
@@ -194,6 +213,7 @@ class RAVDESSDataset(BaseDataset):
 
         assert audio.shape[0] == int(self.set_audio_length), f"sample_id: {sample_id}, chunk_name: {chunk_name}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
+        ref_video_path, start_frame_idx = self.chunk_path_to_ref_video_path(chunk_path)
         item = {
             'r_s': r_s, # [T, 512]
             'audio': audio, # [T*sr/25]
@@ -201,7 +221,10 @@ class RAVDESSDataset(BaseDataset):
             'is_speaking': True,
             'metadata': {
                 'num_frame': r_s.shape[0],
-            }
+                'ref_video_path': ref_video_path,
+                'start_frame_idx': start_frame_idx,
+            },
+            'r_s_refvid_0': self.neutral_pose[actor_id],
         }
         if self.use_speaking_scores:
             item['speak_scores'] = torch.ones_like(r_s[:, :1])
