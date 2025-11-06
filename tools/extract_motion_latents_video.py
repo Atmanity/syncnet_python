@@ -149,6 +149,72 @@ class VideoDatasetPreprocess(Dataset):
         if self.current_video_cap is not None:
             self.current_video_cap.release()
 
+class ImageDatasetPreprocess(Dataset):
+    def __init__(
+        self,
+        root_dir,
+        image_list_file,
+        rank=0,
+        world_size=1,
+    ):
+        """
+        Args:
+            root_dir (str): Root directory of the dataset
+            image_list_file (str): Path to text file containing image file paths relative to root_dir (one per line)
+            rank (int): Current GPU rank (0-indexed)
+            world_size (int): Total number of GPUs
+        """
+        self.root_dir = Path(root_dir)
+        self.image_list_file = Path(image_list_file)
+        self.rank = rank
+        self.world_size = world_size
+        self.transform = transforms.Compose([
+            transforms.Resize((512, 512)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
+        ])
+        self.index_dataset()
+    
+    def index_dataset(self):
+        # Read image paths from text file
+        image_paths = []
+        with open(self.image_list_file, 'r') as f:
+            for line in f:
+                relative_path = line.strip()
+                if relative_path:  # Skip empty lines
+                    image_path = self.root_dir / relative_path
+                    if image_path.exists() and image_path.is_file():
+                        image_paths.append(image_path)
+                    else:
+                        print(f"Warning: Image file not found: {image_path}")
+        
+        # Partition the dataset based on rank and world_size
+        total_samples = len(image_paths)
+        samples_per_rank = total_samples // self.world_size
+        start_idx = self.rank * samples_per_rank
+
+        if self.rank == self.world_size - 1:  # Last rank gets any remaining samples
+            end_idx = total_samples
+        else:
+            end_idx = start_idx + samples_per_rank
+
+        self.image_paths = image_paths[start_idx:end_idx]
+
+        print(f"Rank {self.rank}/{self.world_size}: Processing {len(self.image_paths)} samples (indices {start_idx}:{end_idx})")
+
+        ### for debug
+        # self.image_paths = self.image_paths[:len(self.image_paths)//10]
+
+    def __getitem__(self, idx):
+        image_path = self.image_paths[idx]
+        image = Image.open(image_path)
+        if self.transform:
+            image = self.transform(image)
+        return image
+    
+    def __len__(self):
+        return len(self.image_paths)
+    
 def extract_latents_video(
         root_dir: str,
         video_list_file: str,
@@ -163,6 +229,20 @@ def extract_latents_video(
     dataset = VideoDatasetPreprocess(root_dir, video_list_file, rank=rank, world_size=world_size)
     extract_latents(dataset, output_path, batch_size, rank, world_size, lia_path=lia_path, lia_version=lia_version)
 
+def extract_latents_image(
+        root_dir: str,
+        image_list_file: str,
+        output_path: str,
+        batch_size: int = 128,
+        rank: int = 0,
+        world_size: int = 1,
+        lia_path: str = "checkpoints/float.pth",
+        lia_version: str = "highres"
+    ):
+    """Wrapper function that creates Image dataset and calls the shared extract_latents function."""
+    dataset = ImageDatasetPreprocess(root_dir, image_list_file, rank=rank, world_size=world_size)
+    extract_latents(dataset, output_path, batch_size, rank, world_size, lia_path=lia_path, lia_version=lia_version)
+
 if __name__ == "__main__":
     import argparse
 
@@ -171,6 +251,8 @@ if __name__ == "__main__":
                         help='Root directory of the dataset')
     parser.add_argument('--video_list_file', type=str, required=True,
                         help='Path to text file containing video file paths relative to root_dir (one per line)')
+    parser.add_argument('--image_list_file', type=str, required=True,
+                        help='Path to text file containing image file paths relative to root_dir (one per line)')
     parser.add_argument('--output_path', type=str, default="the-skin-deep_latents.pth",
                         help='Output path for latents')
     parser.add_argument('--batch_size', type=int, default=128,
@@ -195,3 +277,14 @@ if __name__ == "__main__":
         lia_path=args.lia_path,
         lia_version=args.lia_version,
     )
+
+    # extract_latents_image(
+    #     root_dir=args.root_dir,
+    #     image_list_file=args.image_list_file,
+    #     output_path=args.output_path,
+    #     batch_size=args.batch_size,
+    #     rank=args.rank,
+    #     world_size=args.world_size,
+    #     lia_path=args.lia_path,
+    #     lia_version=args.lia_version,
+    # )
