@@ -1,8 +1,8 @@
 import csv
 from pathlib import Path
 import sys
-from tools.behavior.common_paths import gallery_dir as GALLERY_DIR
-from tools.behavior.common_paths import mapping_csv as MAPPING_CSV
+from tools.deprecated.behavior.common_paths import gallery_dir as GALLERY_DIR
+from tools.deprecated.behavior.common_paths import mapping_csv as MAPPING_CSV
 
 def save_original_video_timestamp():
     # ---------- 1. Read mapping CSV ----------

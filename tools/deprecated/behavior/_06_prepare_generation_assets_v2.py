@@ -6,13 +6,13 @@ from pathlib import Path
 import pandas as pd
 import h5py
 from tools.prepare_behavior_ref_e2e import get_Q_from_lia, get_ref_behaviors
-from tools.behavior.common_paths import lia_version as LIA_VERSION
-from tools.behavior.common_paths import lia_path as LIA_PATH
-from tools.behavior.common_paths import GPU_ID as GPU_ID
-from tools.behavior.common_paths import shapes_dir as SHAPES_DIR
-from tools.behavior.common_paths import gallery_dir as GALLERY_DIR
-from tools.behavior.common_paths import neutral_pose_csv as NEUTRAL_POSE_CSV
-from tools.behavior.common_paths import all_frames_pose_csv as ALL_FRAMES_POSE_CSV
+from tools.deprecated.behavior.common_paths import lia_version as LIA_VERSION
+from tools.deprecated.behavior.common_paths import lia_path as LIA_PATH
+from tools.deprecated.behavior.common_paths import GPU_ID as GPU_ID
+from tools.deprecated.behavior.common_paths import shapes_dir as SHAPES_DIR
+from tools.deprecated.behavior.common_paths import gallery_dir as GALLERY_DIR
+from tools.deprecated.behavior.common_paths import neutral_pose_csv as NEUTRAL_POSE_CSV
+from tools.deprecated.behavior.common_paths import all_frames_pose_csv as ALL_FRAMES_POSE_CSV
 
 def write_txt(lines, save_path):
     with open(save_path, "w") as f:

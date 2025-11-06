@@ -6,7 +6,7 @@ import os
 from glob import glob
 from generate import DataProcessor, InferenceOptions
 from float.models.generator import Generator
-from tools.behavior.common_paths import (
+from tools.deprecated.behavior.common_paths import (
     lia_path as LIA_PATH,
     neutral_pose_csv as NEUTRAL_POSE_CSV,
     neutral_pose_frames_dir as NEUTRAL_POSE_FRAMES_DIR,

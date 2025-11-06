@@ -73,9 +73,12 @@ class BaseDataset(Dataset):
             raise RuntimeError(f"Failed to load wav2vec2 model from {wav2vec_model_path}: {e}")
 
         self.index_dataset()
-        lia_Q_key = 'dec.direction.weight' if lia_version == 'LIA_X' else 'motion_autoencoder.dec.direction.weight'
-        self.lia_Q = torch.load(self.lia_path, map_location="cpu")[lia_Q_key] # (512, 20) if highres or LIA_v3,  (1024, 40) if LIA_X
-        logger.info(f"In BaseDataset: Loaded LIA checkpoint from {self.lia_path}")
+        if lia_version == 'LIA_X':
+            self.lia_Q = torch.load("checkpoints/lia-x.pt", weights_only=True, map_location='cpu')['dec.direction.weight'] #  (1024, 40)
+            logger.info(f"In BaseDataset: Loaded LIA checkpoint from checkpoints/lia-x.pt")
+        else:
+            self.lia_Q = torch.load(self.lia_path, map_location="cpu")['motion_autoencoder.dec.direction.weight'] # (512, 20)
+            logger.info(f"In BaseDataset: Loaded LIA checkpoint from {self.lia_path}")
 
         self.use_alpha_mean = use_alpha_mean
         self.use_alpha_std = use_alpha_std

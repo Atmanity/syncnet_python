@@ -4,7 +4,7 @@ import torch.nn.functional as F
 import pandas as pd
 from glob import glob
 from pathlib import Path
-from tools.behavior.common_paths import (
+from tools.deprecated.behavior.common_paths import (
     lia_version as LIA_VERSION,
     REF_IMAGE_DIR as REF_IMAGE_DIR,
     neutral_pose_csv as NEUTRAL_POSE_CSV,

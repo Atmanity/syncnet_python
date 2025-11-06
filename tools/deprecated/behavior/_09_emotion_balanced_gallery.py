@@ -1,10 +1,10 @@
 import pandas as pd
 import numpy as np
 # from tools.behavior import common_paths
-from tools.behavior.common_paths import all_frames_pose_csv_with_emotion as ALL_FRAMES_POSE_CSV_WITH_EMOTION
-from tools.behavior.common_paths import survived_videos_csv as SURVIVED_VIDEOS_CSV
-from tools.behavior.common_paths import num_pid as NUM_PID
-from tools.behavior.common_paths import gallery_csv as GALLERY_CSV
+from tools.deprecated.behavior.common_paths import all_frames_pose_csv_with_emotion as ALL_FRAMES_POSE_CSV_WITH_EMOTION
+from tools.deprecated.behavior.common_paths import survived_videos_csv as SURVIVED_VIDEOS_CSV
+from tools.deprecated.behavior.common_paths import num_pid as NUM_PID
+from tools.deprecated.behavior.common_paths import gallery_csv as GALLERY_CSV
 
 EMOTION_THRES = 0.25
 YAW_THRES, PITCH_THRES, ROLL_THRES = 10, 10, 10

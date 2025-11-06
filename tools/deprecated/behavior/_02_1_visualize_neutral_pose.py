@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image
 from io import BytesIO
 from flask import Flask, render_template, jsonify, send_from_directory
-from tools.behavior.common_paths import (
+from tools.deprecated.behavior.common_paths import (
     neutral_pose_csv as NEUTRAL_POSE_CSV,
     dataset_name as DATASET_NAME,
     neutral_pose_frames_dir as NEUTRAL_POSE_FRAMES_DIR
@@ -29,10 +29,10 @@ app = Flask(__name__, template_folder=template_folder)
 def load_pose_data():
     """Load CSV and return sorted data by each angle."""
     df = pd.read_csv(NEUTRAL_POSE_CSV)
-    
+
     # Calculate pose_sum (sum of absolute values)
     df['pose_sum'] = abs(df['yaw']) + abs(df['pitch']) + abs(df['roll'])
-    
+
     data = {
         'yaw': [],
         'pitch': [],
@@ -40,7 +40,7 @@ def load_pose_data():
         'pose_sum': [],
         'expr_score': []
     }
-    
+
     # Sort by each angle, pose_sum, and expr_score
     for angle in ['yaw', 'pitch', 'roll', 'pose_sum', 'expr_score']:
         sorted_df = df.sort_values(angle).reset_index(drop=True)
@@ -57,7 +57,7 @@ def load_pose_data():
                 'image': row['image_path'],
                 'filename': Path(row['image_path']).name
             })
-    
+
     return data
 
 
@@ -85,31 +85,31 @@ def serve_image(filename):
 def generate_standalone_html():
     """Generate a standalone HTML file with all images embedded as base64."""
     print("📊 Generating standalone HTML with embedded images...")
-    
+
     df = pd.read_csv(NEUTRAL_POSE_CSV)
-    
+
     # Convert to absolute path
     frame_dir = Path(NEUTRAL_POSE_FRAMES_DIR).resolve()
     print(f"Looking for frames in: {frame_dir}")
-    
+
     if not frame_dir.exists():
         print(f"❌ Frame directory not found: {frame_dir}")
         return None
-    
+
     # Calculate pose_sum (sum of absolute values)
     df['pose_sum'] = abs(df['yaw']) + abs(df['pitch']) + abs(df['roll'])
-    
+
     # Prepare data with embedded images
     data = {'yaw': [], 'pitch': [], 'roll': [], 'pose_sum': [], 'expr_score': []}
     loaded_count = 0
     missing_count = 0
-    
+
     for angle in ['yaw', 'pitch', 'roll', 'pose_sum', 'expr_score']:
         sorted_df = df.sort_values(angle).reset_index(drop=True)
         for _, row in sorted_df.iterrows():
             filename = Path(row['image_path']).name
             img_path = frame_dir / filename
-            
+
             # Convert image to base64 (JPG format for compression)
             img_base64 = ""
             if img_path.exists():
@@ -126,7 +126,7 @@ def generate_standalone_html():
             else:
                 print(f"⚠️ Image not found: {img_path}")
                 missing_count += 1
-            
+
             data[angle].append({
                 'pid': row['participant_id'],
                 'yaw': float(row['yaw']),
@@ -138,9 +138,9 @@ def generate_standalone_html():
                 'value': float(row[angle]),
                 'image': img_base64
             })
-    
+
     print(f"✅ Loaded {loaded_count} images, {missing_count} missing")
-    
+
     # HTML template with embedded data and images
     html_content = """<!DOCTYPE html>
 <html lang="en">
@@ -154,14 +154,14 @@ def generate_standalone_html():
             padding: 0;
             box-sizing: border-box;
         }
-        
+
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             padding: 20px;
         }
-        
+
         .container {
             max-width: 1600px;
             margin: 0 auto;
@@ -170,14 +170,14 @@ def generate_standalone_html():
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
             padding: 30px;
         }
-        
+
         h1 {
             text-align: center;
             color: #333;
             margin-bottom: 30px;
             font-size: 2em;
         }
-        
+
         .controls {
             display: flex;
             justify-content: center;
@@ -185,7 +185,7 @@ def generate_standalone_html():
             margin-bottom: 30px;
             flex-wrap: wrap;
         }
-        
+
         .btn {
             padding: 12px 24px;
             font-size: 1em;
@@ -197,36 +197,36 @@ def generate_standalone_html():
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
-        
+
         .btn-angle {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
         }
-        
+
         .btn-angle:hover {
             transform: translateY(-2px);
             box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
         }
-        
+
         .btn-angle.active {
             background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
             box-shadow: 0 8px 20px rgba(245, 87, 108, 0.4);
         }
-        
+
         .info {
             text-align: center;
             color: #666;
             margin-bottom: 20px;
             font-size: 0.95em;
         }
-        
+
         .grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
             gap: 20px;
             margin-top: 20px;
         }
-        
+
         .card {
             background: #f8f9fa;
             border-radius: 8px;
@@ -234,12 +234,12 @@ def generate_standalone_html():
             transition: all 0.3s ease;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
         }
-        
+
         .card:hover {
             transform: translateY(-5px);
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
         }
-        
+
         .image-container {
             width: 100%;
             aspect-ratio: 1;
@@ -249,38 +249,38 @@ def generate_standalone_html():
             align-items: center;
             justify-content: center;
         }
-        
+
         .image-container img {
             width: 100%;
             height: 100%;
             object-fit: cover;
         }
-        
+
         .image-container .placeholder {
             color: #adb5bd;
             font-size: 12px;
             text-align: center;
         }
-        
+
         .card-info {
             padding: 12px;
             background: white;
         }
-        
+
         .card-title {
             font-weight: 600;
             color: #333;
             font-size: 0.9em;
             margin-bottom: 6px;
         }
-        
+
         .card-value {
             color: #f5576c;
             font-size: 0.85em;
             font-weight: 700;
             margin-bottom: 4px;
         }
-        
+
         .card-poses {
             font-size: 0.75em;
             color: #666;
@@ -291,7 +291,7 @@ def generate_standalone_html():
 <body>
     <div class="container">
         <h1>🎯 Neutral Pose Visualization</h1>
-        
+
         <div class="controls">
             <button class="btn btn-angle active" data-angle="yaw">Yaw (Y)</button>
             <button class="btn btn-angle" data-angle="pitch">Pitch (P)</button>
@@ -299,18 +299,18 @@ def generate_standalone_html():
             <button class="btn btn-angle" data-angle="pose_sum">Pose Sum (|Y|+|P|+|R|)</button>
             <button class="btn btn-angle" data-angle="expr_score">Expression Score</button>
         </div>
-        
+
         <div class="info" id="info">
             Click a button to view frames sorted by head angle
         </div>
-        
+
         <div id="content"></div>
     </div>
-    
+
     <script>
         const allData = JSON.parse(""" + json.dumps(json.dumps(data)) + """);
         let currentAngle = 'yaw';
-        
+
         // Setup angle buttons
         document.querySelectorAll('.btn-angle').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -320,14 +320,14 @@ def generate_standalone_html():
                 renderGrid(currentAngle);
             });
         });
-        
+
         function renderGrid(angle) {
             const frames = allData[angle] || [];
             const angleLabels = { yaw: 'Yaw', pitch: 'Pitch', roll: 'Roll', pose_sum: 'Pose Sum', expr_score: 'Expression Score' };
-            
+
             let html = `<div class="info">Showing ${frames.length} frames sorted by ${angleLabels[angle]}</div>`;
             html += '<div class="grid">';
-            
+
             frames.forEach(frame => {
                 const value = frame.value.toFixed(2);
                 const imgSrc = frame.image ? `data:image/jpeg;base64,${frame.image}` : '';
@@ -349,22 +349,22 @@ def generate_standalone_html():
                     </div>
                 `;
             });
-            
+
             html += '</div>';
             document.getElementById('content').innerHTML = html;
         }
-        
+
         // Initial render
         renderGrid(currentAngle);
     </script>
 </body>
 </html>
 """
-    
+
     output_path = Path(NEUTRAL_POSE_CSV).parent / f"neutral_pose_visualization_{DATASET_NAME}.html"
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(html_content)
-    
+
     print(f"✅ Standalone HTML saved to: {output_path}")
     print(f"📦 File size: {output_path.stat().st_size / (1024*1024):.2f} MB")
     return output_path
@@ -372,7 +372,7 @@ def generate_standalone_html():
 
 if __name__ == '__main__':
     import sys
-    
+
     # Check command line arguments
     if len(sys.argv) > 1 and sys.argv[1] == '--export':
         # Generate standalone HTML

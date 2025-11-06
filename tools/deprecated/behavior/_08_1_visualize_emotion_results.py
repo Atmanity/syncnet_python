@@ -34,9 +34,9 @@ from flask import Flask, render_template_string, jsonify
 import cv2
 import base64
 from io import BytesIO
-from tools.behavior.common_paths import BEHAV_ANAL
-from tools.behavior.common_paths import all_frames_pose_csv_with_emotion as EMOTION_CSV
-from tools.behavior.common_paths import emotion_visualization_html as EMOTION_HTML
+from tools.deprecated.behavior.common_paths import BEHAV_ANAL
+from tools.deprecated.behavior.common_paths import all_frames_pose_csv_with_emotion as EMOTION_CSV
+from tools.deprecated.behavior.common_paths import emotion_visualization_html as EMOTION_HTML
 
 app = Flask(__name__)
 

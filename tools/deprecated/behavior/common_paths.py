@@ -17,7 +17,7 @@ selection_method = f"emotion_balanced_gallery_num_pid_{num_pid}"
 
 DATA = Path("data")
 CKPTS = DATA / "checkpoints"
-BEHAV_ANAL = DATA / "behavior_analysis"
+BEHAV_ANAL = DATA / "behavior_analysis_deprecated"
 PSNR_DIR = DATA / "self-reconstruction_psnr"
 INFLUENCER = DATA / "behavior_control" / "influencer_v1"
 LATENTS_DIR = INFLUENCER / f"latents_{lia_version}"

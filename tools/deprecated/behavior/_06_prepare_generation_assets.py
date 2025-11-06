@@ -3,15 +3,15 @@ from glob import glob
 import torch
 from pathlib import Path
 from tools.prepare_behavior_ref_e2e import get_Q_from_lia, get_ref_behaviors
-from tools.behavior.common_paths import similarity_dir as SIMILARITY_DIR
-from tools.behavior.common_paths import video_root_dir as VIDEO_ROOT_DIR
-from tools.behavior.common_paths import lia_version as LIA_VERSION
-from tools.behavior.common_paths import lia_path as LIA_PATH
-from tools.behavior.common_paths import generation_assets_dir as GENERATION_ASSETS_DIR
-from tools.behavior.common_paths import generated_videos_dir as GENERATED_VIDEOS_DIR
-from tools.behavior.common_paths import GPU_ID as GPU_ID
-from tools.behavior.common_paths import video_list_file as VIDEO_LIST_FILE
-from tools.behavior.common_paths import shapes_dir as SHAPES_DIR
+from tools.deprecated.behavior.common_paths import similarity_dir as SIMILARITY_DIR
+from tools.deprecated.behavior.common_paths import video_root_dir as VIDEO_ROOT_DIR
+from tools.deprecated.behavior.common_paths import lia_version as LIA_VERSION
+from tools.deprecated.behavior.common_paths import lia_path as LIA_PATH
+from tools.deprecated.behavior.common_paths import generation_assets_dir as GENERATION_ASSETS_DIR
+from tools.deprecated.behavior.common_paths import generated_videos_dir as GENERATED_VIDEOS_DIR
+from tools.deprecated.behavior.common_paths import GPU_ID as GPU_ID
+from tools.deprecated.behavior.common_paths import video_list_file as VIDEO_LIST_FILE
+from tools.deprecated.behavior.common_paths import shapes_dir as SHAPES_DIR
 
 def prepare_generation_assets(avatar_name, num_sample=5):
     """

@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 from tqdm import tqdm
 import shutil
-from tools.behavior.common_paths import (
+from tools.deprecated.behavior.common_paths import (
     video_root_dir as VIDEO_ROOT_DIR,
     video_list_file as VIDEO_LIST_FILE,
     neutral_pose_csv as NEUTRAL_POSE_CSV,

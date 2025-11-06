@@ -14,8 +14,8 @@ OUTPUT: Web visualization showing:
 from flask import Flask, render_template, send_from_directory, jsonify
 import os
 from pathlib import Path
-from tools.behavior.common_paths import BEHAV_ANAL, lia_version, dataset_name, shapes_dir as SHAPES_DIR
-from tools.behavior.common_paths import similarity_dir as SIMILARITY_DIR
+from tools.deprecated.behavior.common_paths import BEHAV_ANAL, lia_version, dataset_name, shapes_dir as SHAPES_DIR
+from tools.deprecated.behavior.common_paths import similarity_dir as SIMILARITY_DIR
 
 # Create Flask app with correct template folder
 # Convert script-relative path to absolute path for Flask

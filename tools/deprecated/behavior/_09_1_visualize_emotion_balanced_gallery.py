@@ -36,7 +36,7 @@ import cv2
 import base64
 from io import BytesIO
 from pathlib import Path
-from tools.behavior.common_paths import gallery_csv as GALLERY_CSV
+from tools.deprecated.behavior.common_paths import gallery_csv as GALLERY_CSV
 
 app = Flask(__name__)
 

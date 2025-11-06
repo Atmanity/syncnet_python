@@ -23,7 +23,7 @@ import gc
 import multiprocessing as mp
 import argparse
 import tempfile
-from tools.behavior.common_paths import all_frames_pose_csv as INPUT_CSV, all_frames_pose_csv_with_emotion as OUTPUT_CSV
+from tools.deprecated.behavior.common_paths import all_frames_pose_csv as INPUT_CSV, all_frames_pose_csv_with_emotion as OUTPUT_CSV
 
 # Try to import psutil for CPU affinity control
 try:

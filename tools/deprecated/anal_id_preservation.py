@@ -17,7 +17,7 @@ OVERALL OUTPUT:
 - Web interface displaying reference vs. ranked participant frames with cosine similarity scores
 """
 
-from tools.behavior import (
+from tools.deprecated.behavior import (
     _01_filter_psnr_and_list as step1,
     # _02_save_head_pose_to_csv as step2,
     _03_extract_neutral_latents as step3,

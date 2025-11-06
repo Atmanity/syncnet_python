@@ -1,6 +1,6 @@
 import pandas as pd
 from pathlib import Path
-from tools.behavior.common_paths import psnr_path
+from tools.deprecated.behavior.common_paths import psnr_path
 
 def filter_videos_by_psnr(threshold=30, out_file="tmp.txt"):
     df = pd.read_csv(psnr_path)

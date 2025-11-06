@@ -1,4 +1,4 @@
-from tools.behavior import (
+from tools.deprecated.behavior import (
     _01_filter_psnr_and_list as step1,
     _02_2_convert_to_neutral_nanobanana as step2,
     _03_extract_neutral_latents as step3,
@@ -7,8 +7,8 @@ from tools.behavior import (
     _08_add_emotion_to_pose_csv as step8,
     _08_1_visualize_emotion_results as step8_1,
 )
-from tools.behavior.common_paths import neutral_pose_frames_dir as NEUTRAL_POSE_FRAMES_DIR
-import tools.behavior.common_paths as common_paths
+from tools.deprecated.behavior.common_paths import neutral_pose_frames_dir as NEUTRAL_POSE_FRAMES_DIR
+import tools.deprecated.behavior.common_paths as common_paths
 
 if __name__ == "__main__":
     # ==================== STEP 1: VIDEO QUALITY FILTERING ====================

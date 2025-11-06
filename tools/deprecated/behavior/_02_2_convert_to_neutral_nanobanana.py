@@ -7,7 +7,7 @@ import os
 import time
 from tqdm import tqdm
 import random
-from tools.behavior.common_paths import neutral_pose_frames_dir as NEUTRAL_POSE_FRAMES_DIR
+from tools.deprecated.behavior.common_paths import neutral_pose_frames_dir as NEUTRAL_POSE_FRAMES_DIR
 
 genai.configure(api_key="AIzaSyAYiUXmV5b7Y-dI4u6RJSFRCY09Jn3L-H8")
 model = genai.GenerativeModel("gemini-2.5-flash-image")
@@ -25,7 +25,7 @@ negative = "eyes wide open"
 # Load the input image
 ref_img_list = sorted(glob(str(Path(neutral_pose_dir) / "*.png")))
 for idx, ref_img_path in tqdm(enumerate(ref_img_list)):
-    if idx < 193: continue
+    # if idx < 198: continue
     time.sleep(random.uniform(1.0, 3.0))
     save_path = Path(save_dir) / Path(ref_img_path).name
     with open(ref_img_path, "rb") as f:
