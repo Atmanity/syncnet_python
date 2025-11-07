@@ -228,9 +228,9 @@ def main(args):
             print(f"\n⚠️  Skipping remaining groups (already processed {group_idx} groups)")
             break
         
-        # Use sanitized ref_video_path as filename
+        # Use ref_video_path as filename, removing .mp4 extension if present
         from pathlib import Path
-        video_name = Path(ref_video_path).stem
+        video_name = ref_video_path.replace('.mp4', '') if ref_video_path.endswith('.mp4') else ref_video_path
         save_video_path_now = f"{args.output}/{video_name}.mp4"
         
         # Skip if video already exists
@@ -249,6 +249,24 @@ def main(args):
         
         # Sort by start_frame_idx for temporal order
         samples_with_metadata.sort(key=lambda x: x[1])
+        
+        # Verify chunks are consecutive
+        has_gap = False
+        for i in range(len(samples_with_metadata) - 1):
+            curr_idx, curr_start, curr_sample = samples_with_metadata[i]
+            next_idx, next_start, next_sample = samples_with_metadata[i + 1]
+            curr_end = curr_start + curr_sample['r_s'].shape[0]
+            
+            if curr_end != next_start:
+                print(f"  ⚠️  WARNING: Gap detected between chunks!")
+                print(f"      Chunk {curr_idx}: frames {curr_start}-{curr_end}")
+                print(f"      Chunk {next_idx}: frames {next_start}-{next_start + next_sample['r_s'].shape[0]}")
+                print(f"      Gap size: {next_start - curr_end} frames")
+                has_gap = True
+        
+        if has_gap:
+            print(f"  ⏭️  Skipping group {group_idx} due to non-consecutive chunks")
+            continue
         
         all_frames = []
         all_audio = []
