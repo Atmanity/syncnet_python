@@ -141,19 +141,45 @@ def main(args):
 
     os.makedirs(args.output, exist_ok=True)
     
-    # Group samples by ref_video_path
+    # Get rank and world_size from environment variables (for multi-GPU)
+    rank = int(os.environ.get('GPU_RANK', 0))
+    world_size = int(os.environ.get('GPU_WORLD_SIZE', 1))
+    
+    if world_size > 1:
+        print(f"[GPU {rank}/{world_size}] Running in multi-GPU mode")
+    
+    # Group ALL samples by ref_video_path first (to avoid splitting same video across GPUs)
     from collections import defaultdict
     ref_video_groups = defaultdict(list)
     
     print("Grouping samples by ref_video_path...")
-    for idx in idx_list:
-        sample = dataset[idx]
-        ref_video_path = sample['metadata']['ref_video_path']
-        ref_video_groups[ref_video_path].append(idx)
+    
+    # Fast path: use dataset's subdirs directly if available (after train/val split)
+    if hasattr(dataset, 'subdirs'):
+        print("Using fast path: accessing subdirs directly")
+        subdirs = dataset.subdirs
+        for idx in idx_list:
+            # subdirs[idx] is like "V00_S0042_I00000483_P0059A_96.269_109.379/chunk_000"
+            ref_video_path = subdirs[idx].split('/')[0]  # Get video ID
+            ref_video_groups[ref_video_path].append(idx)
+    else:
+        print("Using slow path: loading each sample (this will take time...)")
+        for i, idx in enumerate(idx_list):
+            if i % 1000 == 0:
+                print(f"  Processed {i}/{len(idx_list)} samples...")
+            sample = dataset[idx]
+            ref_video_path = sample['metadata']['ref_video_path']
+            ref_video_groups[ref_video_path].append(idx)
     
     print(f"Found {len(ref_video_groups)} unique ref_video_paths")
-    for ref_video_path, indices in ref_video_groups.items():
-        print(f"  {ref_video_path}: {len(indices)} samples")
+    
+    # Split GROUPS across GPUs using round-robin (not individual samples!)
+    if world_size > 1:
+        all_groups = list(ref_video_groups.items())
+        my_groups = [(ref_path, indices) for i, (ref_path, indices) in enumerate(all_groups) if i % world_size == rank]
+        total_samples = sum(len(indices) for _, indices in my_groups)
+        print(f"[GPU {rank}/{world_size}] Assigned {len(my_groups)}/{len(all_groups)} groups ({total_samples} samples)")
+        ref_video_groups = dict(my_groups)  # Only keep my groups
     
     # Background video saver thread
     save_queue = Queue()

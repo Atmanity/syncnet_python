@@ -25,6 +25,17 @@ from .VideoDataset import (
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
         self.datasets = datasets
+        
+        # Combine subdirs from all datasets for fast access
+        self.subdirs = []
+        self.dataset_offsets = [0]  # Track which dataset each index belongs to
+        for dataset in datasets:
+            if hasattr(dataset, 'subdirs'):
+                self.subdirs.extend(dataset.subdirs)
+            else:
+                # Fallback: create dummy entries
+                self.subdirs.extend([None] * len(dataset))
+            self.dataset_offsets.append(len(self.subdirs))
 
     def __len__(self):
         return sum(len(dataset) for dataset in self.datasets)
