@@ -24,3 +24,4 @@ pandas
 einops
 decord
 flask
+zarr
