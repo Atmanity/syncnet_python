@@ -330,12 +330,13 @@ PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \
 
 Example for using the `relative` option & save the reference videos:
 ```bash
-PYTHONPATH=./ CUDA_VISIBLE_DEVICES=3 python tools/validate_dataset.py RAVDESS \
+PYTHONPATH=./ CUDA_VISIBLE_DEVICES=2 python tools/validate_dataset.py SeamlessV3TinyListening \
 --lia_version LIA_X \
 --ref_path assets/sam_altman_neutral.png \
---ref_video_dir /data/RAVDESS/cropped_highres_new/ \
+--ref_video_dir /data/Seamless/v3/ \
 --use_relative_latent \
---output dataset_validation_test/
+--output data/motion_transfer/SeamlessV3TinyListening/v1/SamAltman/ \
+--selection_method random
 ```
 
 ### Model Tools

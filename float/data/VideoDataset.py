@@ -566,6 +566,31 @@ class SeamlessV3ListeningDataset(VideoDataset):
         item['r_s_refvid_0'] = self.neutral_pose[pid]
         return item
 
+class SeamlessV3TinyListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'Seamless_v3_tiny_listening_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        ###
+        self.neutral_pose = torch.load(Path(root_dir) / "neutral_pose" / "Seamless_v3_listening" / "v1" / f'latents_{kwargs.get("lia_version")}.pth')
+        self.video_ids = [video_id for video_id in self.video_ids if self.get_pid_from_video_id(video_id) in self.neutral_pose]
+        logger.info(f"SeamlessV3TinyListeningDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def get_pid_from_video_id(self, video_id):
+        return video_id.split("_")[3].replace("A", "")
+        
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            logger.info(f"speak_scores is None for SeamlessV3TinyListeningDataset {index}!!!!")
+            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
+        pid = self.get_pid_from_video_id(item['metadata']['ref_video_path'])
+        item['r_s_refvid_0'] = self.neutral_pose[pid]
+        return item
+
 ########################################################################################
 ### Influencers (Talking)
 ########################################################################################

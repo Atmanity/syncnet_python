@@ -128,46 +128,98 @@ def main(args):
     logger.info(f"Loaded dataset from {args.root_dir}")
     # random select 5 indicies from the dataset
     print(f"dataset length: {len(dataset)}")
-    idx_list = random.sample(range(len(dataset)), 50)
+    if args.selection_method == "random":
+        idx_list = random.sample(range(len(dataset)), 50)
+    elif args.selection_method == "all":
+        idx_list = list(range(len(dataset)))
+    else:
+        raise ValueError(f"Invalid selection method: {args.selection_method}")
 
     os.makedirs(args.output, exist_ok=True)
+    
+    # Group samples by ref_video_path
+    from collections import defaultdict
+    ref_video_groups = defaultdict(list)
+    
+    print("Grouping samples by ref_video_path...")
     for idx in idx_list:
-        save_video_path_now = f"{args.output}/{idx:05d}.mp4"
-
         sample = dataset[idx]
-        r_s = sample['r_s']
-        audio = sample['audio']
         ref_video_path = sample['metadata']['ref_video_path']
-        start_frame_idx = sample['metadata']['start_frame_idx']
-        end_frame_idx = start_frame_idx + r_s.shape[0]
-        print(f"sample {idx}: ref_video_path: {ref_video_path}, start_frame_idx: {start_frame_idx}, end_frame_idx: {end_frame_idx}")
+        ref_video_groups[ref_video_path].append(idx)
+    
+    print(f"Found {len(ref_video_groups)} unique ref_video_paths")
+    for ref_video_path, indices in ref_video_groups.items():
+        print(f"  {ref_video_path}: {len(indices)} samples")
+    
+    # Process each group
+    for group_idx, (ref_video_path, indices) in enumerate(ref_video_groups.items()):
+        # Use sanitized ref_video_path as filename
+        from pathlib import Path
+        video_name = Path(ref_video_path).stem
+        save_video_path_now = f"{args.output}/{video_name}.mp4"
         
-        if args.use_relative_latent:
-            assert 'r_s_refvid_0' in sample, f"sample {idx} does not have r_s_refvid_0"
-            r_s_refvid0 = sample['r_s_refvid_0']
+        print(f"\nProcessing group {group_idx}: {ref_video_path} ({len(indices)} samples)")
+        
+        # First pass: collect metadata and sort by start_frame_idx
+        samples_with_metadata = []
+        for idx in indices:
+            sample = dataset[idx]
+            start_frame_idx = sample['metadata']['start_frame_idx']
+            samples_with_metadata.append((idx, start_frame_idx, sample))
+        
+        # Sort by start_frame_idx for temporal order
+        samples_with_metadata.sort(key=lambda x: x[1])
+        
+        all_frames = []
+        all_audio = []
+        
+        for idx, start_frame_idx, sample in samples_with_metadata:
+            r_s = sample['r_s']
+            audio = sample['audio']
+            end_frame_idx = start_frame_idx + r_s.shape[0]
+            print(f"  sample {idx}: start_frame_idx: {start_frame_idx}, end_frame_idx: {end_frame_idx}")
             
-        ### Decode the latent into image
-        img_recon = []
-        for r_s_now in r_s:
             if args.use_relative_latent:
-                s_r_d_t = s_r + r_s_now.cuda() + r_s_app_0.cuda() - r_s_refvid0.cuda()
-            else:
-                s_r_d_t = s_r + r_s_now.cuda()
+                assert 'r_s_refvid_0' in sample, f"sample {idx} does not have r_s_refvid_0"
+                r_s_refvid0 = sample['r_s_refvid_0']
+                
+            ### Decode the latent into image
+            img_recon = []
+            for r_s_now in r_s:
+                if args.use_relative_latent:
+                    s_r_d_t = s_r + r_s_now.cuda() + r_s_app_0.cuda() - r_s_refvid0.cuda()
+                else:
+                    s_r_d_t = s_r + r_s_now.cuda()
 
-            if args.lia_version == "LIA_X":
-                img_recon_now = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
-            else:
-                img_recon_now, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
-            img_recon.append(img_recon_now)
+                if args.lia_version == "LIA_X":
+                    img_recon_now = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+                else:
+                    img_recon_now, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+                img_recon.append(img_recon_now)
 
-        # Concatenate all frames: result shape (T, C, H, W)
-        vid_tensor = torch.cat(img_recon, dim=0).detach().clamp(-1, 1)
+            # Concatenate frames from this sample
+            vid_tensor_sample = torch.cat(img_recon, dim=0).detach().clamp(-1, 1)
+            all_frames.append(vid_tensor_sample)
+            all_audio.append(audio)
+        
+        # Concatenate all frames from all samples in this group
+        vid_tensor = torch.cat(all_frames, dim=0)
+        
+        # Check audio dimension and concatenate appropriately
+        if all_audio[0].dim() == 1:
+            # 1D audio: (time,)
+            audio_combined = torch.cat(all_audio, dim=0)
+        else:
+            # 2D audio: (channels, time) or (batch, time)
+            audio_combined = torch.cat(all_audio, dim=1)
+        
+        print(f"  Combined video shape: {vid_tensor.shape}, audio shape: {audio_combined.shape}")
 
         # Save video with audio
         result = save_video_with_audio(
             vid_tensor=vid_tensor,
             video_path=save_video_path_now,
-            audio_tensor=audio,
+            audio_tensor=audio_combined,
             fps=opt.fps,
             sampling_rate=opt.sampling_rate
         )
@@ -178,7 +230,7 @@ def main(args):
         
         # If ref_video_dir is provided, copy the reference video to the output directory
         # -> copy from the start_frame_idx-th frame to the end_frame_idx-th frame
-        if args.ref_video_dir is not None:
+        if args.ref_video_dir is not None and args.selection_method == "random":
             os.makedirs(os.path.join(args.output, 'reference_videos'), exist_ok=True)
             # Convert frame indices to seconds for ffmpeg
             start_time = start_frame_idx / opt.fps
@@ -190,6 +242,19 @@ def main(args):
                 print(f"Error output: {result.stderr}")
                 return None
             print(f"Saved {os.path.join(args.output, 'reference_videos', f'{idx:05d}.mp4')}")
+        elif args.ref_video_dir is not None and args.selection_method == "all":
+            # Make a symbolic link to the reference video
+            os.makedirs(os.path.join(args.output, 'reference_videos'), exist_ok=True)
+            
+            # Use absolute paths for symlink
+            src_path = os.path.abspath(os.path.join(args.ref_video_dir, ref_video_path))
+            dst_path = os.path.abspath(os.path.join(args.output, 'reference_videos', f'{video_name}.mp4'))
+            
+            if not os.path.exists(dst_path):
+                os.symlink(src_path, dst_path)
+                print(f"Created symbolic link: {dst_path} -> {src_path}")
+            else:
+                print(f"Symbolic link already exists: {dst_path}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
@@ -200,7 +265,7 @@ if __name__ == "__main__":
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
                                'InterviewV1Talking', 'InterviewV1Listening',
-                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking', 'SeamlessV3Listening',
+                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking', 'SeamlessV3Listening', 'SeamlessV3TinyListening',
                                'PhilHellmuthTalking', 'PhilHellmuthListening',
                                'RealTalkListening',
                                'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
@@ -212,7 +277,7 @@ if __name__ == "__main__":
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
                             'InterviewV1Talking, InterviewV1Listening, '
-                            'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, SeamlessV3Listening, '
+                            'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, SeamlessV3Listening, SeamlessV3TinyListening, '
                             'PhilHellmuthTalking, PhilHellmuthListening, RealTalkListening, '
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
@@ -235,6 +300,8 @@ if __name__ == "__main__":
                        help='Reference video directory (default: None)')
     parser.add_argument('--use_relative_latent', action='store_true', default=False,
                        help='Use relative latent (default: False)')
+    parser.add_argument('--selection_method', type=str, choices=['random', 'all'], default='random',
+                       help='Selection method (default: random)')
     args = parser.parse_args()
 
     if args.output is None:
