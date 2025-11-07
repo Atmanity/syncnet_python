@@ -82,8 +82,12 @@ class RAVDESSDataset(BaseDataset):
             use_accel_std=use_accel_std,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
-        # TODO: fix this. adhoc implementation
-        self.neutral_pose = torch.load(Path(root_dir) / "neutral_pose" / "RAVDESS" / "v1" / f'latents_{lia_version}.pth')
+        ###
+        neutral_pose_path = Path(root_dir) / "neutral_pose" / "RAVDESS" / "v1" / f'latents_{lia_version}.pth'
+        if os.path.isfile(neutral_pose_path):
+            self.neutral_pose = torch.load(neutral_pose_path)
+            logger.info(f"Loaded neutral pose for RAVDESS")
+        ###
 
     def get_actor_id_from_sample_id(self, sample_id):
         return "_".join(sample_id.split('_')[:2])
@@ -103,7 +107,7 @@ class RAVDESSDataset(BaseDataset):
         actor_id = self.get_actor_id_from_sample_id(sample_id)
         filename = self.get_filename_from_sample_id(sample_id)
         return f"{actor_id}/{filename}", start_frame_idx
-        
+
     def index_dataset(self):
         """
         Index RAVDESS dataset by finding all batch-video chunks with sufficient frames.
@@ -224,8 +228,9 @@ class RAVDESSDataset(BaseDataset):
                 'ref_video_path': ref_video_path,
                 'start_frame_idx': start_frame_idx,
             },
-            'r_s_refvid_0': self.neutral_pose[actor_id],
         }
+        if hasattr(self, "neutral_pose"):
+            item['r_s_refvid_0'] = self.neutral_pose[actor_id]
         if self.use_speaking_scores:
             item['speak_scores'] = torch.ones_like(r_s[:, :1])
         return item

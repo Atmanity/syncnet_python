@@ -35,12 +35,12 @@ class VideoDatasetPreprocess(Dataset):
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
         ])
-        
+
         # Video cache for sequential access
         self.current_video_path = None
         self.current_video_cap = None
         self.current_video_frame_idx = -1
-        
+
         self.index_dataset()
 
     def index_dataset(self):
@@ -55,18 +55,18 @@ class VideoDatasetPreprocess(Dataset):
                         video_paths.append(video_path)
                     else:
                         print(f"Warning: Video file not found: {video_path}")
-        
+
         # Get all frames from all videos and collect frame indices
         all_frame_items = []  # Each item will be (video_path, frame_index, global_frame_index)
         global_frame_idx = 0
-        
+
         for video_path in video_paths:
             # Get video frame count
             cap = cv2.VideoCapture(str(video_path))
             if cap.isOpened():
                 frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
                 cap.release()
-                
+
                 # Add all frames from this video
                 for frame_idx in range(frame_count):
                     all_frame_items.append((video_path, frame_idx, global_frame_idx))
@@ -93,57 +93,57 @@ class VideoDatasetPreprocess(Dataset):
 
     def _get_frame_from_video(self, video_path, frame_idx):
         """Get a specific frame from video with caching for sequential access."""
-        
+
         # Check if we need to open a new video or seek to a different position
-        if (self.current_video_path != video_path or 
-            self.current_video_cap is None or 
+        if (self.current_video_path != video_path or
+            self.current_video_cap is None or
             not self.current_video_cap.isOpened()):
-            
+
             # Close previous video if open
             if self.current_video_cap is not None:
                 self.current_video_cap.release()
-            
+
             # Open new video
             self.current_video_cap = cv2.VideoCapture(str(video_path))
             self.current_video_path = video_path
             self.current_video_frame_idx = -1
-            
+
             if not self.current_video_cap.isOpened():
                 raise RuntimeError(f"Failed to open video: {video_path}")
-        
+
         # If we need a frame that's not the next sequential frame, seek to it
         if frame_idx != self.current_video_frame_idx + 1:
             self.current_video_cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
             self.current_video_frame_idx = frame_idx - 1
-        
+
         # Read the frame
         ret, frame = self.current_video_cap.read()
         if not ret:
             raise RuntimeError(f"Failed to read frame {frame_idx} from video: {video_path}")
-        
+
         self.current_video_frame_idx = frame_idx
-        
+
         # Convert BGR to RGB (OpenCV uses BGR by default)
         frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        
+
         return frame
 
     def __getitem__(self, idx):
         video_path, frame_idx, _ = self.frame_items[idx]
-        
+
         # Get frame from video
         frame_array = self._get_frame_from_video(video_path, frame_idx)
-        
+
         # Convert to PIL Image
         frame = Image.fromarray(frame_array)
-        
+
         if self.transform:
             frame = self.transform(frame)
         return frame
 
     def __len__(self):
         return len(self.frame_items)
-    
+
     def __del__(self):
         """Clean up video capture when dataset is destroyed."""
         if self.current_video_cap is not None:
@@ -174,7 +174,7 @@ class ImageDatasetPreprocess(Dataset):
             transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
         ])
         self.index_dataset()
-    
+
     def index_dataset(self):
         # Read image paths from text file
         image_paths = []
@@ -187,7 +187,7 @@ class ImageDatasetPreprocess(Dataset):
                         image_paths.append(image_path)
                     else:
                         print(f"Warning: Image file not found: {image_path}")
-        
+
         # Partition the dataset based on rank and world_size
         total_samples = len(image_paths)
         samples_per_rank = total_samples // self.world_size
@@ -211,10 +211,10 @@ class ImageDatasetPreprocess(Dataset):
         if self.transform:
             image = self.transform(image)
         return image
-    
+
     def __len__(self):
         return len(self.image_paths)
-    
+
 def extract_latents_video(
         root_dir: str,
         video_list_file: str,
@@ -251,7 +251,7 @@ if __name__ == "__main__":
                         help='Root directory of the dataset')
     parser.add_argument('--video_list_file', type=str, required=True,
                         help='Path to text file containing video file paths relative to root_dir (one per line)')
-    parser.add_argument('--image_list_file', type=str, required=True,
+    parser.add_argument('--image_list_file', type=str,
                         help='Path to text file containing image file paths relative to root_dir (one per line)')
     parser.add_argument('--output_path', type=str, default="the-skin-deep_latents.pth",
                         help='Output path for latents')
