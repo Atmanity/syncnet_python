@@ -12,6 +12,10 @@ from generate import DataProcessor
 from generate import InferenceOptions
 from float.models.FLOAT import FLOAT
 from loguru import logger
+from threading import Thread
+from queue import Queue
+import signal
+import sys
 
 def save_video_with_audio(vid_tensor: torch.Tensor, video_path: str, audio_tensor: torch.Tensor, fps: float = 25.0, sampling_rate: int = 16000) -> str:
     """
@@ -151,12 +155,62 @@ def main(args):
     for ref_video_path, indices in ref_video_groups.items():
         print(f"  {ref_video_path}: {len(indices)} samples")
     
+    # Background video saver thread
+    save_queue = Queue()
+    shutdown_requested = False
+    
+    def video_saver_worker():
+        """Background worker to save videos"""
+        while True:
+            item = save_queue.get()
+            if item is None:  # Poison pill to stop
+                break
+            
+            vid_tensor, audio_combined, save_video_path_now, fps, sampling_rate = item
+            result = save_video_with_audio(
+                vid_tensor=vid_tensor,
+                video_path=save_video_path_now,
+                audio_tensor=audio_combined,
+                fps=fps,
+                sampling_rate=sampling_rate
+            )
+            if result is not None:
+                print(f"✅ Saved {save_video_path_now}")
+            else:
+                print(f"❌ Failed to save {save_video_path_now}")
+            
+            save_queue.task_done()
+    
+    # Start background saver thread (not daemon for graceful shutdown)
+    saver_thread = Thread(target=video_saver_worker, daemon=False)
+    saver_thread.start()
+    
+    # Signal handler for graceful shutdown
+    def signal_handler(signum, frame):
+        nonlocal shutdown_requested
+        print("\n\n⚠️  Interrupt received! Finishing current video and stopping gracefully...")
+        print("⚠️  Already enqueued videos will still be saved.")
+        shutdown_requested = True
+    
+    signal.signal(signal.SIGINT, signal_handler)   # Ctrl+C
+    signal.signal(signal.SIGTERM, signal_handler)  # kill command
+    
     # Process each group
     for group_idx, (ref_video_path, indices) in enumerate(ref_video_groups.items()):
+        # Check for shutdown request
+        if shutdown_requested:
+            print(f"\n⚠️  Skipping remaining groups (already processed {group_idx} groups)")
+            break
+        
         # Use sanitized ref_video_path as filename
         from pathlib import Path
         video_name = Path(ref_video_path).stem
         save_video_path_now = f"{args.output}/{video_name}.mp4"
+        
+        # Skip if video already exists
+        if os.path.exists(save_video_path_now):
+            print(f"\n⏭️  Skipping group {group_idx}: {video_name}.mp4 already exists")
+            continue
         
         print(f"\nProcessing group {group_idx}: {ref_video_path} ({len(indices)} samples)")
         
@@ -197,10 +251,13 @@ def main(args):
                     img_recon_now, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
                 img_recon.append(img_recon_now)
 
-            # Concatenate frames from this sample
-            vid_tensor_sample = torch.cat(img_recon, dim=0).detach().clamp(-1, 1)
+            # Concatenate frames from this sample and move to CPU immediately
+            vid_tensor_sample = torch.cat(img_recon, dim=0).detach().clamp(-1, 1).cpu()
             all_frames.append(vid_tensor_sample)
             all_audio.append(audio)
+            
+            # Clean up GPU memory (del is enough, empty_cache has overhead)
+            del img_recon
         
         # Concatenate all frames from all samples in this group
         vid_tensor = torch.cat(all_frames, dim=0)
@@ -215,18 +272,13 @@ def main(args):
         
         print(f"  Combined video shape: {vid_tensor.shape}, audio shape: {audio_combined.shape}")
 
-        # Save video with audio
-        result = save_video_with_audio(
-            vid_tensor=vid_tensor,
-            video_path=save_video_path_now,
-            audio_tensor=audio_combined,
-            fps=opt.fps,
-            sampling_rate=opt.sampling_rate
-        )
-        if result is not None:
-            print(f"Saved {save_video_path_now}")
-        else:
-            print(f"Failed to save {save_video_path_now}")
+        # Enqueue for background saving (tensors already on CPU)
+        save_queue.put((vid_tensor, audio_combined, save_video_path_now, opt.fps, opt.sampling_rate))
+        print(f"📤 Enqueued {save_video_path_now} for saving (GPU can continue...)")
+        
+        # Clean up
+        del vid_tensor, audio_combined, all_frames, all_audio
+        torch.cuda.empty_cache()
         
         # If ref_video_dir is provided, copy the reference video to the output directory
         # -> copy from the start_frame_idx-th frame to the end_frame_idx-th frame
@@ -255,6 +307,13 @@ def main(args):
                 print(f"Created symbolic link: {dst_path} -> {src_path}")
             else:
                 print(f"Symbolic link already exists: {dst_path}")
+    
+    # Wait for all videos to be saved
+    print("\n⏳ Waiting for all videos to be saved...")
+    save_queue.join()  # Wait for all tasks to complete
+    save_queue.put(None)  # Send poison pill to stop worker
+    saver_thread.join()  # Wait for thread to finish
+    print("✅ All videos saved!")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Validate dataset by creating a sample video')
