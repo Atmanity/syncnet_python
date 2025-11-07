@@ -281,26 +281,55 @@ def main(args):
                 assert 'r_s_refvid_0' in sample, f"sample {idx} does not have r_s_refvid_0"
                 r_s_refvid0 = sample['r_s_refvid_0']
                 
-            ### Decode the latent into image
+            ### Decode the latent into image (with batch processing)
             img_recon = []
-            for r_s_now in r_s:
+            num_frames = r_s.shape[0]
+            
+            # # Debug: print shapes
+            # print(f"    r_s.shape: {r_s.shape}, s_r.shape: {s_r.shape}")
+            # # Debug: print shapes of r_s_app_0 and r_s_refvid0
+            # if args.use_relative_latent:
+            #     print(f"    r_s_app_0.shape: {r_s_app_0.shape}, r_s_refvid0.shape: {r_s_refvid0.shape}")
+            # # r_s.shape: torch.Size([60, 1024]), s_r.shape: torch.Size([1, 1024])
+            # # r_s_app_0.shape: torch.Size([1, 1024]), r_s_refvid0.shape: torch.Size([1024])
+
+            # Process frames in batches
+            for batch_start in range(0, num_frames, args.batch_size):
+                batch_end = min(batch_start + args.batch_size, num_frames)
+                batch_size_now = batch_end - batch_start
+                r_s_batch = r_s[batch_start:batch_end].cuda()  # (batch_size, latent_dim)
+                
                 if args.use_relative_latent:
-                    s_r_d_t = s_r + r_s_now.cuda() + r_s_app_0.cuda() - r_s_refvid0.cuda()
+                    # Expand s_r to match batch size: (1, 1024) -> (batch_size, 1024)
+                    s_r_batch = s_r.expand(batch_size_now, -1)
+                    r_s_app_0_batch = r_s_app_0.expand(batch_size_now, -1)
+                    r_s_refvid0_batch = r_s_refvid0.unsqueeze(0).expand(batch_size_now, -1).cuda()
+                    s_r_d_batch = s_r_batch + r_s_batch + r_s_app_0_batch - r_s_refvid0_batch
                 else:
-                    s_r_d_t = s_r + r_s_now.cuda()
-
+                    # Expand s_r to match batch size: (1, 1024) -> (batch_size, 1024)
+                    s_r_batch = s_r.expand(batch_size_now, -1)
+                    s_r_d_batch = s_r_batch + r_s_batch
+                
+                # Expand s_r_feats to match batch size
+                s_r_feats_batch = [feat.expand(batch_size_now, -1, -1, -1) for feat in s_r_feats]
+                
+                # Decode the batch
                 if args.lia_version == "LIA_X":
-                    img_recon_now = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+                    img_recon_batch = model.motion_autoencoder.dec(s_r_d_batch, alpha = None, feats = s_r_feats_batch)
                 else:
-                    img_recon_now, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
-                img_recon.append(img_recon_now)
+                    img_recon_batch, _ = model.motion_autoencoder.dec(s_r_d_batch, alpha = None, feats = s_r_feats_batch)
+                
+                img_recon.append(img_recon_batch)
+                
+                # Clean up batch memory
+                del r_s_batch, s_r_batch, s_r_d_batch, img_recon_batch, s_r_feats_batch
 
-            # Concatenate frames from this sample and move to CPU immediately
+            # Concatenate all batches and frames from this sample and move to CPU immediately
             vid_tensor_sample = torch.cat(img_recon, dim=0).detach().clamp(-1, 1).cpu()
             all_frames.append(vid_tensor_sample)
             all_audio.append(audio)
             
-            # Clean up GPU memory (del is enough, empty_cache has overhead)
+            # Clean up GPU memory
             del img_recon
         
         # Concatenate all frames from all samples in this group
@@ -368,7 +397,8 @@ if __name__ == "__main__":
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
                                'InterviewV1Talking', 'InterviewV1Listening',
-                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking', 'SeamlessV3Listening', 'SeamlessV3TinyListening',
+                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking',
+                               'SeamlessV3Listening', 'SeamlessV3TinyListening', 'SeamlessV3SmallListening',
                                'PhilHellmuthTalking', 'PhilHellmuthListening',
                                'RealTalkListening',
                                'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
@@ -380,7 +410,8 @@ if __name__ == "__main__":
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
                             'InterviewV1Talking, InterviewV1Listening, '
-                            'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, SeamlessV3Listening, SeamlessV3TinyListening, '
+                            'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, '
+                            'SeamlessV3Listening, SeamlessV3TinyListening, SeamlessV3SmallListening, '
                             'PhilHellmuthTalking, PhilHellmuthListening, RealTalkListening, '
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
@@ -405,6 +436,8 @@ if __name__ == "__main__":
                        help='Use relative latent (default: False)')
     parser.add_argument('--selection_method', type=str, choices=['random', 'all'], default='random',
                        help='Selection method (default: random)')
+    parser.add_argument('--batch_size', type=int, default=8,
+                       help='Batch size for decoding frames (default: 1). Increase to speed up processing if GPU memory allows.')
     args = parser.parse_args()
 
     if args.output is None:
