@@ -140,20 +140,20 @@ def main(args):
         raise ValueError(f"Invalid selection method: {args.selection_method}")
 
     os.makedirs(args.output, exist_ok=True)
-    
+
     # Get rank and world_size from environment variables (for multi-GPU)
     rank = int(os.environ.get('GPU_RANK', 0))
     world_size = int(os.environ.get('GPU_WORLD_SIZE', 1))
-    
+
     if world_size > 1:
         print(f"[GPU {rank}/{world_size}] Running in multi-GPU mode")
-    
+
     # Group ALL samples by ref_video_path first (to avoid splitting same video across GPUs)
     from collections import defaultdict
     ref_video_groups = defaultdict(list)
-    
+
     print("Grouping samples by ref_video_path...")
-    
+
     # Fast path: use dataset's subdirs directly if available (after train/val split)
     if hasattr(dataset, 'subdirs'):
         print("Using fast path: accessing subdirs directly")
@@ -170,9 +170,9 @@ def main(args):
             sample = dataset[idx]
             ref_video_path = sample['metadata']['ref_video_path']
             ref_video_groups[ref_video_path].append(idx)
-    
+
     print(f"Found {len(ref_video_groups)} unique ref_video_paths")
-    
+
     # Split GROUPS across GPUs using round-robin (not individual samples!)
     if world_size > 1:
         all_groups = list(ref_video_groups.items())
@@ -180,18 +180,18 @@ def main(args):
         total_samples = sum(len(indices) for _, indices in my_groups)
         print(f"[GPU {rank}/{world_size}] Assigned {len(my_groups)}/{len(all_groups)} groups ({total_samples} samples)")
         ref_video_groups = dict(my_groups)  # Only keep my groups
-    
+
     # Background video saver thread
     save_queue = Queue()
     shutdown_requested = False
-    
+
     def video_saver_worker():
         """Background worker to save videos"""
         while True:
             item = save_queue.get()
             if item is None:  # Poison pill to stop
                 break
-            
+
             vid_tensor, audio_combined, save_video_path_now, fps, sampling_rate = item
             result = save_video_with_audio(
                 vid_tensor=vid_tensor,
@@ -204,108 +204,137 @@ def main(args):
                 print(f"✅ Saved {save_video_path_now}")
             else:
                 print(f"❌ Failed to save {save_video_path_now}")
-            
+
             save_queue.task_done()
-    
+
     # Start background saver thread (not daemon for graceful shutdown)
     saver_thread = Thread(target=video_saver_worker, daemon=False)
     saver_thread.start()
-    
+
     # Signal handler for graceful shutdown
     def signal_handler(signum, frame):
         nonlocal shutdown_requested
         print("\n\n⚠️  Interrupt received! Finishing current video and stopping gracefully...")
         print("⚠️  Already enqueued videos will still be saved.")
         shutdown_requested = True
-    
+
     signal.signal(signal.SIGINT, signal_handler)   # Ctrl+C
     signal.signal(signal.SIGTERM, signal_handler)  # kill command
-    
+
     # Process each group
     for group_idx, (ref_video_path, indices) in enumerate(ref_video_groups.items()):
         # Check for shutdown request
         if shutdown_requested:
             print(f"\n⚠️  Skipping remaining groups (already processed {group_idx} groups)")
             break
-        
+
         # Use ref_video_path as filename, removing .mp4 extension if present
         from pathlib import Path
         video_name = ref_video_path.replace('.mp4', '') if ref_video_path.endswith('.mp4') else ref_video_path
         save_video_path_now = f"{args.output}/{video_name}.mp4"
-        
+
         # Skip if video already exists
         if os.path.exists(save_video_path_now):
             print(f"\n⏭️  Skipping group {group_idx}: {video_name}.mp4 already exists")
             continue
-        
+
         print(f"\nProcessing group {group_idx}: {ref_video_path} ({len(indices)} samples)")
-        
+
         # First pass: collect metadata and sort by start_frame_idx
         samples_with_metadata = []
         for idx in indices:
             sample = dataset[idx]
             start_frame_idx = sample['metadata']['start_frame_idx']
             samples_with_metadata.append((idx, start_frame_idx, sample))
-        
+
         # Sort by start_frame_idx for temporal order
         samples_with_metadata.sort(key=lambda x: x[1])
-        
+
         # Verify chunks are consecutive
         has_gap = False
         for i in range(len(samples_with_metadata) - 1):
             curr_idx, curr_start, curr_sample = samples_with_metadata[i]
             next_idx, next_start, next_sample = samples_with_metadata[i + 1]
             curr_end = curr_start + curr_sample['r_s'].shape[0]
-            
+
             if curr_end != next_start:
                 print(f"  ⚠️  WARNING: Gap detected between chunks!")
                 print(f"      Chunk {curr_idx}: frames {curr_start}-{curr_end}")
                 print(f"      Chunk {next_idx}: frames {next_start}-{next_start + next_sample['r_s'].shape[0]}")
                 print(f"      Gap size: {next_start - curr_end} frames")
                 has_gap = True
-        
+
         if has_gap:
             print(f"  ⏭️  Skipping group {group_idx} due to non-consecutive chunks")
             continue
-        
+
         all_frames = []
         all_audio = []
-        
+
         for idx, start_frame_idx, sample in samples_with_metadata:
             r_s = sample['r_s']
             audio = sample['audio']
             end_frame_idx = start_frame_idx + r_s.shape[0]
             print(f"  sample {idx}: start_frame_idx: {start_frame_idx}, end_frame_idx: {end_frame_idx}")
-            
+
             if args.use_relative_latent:
                 assert 'r_s_refvid_0' in sample, f"sample {idx} does not have r_s_refvid_0"
                 r_s_refvid0 = sample['r_s_refvid_0']
-                
-            ### Decode the latent into image
+
+            ### Decode the latent into image (with batch processing)
             img_recon = []
-            for r_s_now in r_s:
+            num_frames = r_s.shape[0]
+
+            # # Debug: print shapes
+            # print(f"    r_s.shape: {r_s.shape}, s_r.shape: {s_r.shape}")
+            # # Debug: print shapes of r_s_app_0 and r_s_refvid0
+            # if args.use_relative_latent:
+            #     print(f"    r_s_app_0.shape: {r_s_app_0.shape}, r_s_refvid0.shape: {r_s_refvid0.shape}")
+            # # r_s.shape: torch.Size([60, 1024]), s_r.shape: torch.Size([1, 1024])
+            # # r_s_app_0.shape: torch.Size([1, 1024]), r_s_refvid0.shape: torch.Size([1024])
+
+            # Process frames in batches
+            for batch_start in range(0, num_frames, args.batch_size):
+                batch_end = min(batch_start + args.batch_size, num_frames)
+                batch_size_now = batch_end - batch_start
+                r_s_batch = r_s[batch_start:batch_end].cuda()  # (batch_size, latent_dim)
+
                 if args.use_relative_latent:
-                    s_r_d_t = s_r + r_s_now.cuda() + r_s_app_0.cuda() - r_s_refvid0.cuda()
+                    # Expand s_r to match batch size: (1, 1024) -> (batch_size, 1024)
+                    s_r_batch = s_r.expand(batch_size_now, -1)
+                    r_s_app_0_batch = r_s_app_0.expand(batch_size_now, -1)
+                    r_s_refvid0_batch = r_s_refvid0.unsqueeze(0).expand(batch_size_now, -1).cuda()
+                    s_r_d_batch = s_r_batch + r_s_batch + r_s_app_0_batch - r_s_refvid0_batch
                 else:
-                    s_r_d_t = s_r + r_s_now.cuda()
+                    # Expand s_r to match batch size: (1, 1024) -> (batch_size, 1024)
+                    s_r_batch = s_r.expand(batch_size_now, -1)
+                    s_r_d_batch = s_r_batch + r_s_batch
 
+                # Expand s_r_feats to match batch size
+                s_r_feats_batch = [feat.expand(batch_size_now, -1, -1, -1) for feat in s_r_feats]
+
+                # Decode the batch
                 if args.lia_version == "LIA_X":
-                    img_recon_now = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
+                    img_recon_batch = model.motion_autoencoder.dec(s_r_d_batch, alpha = None, feats = s_r_feats_batch)
                 else:
-                    img_recon_now, _ = model.motion_autoencoder.dec(s_r_d_t, alpha = None, feats = s_r_feats)
-                img_recon.append(img_recon_now)
+                    img_recon_batch, _ = model.motion_autoencoder.dec(s_r_d_batch, alpha = None, feats = s_r_feats_batch)
 
-            # Concatenate frames from this sample and move to CPU immediately
+                img_recon.append(img_recon_batch)
+
+                # Clean up batch memory
+                del r_s_batch, s_r_batch, s_r_d_batch, img_recon_batch, s_r_feats_batch
+
+            # Concatenate all batches and frames from this sample and move to CPU immediately
             vid_tensor_sample = torch.cat(img_recon, dim=0).detach().clamp(-1, 1).cpu()
             all_frames.append(vid_tensor_sample)
             all_audio.append(audio)
-            
-            # Clean up GPU memory (del is enough, empty_cache has overhead)
+
+            # Clean up GPU memory
             del img_recon
-        
+
         # Concatenate all frames from all samples in this group
         vid_tensor = torch.cat(all_frames, dim=0)
-        
+
         # Check audio dimension and concatenate appropriately
         if all_audio[0].dim() == 1:
             # 1D audio: (time,)
@@ -313,17 +342,17 @@ def main(args):
         else:
             # 2D audio: (channels, time) or (batch, time)
             audio_combined = torch.cat(all_audio, dim=1)
-        
+
         print(f"  Combined video shape: {vid_tensor.shape}, audio shape: {audio_combined.shape}")
 
         # Enqueue for background saving (tensors already on CPU)
         save_queue.put((vid_tensor, audio_combined, save_video_path_now, opt.fps, opt.sampling_rate))
         print(f"📤 Enqueued {save_video_path_now} for saving (GPU can continue...)")
-        
+
         # Clean up
         del vid_tensor, audio_combined, all_frames, all_audio
         torch.cuda.empty_cache()
-        
+
         # If ref_video_dir is provided, copy the reference video to the output directory
         # -> copy from the start_frame_idx-th frame to the end_frame_idx-th frame
         if args.ref_video_dir is not None and args.selection_method == "random":
@@ -341,17 +370,17 @@ def main(args):
         elif args.ref_video_dir is not None and args.selection_method == "all":
             # Make a symbolic link to the reference video
             os.makedirs(os.path.join(args.output, 'reference_videos'), exist_ok=True)
-            
+
             # Use absolute paths for symlink
             src_path = os.path.abspath(os.path.join(args.ref_video_dir, ref_video_path))
             dst_path = os.path.abspath(os.path.join(args.output, 'reference_videos', f'{video_name}.mp4'))
-            
+
             if not os.path.exists(dst_path):
                 os.symlink(src_path, dst_path)
                 print(f"Created symbolic link: {dst_path} -> {src_path}")
             else:
                 print(f"Symbolic link already exists: {dst_path}")
-    
+
     # Wait for all videos to be saved
     print("\n⏳ Waiting for all videos to be saved...")
     save_queue.join()  # Wait for all tasks to complete
@@ -368,7 +397,8 @@ if __name__ == "__main__":
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
                                'InterviewV1Talking', 'InterviewV1Listening',
-                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking','SeamlessV3Listening', 'SeamlessV3TinyListening',
+                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking',
+                               'SeamlessV3Listening', 'SeamlessV3TinyListening', 'SeamlessV3SmallListening',
                                'PhilHellmuthTalking', 'PhilHellmuthListening', 'AllNoSmileListening',
                                'RealTalkListening',
                                'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
@@ -380,7 +410,8 @@ if __name__ == "__main__":
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
                             'InterviewV1Talking, InterviewV1Listening, '
-                            'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, SeamlessV3Listening, SeamlessV3TinyListening, '
+                            'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, '
+                            'SeamlessV3Listening, SeamlessV3TinyListening, SeamlessV3SmallListening, '
                             'PhilHellmuthTalking, PhilHellmuthListening, AllNoSmileListening, RealTalkListening, '
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
@@ -405,6 +436,8 @@ if __name__ == "__main__":
                        help='Use relative latent (default: False)')
     parser.add_argument('--selection_method', type=str, choices=['random', 'all'], default='random',
                        help='Selection method (default: random)')
+    parser.add_argument('--batch_size', type=int, default=8,
+                       help='Batch size for decoding frames (default: 1). Increase to speed up processing if GPU memory allows.')
     args = parser.parse_args()
 
     if args.output is None:
