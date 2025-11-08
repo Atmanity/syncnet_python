@@ -614,23 +614,6 @@ class PhilHellmuthTalkingDataset(VideoDataset):
         item['is_speaking'] = True
         return item
 
-class PhilHellmuthListeningDataset(VideoDataset):
-    def __init__(self, *args, **kwargs):
-        root_dir = kwargs.get("root_dir")
-        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'phil-hellmuth_listening_preprocessed.h5'
-        self.pseudo_label_path = Path(root_dir) / 'PhilHellmuth_listening_labler_pseudo_labels_train_ratio_0.9_val_ratio_0.1_POS_TH_0.06.csv'
-        self.rel_video_paths = [line.split(",")[0].strip() for line in open(self.pseudo_label_path, "r").readlines()[1:]]
-        self.video_ids = [get_video_id_from_rel_video_path(rel_video_path) for rel_video_path in self.rel_video_paths]
-        logger.info(f"PhilHellmuthListeningDataset: {len(self.rel_video_paths)} videos, {len(self.video_ids)} videos with single speaker")
-        super().__init__(*args, **kwargs)
-
-    def __getitem__(self, index):
-        item = super().__getitem__(index)
-        item['is_speaking'] = False
-        if self.use_speaking_scores and item['speak_scores'] is None:
-            item['speak_scores'] = -torch.ones_like(item['r_s'][:, :1])
-        return item
-
 class CatherineMccordTalkingDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
@@ -727,4 +710,48 @@ class IsabelTimermanTalkingDataset(VideoDataset):
     def __getitem__(self, index):
         item = super().__getitem__(index)
         item['is_speaking'] = True
+        return item
+
+
+########################################################################################
+### Influencers (Listening)
+########################################################################################
+
+class PhilHellmuthListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'phil_hellmuth_listening_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"PhilHellmuthListeningDataset: {len(self.video_ids)} videos")
+        self.neutral_pose = torch.load(f"data/neutral_pose/influencers/v1/latents_{kwargs.get('lia_version')}.pth")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        item['r_s_refvid_0'] = self.neutral_pose['phil_hellmuth']
+        return item
+
+
+class AllNoSmileListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'all_no_smile_listening_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"AllNoSmileListeningDataset: {len(self.video_ids)} videos")
+        self.neutral_pose = torch.load(f"data/neutral_pose/influencers/v1/latents_{kwargs.get('lia_version')}.pth")
+        super().__init__(*args, **kwargs)
+
+    def get_pid_from_video_id(self, video_id):
+        for pid in ["catherine_mccord", "christi_lukasiak", "georgia_hassarati", "isabel_timerman", "jamie_hess", "jessica_weiss", "phil_hellmuth", "chloe_ting"]:
+            if pid in video_id.lower() or pid.split("_")[0] in video_id.lower():
+                return pid
+        return None
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        item['r_s_refvid_0'] = self.neutral_pose[self.get_pid_from_video_id(item['metadata']['ref_video_path'])]
         return item

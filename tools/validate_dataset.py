@@ -368,8 +368,8 @@ if __name__ == "__main__":
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
                                'InterviewV1Talking', 'InterviewV1Listening',
-                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking', 'SeamlessV3Listening', 'SeamlessV3TinyListening',
-                               'PhilHellmuthTalking', 'PhilHellmuthListening',
+                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking','SeamlessV3Listening', 'SeamlessV3TinyListening',
+                               'PhilHellmuthTalking', 'PhilHellmuthListening', 'AllNoSmileListening',
                                'RealTalkListening',
                                'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
                                'GeorgiaHassaratiTalking', 'IsabelTimermanTalking', 'JamieHessTalking',
@@ -381,7 +381,7 @@ if __name__ == "__main__":
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
                             'InterviewV1Talking, InterviewV1Listening, '
                             'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, SeamlessV3Listening, SeamlessV3TinyListening, '
-                            'PhilHellmuthTalking, PhilHellmuthListening, RealTalkListening, '
+                            'PhilHellmuthTalking, PhilHellmuthListening, AllNoSmileListening, RealTalkListening, '
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
                             'JessicaWeissTalking)')

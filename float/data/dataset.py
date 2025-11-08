@@ -11,6 +11,7 @@ from .VideoDataset import (
                             SeamlessV3TalkingDataset,
                             SeamlessV3ListeningDataset,
                             SeamlessV3TinyListeningDataset,
+                            # SeamlessV3SmallListeningDataset,
                             Hallo3Dataset,
                             PsychologyIsListeningDataset,
                             AmplifyMeHubListeningDataset,
@@ -20,12 +21,13 @@ from .VideoDataset import (
                             PhilHellmuthTalkingDataset, PhilHellmuthListeningDataset,
                             CatherineMccordTalkingDataset, ChloeTingTalkingDataset, ChristiLukasiakTalkingDataset,
                             GeorgiaHassaratiTalkingDataset, IsabelTimermanTalkingDataset, JamieHessTalkingDataset,
-                            JessicaWeissTalkingDataset)
+                            JessicaWeissTalkingDataset,
+                            AllNoSmileListeningDataset)
 
 class CombinedDataset(BaseDataset):
     def __init__(self, datasets):
         self.datasets = datasets
-        
+
         # Combine subdirs from all datasets for fast access
         self.subdirs = []
         self.dataset_offsets = [0]  # Track which dataset each index belongs to
@@ -107,8 +109,10 @@ def build_dataset(
         "SeamlessV3Talking": SeamlessV3TalkingDataset,
         "SeamlessV3Listening": SeamlessV3ListeningDataset,
         "SeamlessV3TinyListening": SeamlessV3TinyListeningDataset,
+        # "SeamlessV3SmallListening": SeamlessV3SmallListeningDataset,
         "PhilHellmuthTalking": PhilHellmuthTalkingDataset,
         "PhilHellmuthListening": PhilHellmuthListeningDataset,
+        "AllNoSmileListening": AllNoSmileListeningDataset,
         "RealTalkListening": RealTalkListeningDataset,
         "CatherineMccordTalking": CatherineMccordTalkingDataset,
         "ChloeTingTalking": ChloeTingTalkingDataset,
@@ -142,7 +146,7 @@ def build_dataset(
         'use_accel_mean': use_accel_mean,
         'use_accel_std': use_accel_std,
     }
-    
+
     datasets = []
     for dataset_name in dataset_names:
         if dataset_name not in dataset_classes:

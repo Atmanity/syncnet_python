@@ -2,7 +2,8 @@ from pathlib import Path
 from loguru import logger
 
 lia_version = "LIA_v4"
-dataset_name = "Seamless_v3_listening"
+dataset_name = "influencers"
+# dataset_name = "Seamless_v3_listening"
 target_pid = "PhilHellmuth"
 selection_method = "A"
 gallery_name = f"{selection_method}_{target_pid}"
@@ -12,8 +13,10 @@ CKPTS = DATA / "checkpoints"
 BEHAV_ANAL = DATA / "behavior_analysis"
 
 """ Inputs """
-lia_version = "LIA_v4"
-lia_path = CKPTS / "lia_v4.pth"
+# lia_version = "LIA_v4"
+# lia_path = CKPTS / "lia_v4.pth"
+lia_version = "LIA_X"
+lia_path = "checkpoints/lia-x.pt"
 # psnr_path = PSNR_DIR / f"{dataset_name}_visual_quality.csv" -> already reflected in the video_list_file
 
 """ Inputs """
@@ -30,7 +33,7 @@ neutral_pose_image_dir = preprocess_image_dir / "neutral_pose"
 # Detect & crop from neutral pose image
 neutral_cropped_image_dir = preprocess_image_dir / "neutral_cropped"
 # Latents of the neutral cropped image
-neutral_image_latent_dir = preprocess_image_dir / f"latent_{lia_version}"
+neutral_image_latent_path = preprocess_image_dir / f"latents_{lia_version}.pth"
 
 ### Video preprocessing
 preprocess_video_dir = BEHAV_ANAL / dataset_name / "preprocess_video"
@@ -77,9 +80,10 @@ logger.info(f"raw_image_dir:              {raw_image_dir}")
 logger.info(f"Derived directories: ========================================")
 logger.info(f"neutral_pose_image_dir:     {neutral_pose_image_dir}")
 logger.info(f"neutral_cropped_image_dir:  {neutral_cropped_image_dir}")
-logger.info(f"neutral_image_latent_dir:   {neutral_image_latent_dir}")
+logger.info(f"neutral_image_latent_path: {neutral_image_latent_path}")
 logger.info(f"preprocess_video_dir:       {preprocess_video_dir}")
-logger.info(f"neutral_video_latent_dir:   {neutral_video_latent_dir}")
+logger.info(f"neutral_cropped_video_dir:  {neutral_cropped_video_dir}")
+logger.info(f"neutral_video_latent_path: {neutral_video_latent_path}")
 logger.info(f"CSV paths: ========================================")
 logger.info(f"all_video_csv:              {all_video_csv}")
 logger.info(f"gallery_csv:                {gallery_csv}")
