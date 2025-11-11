@@ -223,3 +223,59 @@ As far as I know, pricing depends on instance type (vCPUs, memory), GPU type, nu
 ## Reference & Acknowledgement
 Thanks to Kevin for providing his [SkyPilot YAML file](https://github.com/Atmanity/video_data_preprocessing/blob/main/sky-managed-pool.yaml) and [script](https://github.com/Atmanity/video_data_preprocessing/blob/main/launch_channel_pool.sh) as references!  
 **Note:**  He used AWS instead of GCP. He ran the script only, and the script checked everything and ran the YAML file automatically.
+
+---
+## Use Flex-start VM
+
+### Create a Flex-start VM
+Run `./create_flex_vms.sh`, e.g.
+```
+./create_flex_vms.sh --machine_type=n1-standard-1 --region=us-west1 --zone=us-west1-a
+```
+
+This script will
+1. Create a Flex-start vms with specefied specs with OS Login
+2. Setup Google Profile with ssh key
+3. Add created VM host with key in ssh config file
+
+and now you can test the connection to the machine with
+```
+ssh a2a-flex-start-vm-$USER
+```
+
+### Create ssh entry for skypilot
+1. `vim ~/.sky/ssh_node_pools.yaml`
+2. add
+```
+training-host-gcp:
+  hosts:
+    - a2a-flex-start-vm-$USER
+```
+
+### Setup VM for skypilot
+Run `sky ssh up`, and should see something like
+```
+sky ssh up
+Found 1 Node Pool: training-host-gcp
+
+Setting up Node Pool: training-host-gcp
+├── Checking SSH connection to head node...
+├── ✔ SSH connection established to head node a2a-flex-start-vm-wuheiru.
+├── ✔ SkyPilot runtime successfully deployed on head node a2a-flex-start-vm-wuheiru.
+├── ✔ SkyPilot runtime is up.
+├── ✔ Nvidia GPUs configured successfully.
+└── ✔ Node Pool training-host-gcp deployed successfully.
+
+✓ 🎉 SSH Node Pools set up successfully. Run `sky check ssh` to verify access, `sky launch --infra ssh` to launch a cluster.
+```
+Check GPU availability
+```
+sky show-gpus --infra ssh
+SSH Node Pool GPUs
+SSH Node Pool: training-host-gcp
+GPU  REQUESTABLE_QTY_PER_NODE  UTILIZATION
+T4   1                         1 of 1 free
+SSH Node Pool per-node GPU availability
+NODE_POOL          NODE                       GPU  UTILIZATION
+training-host-gcp  a2a-flex-start-vm-wuheiru  T4   1 of 1 free
+```
