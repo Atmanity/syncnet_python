@@ -16,10 +16,14 @@ fi
 echo "🚀 Starting parallel validation on GPUs: $GPU_IDS"
 
 # Common arguments (modify as needed)
-DATASET="SeamlessV3TinyListening"
-# DATASET="SeamlessV3SmallListening"
-REF_PATH="./assets/sam_altman_neutral.png"
-OUTPUT="./data/motion_transfer/${DATASET}/v1/SamAltman"
+# DATASET="SeamlessV3TinyListening"
+DATASET="SeamlessV3SmallListening"
+### Sam Altman
+# REF_PATH="./assets/sam_altman_neutral.png"
+# OUTPUT="./data/motion_transfer/${DATASET}/v1/SamAltman"
+### Eurie Kim
+REF_PATH="./assets/Eurie1.png"
+OUTPUT="./data/motion_transfer/${DATASET}/v1/Eurie"
 
 mkdir -p logs
 mkdir -p $OUTPUT
