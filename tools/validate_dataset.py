@@ -399,6 +399,7 @@ if __name__ == "__main__":
                                'InterviewV1Talking', 'InterviewV1Listening',
                                'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking',
                                'SeamlessV3Listening', 'SeamlessV3TinyListening', 'SeamlessV3SmallListening',
+                               'SeamlessV3SmallToSamAltmanListening',
                                'PhilHellmuthTalking', 'PhilHellmuthListening', 'AllNoSmileListening',
                                'RealTalkListening',
                                'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
@@ -412,6 +413,7 @@ if __name__ == "__main__":
                             'InterviewV1Talking, InterviewV1Listening, '
                             'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, '
                             'SeamlessV3Listening, SeamlessV3TinyListening, SeamlessV3SmallListening, '
+                            'SeamlessV3SmallToSamAltmanListening, '
                             'PhilHellmuthTalking, PhilHellmuthListening, AllNoSmileListening, RealTalkListening, '
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
