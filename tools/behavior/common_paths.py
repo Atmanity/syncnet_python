@@ -2,7 +2,8 @@ from pathlib import Path
 from loguru import logger
 
 lia_version = "LIA_v4"
-dataset_name = "influencers"
+dataset_name = "Eurie"
+# dataset_name = "influencers"
 # dataset_name = "Seamless_v3_listening"
 target_pid = "PhilHellmuth"
 selection_method = "A"

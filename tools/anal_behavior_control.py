@@ -40,10 +40,19 @@ import torch
 #     lia_path="checkpoints/lia-x.pt",
 #     lia_version="LIA_X"
 # )
+### example: Eurie
+# extract_latents_image(
+#     root_dir="data/behavior_analysis/Eurie/preprocess_image/neutral_cropped",
+#     image_list_file="data/behavior_analysis/Eurie/preprocess_image/pid_list.txt",
+#     output_path="data/behavior_analysis/Eurie/preprocess_image/latents_LIA_X.pth",
+#     lia_path="checkpoints/lia-x.pt",
+#     lia_version="LIA_X"
+# )
 
 # # 1.4. Convert the raw latents (tensor) into a dictionary that maps PID to torch tensor of motion latent
 with open(common_paths.data_pid_list_txt, "r") as f:
-    pid_list = [line.rstrip() for line in f.readlines()]
+    pid_list = [line.rstrip().replace(".png", "").replace(".jpg", "") for line in f.readlines()]
+# Example: ["Eurie1", "Eurie2"]
 
 latents = torch.load(str(common_paths.neutral_image_latent_path).replace(".pth", "_rank0.pth"))
 
