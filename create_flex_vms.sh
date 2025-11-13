@@ -76,7 +76,8 @@ if [[ -f "$KNOWN_HOSTS" ]]; then
     ssh-keygen -R "$VM_IP" -f "$KNOWN_HOSTS" || true
 fi
 
-ssh-keyscan -H "$VM_IP" >> "$KNOWN_HOSTS" 2>/dev/null
+sleep 30  # Wait a bit for the ssh service to be fully ready
+ssh-keyscan -H "$VM_IP" 2>/dev/null | grep -v '^#' >> "$KNOWN_HOSTS" || true
 
 # Update SSH config
 SSH_CONFIG="$HOME/.ssh/config"
