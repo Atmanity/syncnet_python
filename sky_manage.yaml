@@ -40,23 +40,25 @@ resources:
   cpus: 8+
   disk_size: 100              # local disk (GB)
   any_of:
-    - infra: gcp/us-east1
-      use_spot: false
-    - infra: gcp/us-central1
-      use_spot: false
-    - infra: gcp/us-east4
-      use_spot: false
-    - infra: gcp/us-east5
-      use_spot: false
-    - infra: gcp/us-west1
-      use_spot: false
-    - infra: gcp/us-west3
-      use_spot: false
-    - infra: gcp/us-west4
-      use_spot: false
-  autostop:
-    idle_minutes: 10    # auto-stop if idle for 10 minutes
-    down: false         # terminate the cluster (no disk/IP charges) if idle timeout hits
+    - infra: ssh
+    # - infra: gcp/us-east1
+    #   use_spot: false
+    # - infra: gcp/us-central1
+    #   use_spot: false
+    # - infra: gcp/us-east4
+    #   use_spot: false
+    # - infra: gcp/us-east5
+    #   use_spot: false
+    # - infra: gcp/us-west1
+    #   use_spot: false
+    # - infra: gcp/us-west3
+    #   use_spot: false
+    # - infra: gcp/us-west4
+    #   use_spot: false
+  # Note: ssh infra does not support auto-stop
+  # autostop:
+  #   idle_minutes: 10    # auto-stop if idle for 10 minutes
+  #   down: false         # terminate the cluster (no disk/IP charges) if idle timeout hits
 
 # Upload your repo to the VM under ~/sky_workdir (SkyPilot default working dir)
 workdir: .

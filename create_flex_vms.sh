@@ -45,9 +45,9 @@ fi
 # Create VM
 gcloud compute instances create "$VM_NAME" \
     --machine-type="$MACHINE_TYPE" \
-    --accelerator=count=1,type=nvidia-tesla-t4 \
     --image-family=common-cu128-ubuntu-2204-nvidia-570 \
     --image-project=deeplearning-platform-release \
+    --discard-local-ssds-at-termination-timestamp=true \
     --zone="$ZONE" \
     --request-valid-for-duration=10m \
     --provisioning-model=FLEX_START \
@@ -55,8 +55,8 @@ gcloud compute instances create "$VM_NAME" \
     --max-run-duration=3d \
     --maintenance-policy=TERMINATE \
     --reservation-affinity=none \
-    --metadata enable-oslogin=TRUE
-    # --metadata-from-file=startup-script=startup_script.sh
+    --metadata enable-oslogin=TRUE \
+    --metadata-from-file startup-script=startup_script.sh
 
 
 # Add SSH key to VM and extract username
@@ -75,6 +75,8 @@ KNOWN_HOSTS="$HOME/.ssh/known_hosts"
 if [[ -f "$KNOWN_HOSTS" ]]; then
     ssh-keygen -R "$VM_IP" -f "$KNOWN_HOSTS" || true
 fi
+
+ssh-keyscan -H "$VM_IP" >> "$KNOWN_HOSTS" 2>/dev/null
 
 # Update SSH config
 SSH_CONFIG="$HOME/.ssh/config"
