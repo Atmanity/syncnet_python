@@ -27,9 +27,21 @@ envs:
   # You can uncomment this if you truly need it; but it may slow down model training a little bit
   # NCCL_P2P_DISABLE: "1"
 
+config:
+  ssh:
+    pod_config:
+      spec:
+        containers:
+          - volumeMounts:
+              - mountPath: /local-ssd
+                name: local-ssd
+        volumes:
+          - name: local-ssd
+            hostPath:
+              path: /local-ssd
+              type: Directory
 # Dynamic Workload Scheduler (editable); comment this section if you want to disable DWS
-# config:
-#   gcp:
+  #   gcp:
 #     managed_instance_group:
 #       run_duration: 604800      # seconds to keep VMs once started (max: 7 days)
 #       provision_timeout: 7200   # seconds to wait for DWS before failing-over to normal provisioning

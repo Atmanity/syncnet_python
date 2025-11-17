@@ -321,8 +321,7 @@ core once it reaches its end of life (2026-10-04). Please upgrade to the latest 
 ```
 
 ### Use local NVME SSDs
-now the local NVME SSDs will be auto mounted on start up, with the pattern of
-nvmeXn1 --> /local-ssd-X
+now the local NVME SSDs will be auto mounted on start up, as one logical volume with RAID0
 ```
 Filesystem       Size  Used Avail Use% Mounted on
 /dev/root         97G   34G   64G  35% /
@@ -331,7 +330,6 @@ tmpfs             47G  1.1M   47G   1% /run
 tmpfs            5.0M     0  5.0M   0% /run/lock
 efivarfs          56K   24K   27K  48% /sys/firmware/efi/efivars
 /dev/nvme0n1p15  105M  6.1M   99M   6% /boot/efi
-/dev/nvme1n1     369G   28K  350G   1% /local-ssd-1               <====
-/dev/nvme2n1     369G   28K  350G   1% /local-ssd-2               <====
+/dev/md0         737G   28K  700G   1% /local-ssd                <====
 tmpfs             24G  4.0K   24G   1% /run/user/168385456
 ```
