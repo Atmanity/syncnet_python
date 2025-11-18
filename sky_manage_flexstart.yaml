@@ -1,0 +1,338 @@
+# Purpose: single-node, multi-GPU training on GCP using the FLOAT + LeanVAE codebase.
+# GCP Buckets:
+#   - Data       -> gs://leanvae_float_data_4x32x32_384x384
+#   - Pretrained -> gs://leanvae_float_checkpoints
+#   - Outputs    -> gs://leanvae_float_outputs
+
+name: leanvae_float   # GCP cluster job name (editable)
+
+envs:
+  # GCP Storage buckets (editable)
+  DATA_BUCKET: gs://leanvae_float_data_4x32x32_384x384
+  PRETRAINED_BUCKET: gs://leanvae_float_checkpoints
+  OUTPUT_BUCKET: gs://leanvae_float_outputs
+
+  # Python / env config (editable)
+  CONDA_ENV_NAME: FLOAT
+  PYTHON_VERSION: "3.11.13"
+
+  # Your script; we’ll patch its GPU list at runtime (editable)
+  TRAIN_BASH: scripts/train_multigpu.sh
+  TRAIN_DATA_ROOT: "/local-ssd"
+
+  # Safer defaults for NCCL; don't change this unless you hit network issues
+  NCCL_DEBUG: WARN
+  NCCL_IB_DISABLE: "0"
+  NCCL_NET_GDR_LEVEL: "2"
+  # You can uncomment this if you truly need it; but it may slow down model training a little bit
+  # NCCL_P2P_DISABLE: "1"
+
+config:
+  ssh:
+    pod_config:
+      spec:
+        containers:
+          - volumeMounts:
+              - mountPath: /local-ssd
+                name: local-ssd
+        volumes:
+          - name: local-ssd
+            hostPath:
+              path: /local-ssd
+              type: Directory
+
+# (editable)
+resources:
+  accelerators: H100:8   # GPU type:the number of GPUs
+  cpus: 8+
+  disk_size: 100              # local disk (GB)
+  any_of:
+    - infra: ssh
+    # - infra: gcp/us-east1
+    #   use_spot: false
+    # - infra: gcp/us-central1
+    #   use_spot: false
+    # - infra: gcp/us-east4
+    #   use_spot: false
+    # - infra: gcp/us-east5
+    #   use_spot: false
+    # - infra: gcp/us-west1
+    #   use_spot: false
+    # - infra: gcp/us-west3
+    #   use_spot: false
+    # - infra: gcp/us-west4
+    #   use_spot: false
+  # Note: ssh infra does not support auto-stop
+  # autostop:
+  #   idle_minutes: 10    # auto-stop if idle for 10 minutes
+  #   down: false         # terminate the cluster (no disk/IP charges) if idle timeout hits
+
+# (editable)
+# secrets:
+#   WANDB_API_KEY: <YOUR_WANDB_API_KEY>
+
+# Upload your repo to the VM under ~/sky_workdir (SkyPilot default working dir)
+workdir: .
+
+# Mount GCS buckets. "mode: MOUNT" uses gcsfuse (read/write) so your code can treat them as folders.
+file_mounts:
+  /data:
+    source: $DATA_BUCKET
+    mode: MOUNT
+
+  /checkpoints:
+    source: $PRETRAINED_BUCKET
+    mode: MOUNT
+
+  /gcs_outputs:
+    source: $OUTPUT_BUCKET
+    mode: MOUNT
+
+setup: |
+  set -e
+  # 1) Install Anaconda if conda not found
+  if ! command -v conda >/dev/null 2>&1; then
+    echo "[setup] Installing Anaconda..."
+    wget -qO /tmp/anaconda.sh https://repo.anaconda.com/archive/Anaconda3-2024.06-1-Linux-x86_64.sh
+    bash /tmp/anaconda.sh -b -p $HOME/anaconda
+    eval "$($HOME/anaconda/bin/conda shell.bash hook)"
+    conda init bash
+  else
+    eval "$(conda shell.bash hook)"
+  fi
+
+  # 2) Create env
+  echo "[setup] Creating env ${CONDA_ENV_NAME} (Python ${PYTHON_VERSION})..."
+  conda create -y -n ${CONDA_ENV_NAME} python=${PYTHON_VERSION}
+  conda activate ${CONDA_ENV_NAME}
+
+  # 3) Install system utils used by your script (netstat) and perf libs
+  sudo apt-get update -y
+  sudo apt-get install -y net-tools libibverbs-dev rdma-core numactl rsync g++
+
+  # 4) Install CUDA Toolkit
+  echo "[setup] Installing CUDA Toolkit..."
+  conda install -y -c conda-forge -c nvidia cuda-nvcc=12.6 || \
+    echo "[setup] WARNING: Could not install CUDA toolkit via conda"
+  
+  # verify nvcc installation
+  if command -v nvcc >/dev/null 2>&1; then
+    echo "[setup] nvcc installed successfully:"
+    nvcc --version | head -n 5
+  else
+    echo "[setup] WARNING: nvcc not found in PATH after installation"
+    echo "[setup] Checking CONDA_PREFIX/bin for nvcc..."
+    ls -la $CONDA_PREFIX/bin/nvcc* 2>/dev/null || echo "[setup] nvcc not found in conda environment"
+  fi
+
+  # 5) Install FFmpeg 6.1.1 (editable)
+  conda config --add channels conda-forge
+  conda config --set channel_priority strict
+  conda install -y ffmpeg=6.1.1
+  ffmpeg -version | head -n1 || true
+
+  # 6) Install packages for FLOAT & LeanVAE (editable)
+  if [ -f "environments.sh" ]; then
+    echo "[setup] Running environments.sh"
+    bash environments.sh
+  elif [ -f "requirements.txt" ]; then
+    echo "[setup] Installing requirements.txt"
+    pip install -U pip
+    pip install -r requirements.txt
+  else
+    echo "[setup] Installing minimal deps for your code"
+    pip install -U pip wheel
+    # Match CUDA 12.1 which SkyPilot images commonly use; change to cu122 if needed.
+    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+    pip install accelerate wandb loguru pyyaml tqdm numpy pandas
+  fi
+
+  # 7) Install Flash-Attention-3
+  # if [ ! -d "flash-attention" ]; then
+  #   echo "[setup] Cloning Flash-Attention repository..."
+  #   git clone https://github.com/Dao-AILab/flash-attention.git
+  # fi
+  # cd flash-attention/hopper
+  # echo "[setup] Installing Flash-Attention-3 with MAX_JOBS=128"
+  # # (editable)
+  # MAX_JOBS=128 python setup.py install
+  # cd ../..
+
+  # 8) W&B login when secret is provided (safe & non-interactive)
+  if [ -n "${WANDB_API_KEY:-}" ]; then
+    echo "[setup] Logging in to Weights & Biases (non-interactive)"
+    wandb login --relogin "$WANDB_API_KEY" || true
+  else
+    echo "[setup] WANDB_API_KEY not provided at setup time."
+  fi
+
+run: |
+  # 1) Set up conda env
+  set -e
+  source ~/.bashrc
+  eval "$(conda shell.bash hook)"
+  conda activate ${CONDA_ENV_NAME}
+  
+  # 2) Run from the working directory by default
+  WORKDIR="$HOME/sky_workdir"
+  echo "[run] WORKDIR=${WORKDIR}"
+  cd "$WORKDIR"
+
+  # 3) Mount GCP buckets (will wait until mounting succeeds)
+  wait_for_path() {
+    local path="$1"
+    local label="${2:-$1}"
+    local interval="${3:-20}"  # seconds between checks; default 20
+
+    echo "[run] Waiting (every ${interval}s) for ${label} at ${path} ..."
+    while :; do
+      # If it's a directory, 'ls' it to trigger/verify FUSE readiness.
+      if [ -d "$path" ]; then
+        if ls -la "$path" >/dev/null 2>&1; then
+          echo "[run] ${label} ready."
+          return 0
+        fi
+      # If it's a regular file, 'stat' or 'head -c 0' to verify readability.
+      elif [ -f "$path" ]; then
+        if stat "$path" >/dev/null 2>&1 || head -c 0 "$path" >/dev/null 2>&1; then
+          echo "[run] ${label} ready."
+          return 0
+        fi
+      # If path exists but is neither plain dir nor plain file (symlink, etc.)
+      elif [ -e "$path" ]; then
+        if ls -ld "$path" >/dev/null 2>&1; then
+          echo "[run] ${label} ready."
+          return 0
+        fi
+      fi
+
+      echo "[run] ${label} not ready yet ($(date +%T)); sleeping ${interval}s..."
+      sleep "$interval"
+    done
+  }
+
+  wait_for_path "/data"          "DATA      (${DATA_BUCKET:-unset})"
+  wait_for_path "/checkpoints"   "PRETRAINED (${PRETRAINED_BUCKET:-unset})"
+  wait_for_path "/gcs_outputs"   "OUTPUTS   (${OUTPUT_BUCKET:-unset})"
+
+  # 4) Check available GPUs & get all GPU IDs
+  NUM_GPUS=$(nvidia-smi -L | wc -l)
+  echo "[run] Detected GPUs: ${NUM_GPUS}"
+  if [ "${NUM_GPUS}" -lt 1 ]; then
+    echo "[run] No GPUs detected!"; exit 1
+  fi
+  GPU_IDS=$(seq 0 $((NUM_GPUS-1)) | paste -sd, -)
+  echo "[run] Using GPU IDs: ${GPU_IDS}"
+
+  # 5) Set GPU env variables
+  export NCCL_DEBUG=${NCCL_DEBUG:-WARN}
+  export NCCL_IB_DISABLE=${NCCL_IB_DISABLE:-0}
+  export NCCL_NET_GDR_LEVEL=${NCCL_NET_GDR_LEVEL:-2}
+  export NCCL_P2P_DISABLE=${NCCL_P2P_DISABLE:-0}
+  export OMP_NUM_THREADS=8
+  export TORCH_CPP_LOG_LEVEL=INFO
+  
+  # set CUDA_HOME (points to conda's CUDA installation)
+  export CUDA_HOME=$CONDA_PREFIX
+  export PATH=$CUDA_HOME/bin:$PATH
+  export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH
+  
+  # verify CUDA setup before training
+  echo "[run] CUDA_HOME: $CUDA_HOME"
+  echo "[run] Checking for nvcc..."
+  if command -v nvcc >/dev/null 2>&1; then
+    echo "[run] nvcc found:"
+    nvcc --version | head -n 5
+  else
+    echo "[run] WARNING: nvcc not found in PATH"
+  fi
+
+  # 6) Copy data, checkpoints from the mounted directories to the project directory
+  #    Copy data to the local project directory
+  if [ -d /data ]; then
+    # echo "[run] Start copying data from /data to $WORKDIR/data"
+    # rsync -a /data/ "$WORKDIR/data/"
+    # echo "[run] Copied data from /data to $WORKDIR/data"
+
+    if [ ! -d $TRAIN_DATA_ROOT ]; then
+      echo "[run] ERROR: $TRAIN_DATA_ROOT does not exist"
+      exit 1
+    fi
+
+    echo "[run] Start copying data from /data to $TRAIN_DATA_ROOT"
+    if rsync -rlptDv --no-perms --no-owner --no-group --no-times --progress /data/ $TRAIN_DATA_ROOT/; then
+      echo "[run] Copied data from /data to $TRAIN_DATA_ROOT"
+    else
+      echo "[run] ERROR: Failed to copy data from /data to $TRAIN_DATA_ROOT"
+      exit 1
+    fi
+  else
+    echo "[run] WARNING: /data/ not found; adjust the name if different."
+  fi
+
+  #    Copy pre-trained weights to the local project directory
+  if [ -d /checkpoints ]; then
+    echo "[run] Start copying checkpoints from /checkpoints to $WORKDIR/checkpoints"
+    rsync -a /checkpoints/ "$WORKDIR/checkpoints/"
+    echo "[run] Copied checkpoints from /checkpoints to $WORKDIR/checkpoints"
+  else
+    echo "[run] WARNING: /checkpoints/ not found; adjust the name if different."
+  fi
+
+  # 7) Set up the file where Python will record the *absolute* path of run dir
+  export RUN_DIR_FILE="${RUN_DIR_FILE:-$HOME/sky_workdir/checkpoints/.latest_run}"
+  mkdir -p "$(dirname "$RUN_DIR_FILE")"
+
+  # 8) Copy output data (e.g. training logs, checkpoints, directories) to the mounted bucket
+  #    Will run when the training process ends
+  # final_sync() {
+  #   set +e
+  #   echo "[final-sync] Uploading run dir with gsutil..."
+  #   local marker="${RUN_DIR_FILE:-$WORKDIR/checkpoints/.latest_run}"
+  #   if [ -f "$marker" ]; then
+  #     local RUN_DIR; RUN_DIR="$(cat "$marker" || true)"
+  #     if [ -n "${RUN_DIR:-}" ] && [ -d "$RUN_DIR" ]; then
+  #       local EXP_NAME; EXP_NAME="$(basename "$RUN_DIR")"
+  #       local DEST="${OUTPUT_BUCKET}/LeanVAE_FLOAT/${EXP_NAME}"
+  #       echo "[final-sync] gsutil -m rsync -r \"$RUN_DIR\" -> \"$DEST\""
+  #       gsutil -m rsync -r "$RUN_DIR" "$DEST" || echo "[final-sync] gsutil rsync failed."
+  #       echo "[final-sync] Done."
+  #       return
+  #     fi
+  #   fi
+  #   echo "[final-sync] WARNING: Could not locate run dir; skipping."
+  # }
+
+  # trap final_sync EXIT INT TERM   # This will always run when process ends, but will not run if kill -9 is used
+
+  # 9) Check Wandb (if no key at runtime, keep training but silence W&B)
+  if [ -z "${WANDB_API_KEY:-}" ]; then
+    export WANDB_MODE=offline
+    echo "[run] WANDB_API_KEY not set; running with WANDB_MODE=offline"
+  else
+    echo "[run] Wandb API key detected!"
+  fi
+
+  # 10) Patch & run the script so it fits cloud GPUs
+  if [ -f "${TRAIN_BASH}" ]; then
+    cp "${TRAIN_BASH}" /tmp/train_multigpu.patched.sh
+    chmod +x /tmp/train_multigpu.patched.sh
+
+    # Replace local GPU list with the VM's GPU IDs
+    sed -i "s/^gpus=.*/gpus=${GPU_IDS}/" /tmp/train_multigpu.patched.sh
+
+    # Replace local data_root_dir with TRAIN_DATA_ROOT ('/local-ssd/')
+    esc_path=$(printf '%s\n' "${TRAIN_DATA_ROOT}/" | sed 's/[\/&]/\\&/g')
+    sed -i "s#^data_root_dir=.*#data_root_dir=\"${esc_path}\"#g" /tmp/train_multigpu.patched.sh
+
+
+    echo "[run] === Patched training script (first 40 lines) ==="
+    head -n 40 /tmp/train_multigpu.patched.sh || true
+    echo "[run] ================================================"
+
+    echo "[run] Launch training..."
+    /tmp/train_multigpu.patched.sh
+  else
+    echo "[run] ERROR: Training script ${TRAIN_BASH} not found"
+    exit 1
+  fi

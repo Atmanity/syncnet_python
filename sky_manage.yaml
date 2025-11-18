@@ -4,7 +4,7 @@
 #   - Pretrained -> gs://leanvae_float_checkpoints
 #   - Outputs    -> gs://leanvae_float_outputs
 
-name: leanvae_float_V2   # GCP cluster job name (editable)
+name: leanvae_float   # GCP cluster job name (editable)
 
 envs:
   # GCP Storage buckets (editable)
@@ -27,24 +27,12 @@ envs:
   # You can uncomment this if you truly need it; but it may slow down model training a little bit
   # NCCL_P2P_DISABLE: "1"
 
-config:
-  ssh:
-    pod_config:
-      spec:
-        containers:
-          - volumeMounts:
-              - mountPath: /local-ssd
-                name: local-ssd
-        volumes:
-          - name: local-ssd
-            hostPath:
-              path: /local-ssd
-              type: Directory
 # Dynamic Workload Scheduler (editable); comment this section if you want to disable DWS
-  #   gcp:
-#     managed_instance_group:
-#       run_duration: 604800      # seconds to keep VMs once started (max: 7 days)
-#       provision_timeout: 7200   # seconds to wait for DWS before failing-over to normal provisioning
+config:
+  gcp:
+    managed_instance_group:
+      run_duration: 604800      # seconds to keep VMs once started (max: 7 days)
+      provision_timeout: 64800   # seconds to wait for DWS before failing-over to normal provisioning
 
 # (editable)
 resources:
@@ -52,25 +40,23 @@ resources:
   cpus: 8+
   disk_size: 100              # local disk (GB)
   any_of:
-    - infra: ssh
-    # - infra: gcp/us-east1
-    #   use_spot: false
-    # - infra: gcp/us-central1
-    #   use_spot: false
-    # - infra: gcp/us-east4
-    #   use_spot: false
-    # - infra: gcp/us-east5
-    #   use_spot: false
-    # - infra: gcp/us-west1
-    #   use_spot: false
-    # - infra: gcp/us-west3
-    #   use_spot: false
-    # - infra: gcp/us-west4
-    #   use_spot: false
-  # Note: ssh infra does not support auto-stop
-  # autostop:
-  #   idle_minutes: 10    # auto-stop if idle for 10 minutes
-  #   down: false         # terminate the cluster (no disk/IP charges) if idle timeout hits
+    - infra: gcp/us-east1
+      use_spot: false
+    - infra: gcp/us-central1
+      use_spot: false
+    - infra: gcp/us-east4
+      use_spot: false
+    - infra: gcp/us-east5
+      use_spot: false
+    - infra: gcp/us-west1
+      use_spot: false
+    - infra: gcp/us-west3
+      use_spot: false
+    - infra: gcp/us-west4
+      use_spot: false
+  autostop:
+    idle_minutes: 10    # auto-stop if idle for 10 minutes
+    down: false         # terminate the cluster (no disk/IP charges) if idle timeout hits
 
 # Upload your repo to the VM under ~/sky_workdir (SkyPilot default working dir)
 workdir: .
@@ -118,7 +104,6 @@ setup: |
   ffmpeg -version | head -n1 || true
 
   # 5) Install packages for FLOAT & LeanVAE (editable)
-  # If you have environments.sh or requirements.txt, we use them; otherwise install the basics.
   if [ -f "environments.sh" ]; then
     echo "[setup] Running environments.sh"
     bash environments.sh
@@ -212,7 +197,7 @@ run: |
   #    Copy data to the local project directory
   if [ -d /data ]; then
     echo "[run] Start copying data from /data to $WORKDIR/data"
-    rsync -a /data/ "$WORKDIR/data/"
+    rsync -av --progress /data/ "$WORKDIR/data/"
     echo "[run] Copied data from /data to $WORKDIR/data"
   else
     echo "[run] WARNING: /data/ not found; adjust the name if different."
