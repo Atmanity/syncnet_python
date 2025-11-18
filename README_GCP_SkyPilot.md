@@ -6,7 +6,7 @@
 
 #### 1. Create Conda Environment
 ```bash
-conda create -y -n sky python=3.8.5
+conda create -y -n sky python=3.11.13
 conda activate sky
 ```
 
@@ -38,6 +38,32 @@ sky check gcp
 # Failure Message
 🎉 Enabled infra 🎉
   No infra to check/enabled.
+```
+
+#### 5. (Optional) Install kubectl, socat, kubernetes
+If you want to use Flex-start VM, you need these packages.
+##### 5.1 Install kubectl
+```bash
+curl -LO https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl
+curl -LO "https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl.sha256"
+echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check
+# Should see kubectl: OK
+chmod +x kubectl
+mkdir -p ~/.local/bin
+mv ./kubectl ~/.local/bin/kubectl
+
+# Test if installed successfully
+kubectl version --client
+```
+
+##### 5.2 Install socat
+```bash
+sudo apt install socat
+```
+
+##### 5.3 Install kubernetes
+```bash
+pip install "skypilot[kubernetes]"
 ```
 
 <details><summary>GCP Activation Issues & Solutions</summary>
@@ -200,35 +226,13 @@ ssh -N -L 46580:127.0.0.1:46580 <USER>@<REMOTE_HOST_OR_IP>
 
 3. Open in a browser: `http://127.0.0.1:46580/dashboard`.
 
-
-## Google Cloud Service Pricing
-As far as I know, pricing depends on instance type (vCPUs, memory), GPU type, number of GPUs, and region.  
-
-| Infra | Instance | vCPUs | Mem(GB) | GPUs | Cost (USD / hour) |
-|-------|----------|-------|---------|------|-------------------|
-| GCP (us-central1) | a2-highgpu-4g  | 48 |  340 | A100:4 | 14.69 |
-| GCP (us-central1) | a2-highgpu-8g  | 96 |  680 | A100:8 | 29.39 |
-| GCP (us-east1-b)  | a2-highgpu-8g  | 96 |  680 | A100:8 | 29.39 |
-| GCP (us-west4-b)  | a2-highgpu-8g  | 96 |  680 | A100:8 | 31.47 |
-| GCP (us-central1) | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 11.78 |
-| GCP (us-east4-c)  | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 13.27 |
-| GCP (us-east5)    | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 22.10 |
-| GCP (us-central1) | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 23.57 |
-| GCP (us-east4-c)  | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 26.54 |
-| GCP (us-east5)    | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 44.19 |
-
-- Price Calculator: [link](https://cloud.google.com/products/calculator?hl=en&dl=CjhDaVJqWmpWaU5XRXpPUzB3T0RVd0xUUTVZbVl0WWprd05DMHhZMk5qWlRrMk16Sm1NellRQVE9PRAQGiQ4MjRERTAyNC1GNDdBLTQ5QzEtQkI2RC02MTJGQ0RFMDBBRTg)
-
-
-## Reference & Acknowledgement
-Thanks to Kevin for providing his [SkyPilot YAML file](https://github.com/Atmanity/video_data_preprocessing/blob/main/sky-managed-pool.yaml) and [script](https://github.com/Atmanity/video_data_preprocessing/blob/main/launch_channel_pool.sh) as references!  
-**Note:**  He used AWS instead of GCP. He ran the script only, and the script checked everything and ran the YAML file automatically.
-
 ---
 ## Use Flex-start VM
 
 ### Create a Flex-start VM
-Run `./create_flex_vms.sh`, e.g.
+Run `./create_flex_vms.sh`.
+- Modify `--request-valid-for-duration` (how long to wait for the computation resource) and `--max-run-duration` (how long the flex-start VM exists) according to your need.  
+For example,
 ```
 (sky) (ssh-gcp-flex-start) -> ./create_flex_vms.sh --machine_type=a3-highgpu-1g --region=us-west1 --zone=us-west1-a
 Updated property [compute/region].
@@ -255,7 +259,7 @@ ssh a2a-flex-start-vm-$USER
 
 ### Create ssh entry for skypilot
 1. `vim ~/.sky/ssh_node_pools.yaml`
-2. add
+2. Add
 ```
 gcp-flex-start:
   hosts:
@@ -320,6 +324,20 @@ core once it reaches its end of life (2026-10-04). Please upgrade to the latest 
 └── Job started. Streaming logs...
 ```
 
+<details><summary>Sky Launch Issues & Solutions</summary>
+
+### Special Issues
+**Issue 1: Sky launch fails for flex-start VMs**  
+**Solution:** Run the commands and launch again
+```bash
+sky ssh down
+sky api stop
+sky api start
+sky ssh up
+```
+
+</details>
+
 ### Use local NVME SSDs
 now the local NVME SSDs will be auto mounted on start up, as one logical volume with RAID0
 ```
@@ -333,3 +351,29 @@ efivarfs          56K   24K   27K  48% /sys/firmware/efi/efivars
 /dev/md0         737G   28K  700G   1% /local-ssd                <====
 tmpfs             24G  4.0K   24G   1% /run/user/168385456
 ```
+
+---
+## Google Cloud Service Pricing
+For on-demand & dynamic workload scheduler devices
+
+| Infra | Instance | vCPUs | Mem(GB) | GPUs | Cost (USD / hour) |
+|-------|----------|-------|---------|------|-------------------|
+| GCP (us-central1) | a2-highgpu-4g  | 48 |  340 | A100:4 | 14.69 |
+| GCP (us-central1) | a2-highgpu-8g  | 96 |  680 | A100:8 | 29.39 |
+| GCP (us-east1-b)  | a2-highgpu-8g  | 96 |  680 | A100:8 | 29.39 |
+| GCP (us-west4-b)  | a2-highgpu-8g  | 96 |  680 | A100:8 | 31.47 |
+| GCP (us-central1) | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 11.78 |
+| GCP (us-east4-c)  | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 13.27 |
+| GCP (us-east5)    | a2-ultragpu-4g | 48 |  680 | A100-80GB:4 | 22.10 |
+| GCP (us-central1) | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 23.57 |
+| GCP (us-east4-c)  | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 26.54 |
+| GCP (us-east5)    | a2-ultragpu-8g | 96 | 1360 | A100-80GB:8 | 44.19 |
+| GCP (us-central1-a) | a3-highgpu-8g | 208 | 1872 | H100:8 | 43.07 |
+
+- Price Calculator: [link](https://cloud.google.com/products/calculator?hl=en&dl=CjhDaVJqWmpWaU5XRXpPUzB3T0RVd0xUUTVZbVl0WWprd05DMHhZMk5qWlRrMk16Sm1NellRQVE9PRAQGiQ4MjRERTAyNC1GNDdBLTQ5QzEtQkI2RC02MTJGQ0RFMDBBRTg)
+
+
+## Reference & Acknowledgement
+Thanks to Kevin for providing his [SkyPilot YAML file](https://github.com/Atmanity/video_data_preprocessing/blob/main/sky-managed-pool.yaml) and [script](https://github.com/Atmanity/video_data_preprocessing/blob/main/launch_channel_pool.sh) as references!  
+**Note:**  He used AWS instead of GCP. He ran the script only, and the script checked everything and ran the YAML file automatically.  
+Thanks to Heiru for setting up Flex-start VM related stuff!
