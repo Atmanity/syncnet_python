@@ -40,32 +40,6 @@ sky check gcp
   No infra to check/enabled.
 ```
 
-#### 5. (Optional) Install kubectl, socat, kubernetes
-If you want to use Flex-start VM, you need these packages.
-##### 5.1 Install kubectl
-```bash
-curl -LO https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl
-curl -LO "https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl.sha256"
-echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check
-# Should see kubectl: OK
-chmod +x kubectl
-mkdir -p ~/.local/bin
-mv ./kubectl ~/.local/bin/kubectl
-
-# Test if installed successfully
-kubectl version --client
-```
-
-##### 5.2 Install socat
-```bash
-sudo apt install socat
-```
-
-##### 5.3 Install kubernetes
-```bash
-pip install "skypilot[kubernetes]"
-```
-
 <details><summary>GCP Activation Issues & Solutions</summary>
 
 After running `sky check`, SkyPilot lists all infrastructures, their status (enabled or disabled), reasons if disabled, and instructions for fixing them. Check the status for GCP and follow the suggested steps.  
@@ -95,6 +69,32 @@ sky check gcp
 ```
 
 </details>
+
+#### 5. (Optional) Install kubectl, socat, kubernetes
+If you want to use Flex-start VM, you need these packages.
+##### 5.1 Install kubectl
+```bash
+curl -LO https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl
+curl -LO "https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl.sha256"
+echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check
+# Should see kubectl: OK
+chmod +x kubectl
+mkdir -p ~/.local/bin
+mv ./kubectl ~/.local/bin/kubectl
+
+# Test if installed successfully
+kubectl version --client
+```
+
+##### 5.2 Install socat
+```bash
+sudo apt install socat
+```
+
+##### 5.3 Install kubernetes
+```bash
+pip install "skypilot[kubernetes]"
+```
 
 
 ### Preparing Data
@@ -295,6 +295,7 @@ gcp-flex-start  a2a-flex-start-vm-$USERS  H100  1 of 1 free
 ```
 
 ### Run job like before
+**NOTE:** `disk_size` in `sky_manage.yaml` must not exceed 100 GB; otherwise, the launch will fail.
 ```
 (sky) (ssh-gcp-flex-start) -> sky launch -c test-cluster sky_manage.yaml
 YAML to run: sky_manage.yaml
