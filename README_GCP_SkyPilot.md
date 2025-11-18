@@ -223,3 +223,113 @@ As far as I know, pricing depends on instance type (vCPUs, memory), GPU type, nu
 ## Reference & Acknowledgement
 Thanks to Kevin for providing his [SkyPilot YAML file](https://github.com/Atmanity/video_data_preprocessing/blob/main/sky-managed-pool.yaml) and [script](https://github.com/Atmanity/video_data_preprocessing/blob/main/launch_channel_pool.sh) as references!  
 **Note:**  He used AWS instead of GCP. He ran the script only, and the script checked everything and ran the YAML file automatically.
+
+---
+## Use Flex-start VM
+
+### Create a Flex-start VM
+Run `./create_flex_vms.sh`, e.g.
+```
+(sky) (ssh-gcp-flex-start) -> ./create_flex_vms.sh --machine_type=a3-highgpu-1g --region=us-west1 --zone=us-west1-a
+Updated property [compute/region].
+Updated property [compute/zone].
+Created [https://www.googleapis.com/compute/v1/projects/gold-setup-467400-f3/zones/us-west1-a/instances/a2a-flex-start-vm-$USERS].
+NAME                       ZONE        MACHINE_TYPE   PREEMPTIBLE  INTERNAL_IP  EXTERNAL_IP   STATUS
+a2a-flex-start-vm-$USERS  us-west1-a  a3-highgpu-1g               10.138.0.26  34.11.152.78  RUNNING
+# Host 34.11.152.78 found: line 44
+# Host 34.11.152.78 found: line 45
+# Host 34.11.152.78 found: line 46
+/Users/$USERS/.ssh/known_hosts updated.
+Original contents retained as /Users/$USERS/.ssh/known_hosts.old
+```
+
+This script will
+1. Create a Flex-start vm with specefied specs with OS Login
+2. Setup Google Profile with ssh key
+3. Add created VM host with key in ssh config file
+
+and now you can test the connection to the machine with
+```
+ssh a2a-flex-start-vm-$USER
+```
+
+### Create ssh entry for skypilot
+1. `vim ~/.sky/ssh_node_pools.yaml`
+2. add
+```
+gcp-flex-start:
+  hosts:
+    - a2a-flex-start-vm-$USERS
+```
+
+### Setup VM for skypilot
+Run `sky ssh up`, and should see something like
+```
+(sky) (ssh-gcp-flex-start) -> sky ssh up
+Found 1 Node Pool: gcp-flex-start
+
+Setting up Node Pool: gcp-flex-start
+├── Checking SSH connection to head node...
+├── ✔ SSH connection established to head node a2a-flex-start-vm-$USERS.
+├── ✔ SkyPilot runtime successfully deployed on head node a2a-flex-start-vm-$USERS.
+├── ✔ SkyPilot runtime is up.
+├── ✔ Nvidia GPUs configured successfully.
+└── ✔ Node Pool gcp-flex-start deployed successfully.
+
+✓ 🎉 SSH Node Pools set up successfully. Run `sky check ssh` to verify access, `sky launch --infra ssh` to launch a cluster.
+```
+Check GPU availability
+```
+sky show-gpus --infra ssh/gcp-flex-start
+SSH Node Pool GPUs
+SSH Node Pool: gcp-flex-start
+GPU   REQUESTABLE_QTY_PER_NODE  UTILIZATION
+H100  1                         1 of 1 free
+SSH Node Pool per-node GPU availability
+NODE_POOL       NODE                       GPU   UTILIZATION
+gcp-flex-start  a2a-flex-start-vm-$USERS  H100  1 of 1 free
+```
+
+### Run job like before
+```
+(sky) (ssh-gcp-flex-start) -> sky launch -c test-cluster sky_manage.yaml
+YAML to run: sky_manage.yaml
+Considered resources (1 node):
+----------------------------------------------------------------------------------
+ INFRA                  INSTANCE   vCPUs   Mem(GB)   GPUS     COST ($)   CHOSEN
+----------------------------------------------------------------------------------
+ SSH (gcp-flex-start)   -          24      196       H100:1   0.00          ✔
+----------------------------------------------------------------------------------
+Launching a new cluster 'test-cluster'. Proceed? [Y/n]: y
+/Users/wuheiru/miniconda3/envs/sky/lib/python3.10/site-packages/google/api_core/_python_version_support.py:266: FutureWarning: You are using a Python version (3.10.19) which Google will stop supporting in new releases of google.api_
+core once it reaches its end of life (2026-10-04). Please upgrade to the latest Python version, or at least Python 3.11, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+⚙︎ Launching on SSH (gcp-flex-start)
+└── Pod is up.
+✓ Cluster launched: test-cluster.  View logs: sky logs --provision test-cluster
+⚙︎ Syncing files.
+  Syncing workdir (to 1 node): /Users/wuheiru/projects/audio-to-avatar-v2 -> ~/sky_workdir
+✓ Synced workdir.  View logs: sky api logs -l sky-2025-11-13-18-15-38-635047/workdir_sync.log
+  Mounting (to 1 node): gs://leanvae_float_data_4x32x32_384x384 -> /data
+  Mounting (to 1 node): gs://leanvae_float_checkpoints -> /checkpoints
+  Mounting (to 1 node): gs://leanvae_float_outputs -> /gcs_outputs
+✓ Storage mounted.  View logs: sky api logs -l sky-2025-11-13-18-15-38-635047/storage_mounts.log
+✓ Setup detached.
+⚙︎ Job submitted, ID: 1
+├── Waiting for task resources on 1 node.
+└── Job started. Streaming logs...
+```
+
+### Use local NVME SSDs
+now the local NVME SSDs will be auto mounted on start up, as one logical volume with RAID0
+```
+Filesystem       Size  Used Avail Use% Mounted on
+/dev/root         97G   34G   64G  35% /
+tmpfs            116G     0  116G   0% /dev/shm
+tmpfs             47G  1.1M   47G   1% /run
+tmpfs            5.0M     0  5.0M   0% /run/lock
+efivarfs          56K   24K   27K  48% /sys/firmware/efi/efivars
+/dev/nvme0n1p15  105M  6.1M   99M   6% /boot/efi
+/dev/md0         737G   28K  700G   1% /local-ssd                <====
+tmpfs             24G  4.0K   24G   1% /run/user/168385456
+```
