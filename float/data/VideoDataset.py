@@ -630,6 +630,28 @@ class SeamlessV3SmallListeningDataset(VideoDataset):
             item['r_s_refvid_0'] = self.neutral_pose[pid]
         return item
 
+class EurieListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'Eurie_listening_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        ###
+        neutral_pose_path = Path(root_dir) / "neutral_pose" / "Eurie" / "v1" / f'latents_{kwargs.get("lia_version")}.pth'
+        if os.path.isfile(neutral_pose_path):
+            self.neutral_pose = torch.load(neutral_pose_path)
+            logger.info(f"Loaded neutral pose for EurieListeningDataset")
+        ###
+        logger.info(f"EurieListeningDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        if hasattr(self, "neutral_pose"):
+            item['r_s_refvid_0'] = self.neutral_pose['Eurie4']
+        return item
+
 ########################################################################################
 ### Influencers (Talking)
 ########################################################################################
@@ -791,6 +813,27 @@ class AllNoSmileListeningDataset(VideoDataset):
         return item
 
 class SeamlessV3SmallToSamAltmanListeningDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'SeamlessV3SmallToSamAltman_listening_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        logger.info(f"SeamlessV3SmallToSamAltmanListeningDataset: {len(self.video_ids)} videos before filtering")
+        visual_quality_json = json.load(open("data/hyperiqa/SeamlessV3SmallToSamAltman_visual_quality.json", "r"))
+        selected = {k for k, v in visual_quality_json.items() if v['quality_score'] > 50}
+        self.video_ids = [v for v in self.video_ids if v.split(".")[0] in selected]
+        logger.info(f"SeamlessV3SmallToSamAltmanListeningDataset: {len(self.video_ids)} videos after filtering")
+        super().__init__(*args, **kwargs)
+
+    def get_pid_from_video_id(self, video_id):
+        return video_id.split("_")[3].replace("A", "")
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = False
+        return item
+
+class EurieSmallToEurieListeningDataset(VideoDataset):
     def __init__(self, *args, **kwargs):
         root_dir = kwargs.get("root_dir")
         self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'SeamlessV3SmallToSamAltman_listening_preprocessed.h5'
