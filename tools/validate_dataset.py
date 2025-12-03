@@ -397,9 +397,10 @@ if __name__ == "__main__":
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
                                'InterviewV1Talking', 'InterviewV1Listening',
-                               'SeamlessV1Listening', 'SeamlessV2Listening', 'SeamlessV3Talking',
+                               'SeamlessV1Listening', 'SeamlessV2Listening', 
+                               'SeamlessV1Talking', 'SeamlessV3Talking',
                                'SeamlessV3Listening', 'SeamlessV3TinyListening', 'SeamlessV3SmallListening',
-                               'SeamlessV3SmallToSamAltmanListening',
+                               'SeamlessV3SmallToSamAltmanListening', 'EurieListening',
                                'PhilHellmuthTalking', 'PhilHellmuthListening', 'AllNoSmileListening',
                                'RealTalkListening',
                                'CatherineMccordTalking', 'ChloeTingTalking', 'ChristiLukasiakTalking',
@@ -411,9 +412,10 @@ if __name__ == "__main__":
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
                             'InterviewV1Talking, InterviewV1Listening, '
-                            'SeamlessV1Listening, SeamlessV2Listening, SeamlessV3Talking, '
+                            'SeamlessV1Listening, SeamlessV2Listening, '
+                            'SeamlessV1Talking, SeamlessV3Talking, '
                             'SeamlessV3Listening, SeamlessV3TinyListening, SeamlessV3SmallListening, '
-                            'SeamlessV3SmallToSamAltmanListening, '
+                            'SeamlessV3SmallToSamAltmanListening, EurieListening, '
                             'PhilHellmuthTalking, PhilHellmuthListening, AllNoSmileListening, RealTalkListening, '
                             'CatherineMccordTalking, ChloeTingTalking, ChristiLukasiakTalking, '
                             'GeorgiaHassaratiTalking, IsabelTimermanTalking, JamieHessTalking, '
