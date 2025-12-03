@@ -42,19 +42,19 @@ def build_frame_mapping_parallel(video_paths, num_workers=None):
     """Build frame mapping using multiprocessing for speed"""
     if num_workers is None:
         num_workers = min(cpu_count(), 32)  # Cap at 32 to avoid too many processes
-    
+
     frame_to_latent_idx = {}
     global_frame_idx = 0
-    
+
     print(f"Processing {len(video_paths)} videos with {num_workers} workers...")
-    
+
     with Pool(num_workers) as pool:
         results = list(tqdm(
             pool.imap(get_frame_count, video_paths, chunksize=100),
             total=len(video_paths),
             desc="Indexing video frames"
         ))
-    
+
     # Build mapping from results
     for video_path, frame_count in results:
         if frame_count is not None:
@@ -63,7 +63,7 @@ def build_frame_mapping_parallel(video_paths, num_workers=None):
                 global_frame_idx += 1
         else:
             print(f"Warning: Could not open video: {video_path}")
-    
+
     print(f"Indexed {global_frame_idx} total frames from {len(video_paths)} videos")
     return frame_to_latent_idx, global_frame_idx
 
@@ -111,7 +111,7 @@ def save_preprocessed_data_hdf5(
 
     # Try to load cached frame mapping
     cache_file = get_cache_path(video_list_file)
-    
+
     if cache_file.exists():
         print(f"Loading cached frame mapping from {cache_file}")
         try:
@@ -144,12 +144,12 @@ def save_preprocessed_data_hdf5(
     # Setup graceful shutdown handler
     hdf5_file_handle = None
     shutdown_requested = False
-    
+
     def signal_handler(signum, frame):
         nonlocal shutdown_requested
         print("\n⚠️  Shutdown signal received. Finishing current video and closing file safely...")
         shutdown_requested = True
-    
+
     signal.signal(signal.SIGINT, signal_handler)  # Ctrl+C
     signal.signal(signal.SIGTERM, signal_handler)  # kill command
 
@@ -181,17 +181,17 @@ def save_preprocessed_data_hdf5(
                 break
 
             video_id = get_videoid(video_path)
-            
+
             # Skip if already processed
             if video_id in existing_videos:
                 print(f"Skipping already processed video: {video_id}")
                 continue
-                
+
             print(f"video_id: {video_id}")
 
             try:
-                # wav_path = str(video_path).replace(".mp4", ".wav")
-                wav_path = str(video_path).replace(".mp4", "_speak.wav")
+                wav_path = str(video_path).replace(".mp4", ".wav")
+                # wav_path = str(video_path).replace(".mp4", "_speak.wav")
                 if os.path.exists(wav_path):
                     audio, original_sr = torchaudio.load(str(wav_path))
                     logger.info(f"extracted audio from {wav_path}")
@@ -228,14 +228,14 @@ def save_preprocessed_data_hdf5(
                 # Use slicing for efficiency (works for both torch and zarr)
                 start_idx = frame_to_latent_idx[(video_path, 0)]
                 end_idx = frame_to_latent_idx[(video_path, frame_count - 1)] + 1
-                
+
                 # Verify contiguity (frames should be consecutive)
                 expected_size = end_idx - start_idx
                 if expected_size != frame_count:
                     raise ValueError(f"Frame indices not contiguous for {video_path}: expected {frame_count} frames, got range of {expected_size}")
-                
+
                 video_rs = r_s_all[start_idx:end_idx]
-                
+
                 # Convert to torch tensor if it's a numpy array (from zarr)
                 if isinstance(video_rs, np.ndarray):
                     video_rs = torch.from_numpy(video_rs)
@@ -298,7 +298,7 @@ def save_preprocessed_data_hdf5(
                     'video_id': video_id,
                     'audio_path': str(video_path)
                 })
-            
+
             # Flush to disk after each video (ensures data is saved)
             f.flush()
             existing_videos.add(video_id)
