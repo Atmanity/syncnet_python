@@ -83,10 +83,10 @@ class RAVDESSDataset(BaseDataset):
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
         ###
-        neutral_pose_path = Path(root_dir) / "neutral_pose" / "RAVDESS" / "v1" / f'latents_{lia_version}.pth'
-        if os.path.isfile(neutral_pose_path):
-            self.neutral_pose = torch.load(neutral_pose_path)
-            logger.info(f"Loaded neutral pose for RAVDESS")
+        # neutral_pose_path = Path(root_dir) / "neutral_pose" / "RAVDESS" / "v1" / f'latents_{lia_version}.pth'
+        # if os.path.isfile(neutral_pose_path):
+        #     self.neutral_pose = torch.load(neutral_pose_path)
+        #     logger.info(f"Loaded neutral pose for RAVDESS")
         ###
 
     def get_actor_id_from_sample_id(self, sample_id):
@@ -229,8 +229,8 @@ class RAVDESSDataset(BaseDataset):
                 'start_frame_idx': start_frame_idx,
             },
         }
-        if hasattr(self, "neutral_pose"):
-            item['r_s_refvid_0'] = self.neutral_pose[actor_id]
+        # if hasattr(self, "neutral_pose"):
+        #     item['r_s_refvid_0'] = self.neutral_pose[actor_id]
         if self.use_speaking_scores:
             item['speak_scores'] = torch.ones_like(r_s[:, :1])
         return item

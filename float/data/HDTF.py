@@ -86,6 +86,16 @@ class HDTFDataset(BaseDataset):
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
 
+    def chunk_path_to_ref_video_path(self, chunk_path):
+        # chunk_path: WRA_EricCantor_000/chunk_000
+        # filename: WRA_EricCantor_000.mp4
+        # chunk_id: chunk_000
+
+        sample_id = chunk_path.split('/')[0]
+        chunk_idx = int(chunk_path.split('/')[1].split('_')[1])
+        start_frame_idx = chunk_idx * 60
+        return sample_id, start_frame_idx
+
     def __len__(self):
         return len(self.subdirs)
 
@@ -194,6 +204,7 @@ class HDTFDataset(BaseDataset):
 
         assert audio.shape[0] == int(self.set_audio_length), f"actor_id: {actor_id}, chunk_name: {chunk_name}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
+        ref_video_path, start_frame_idx = self.chunk_path_to_ref_video_path(chunk_path)
         item = {
             'r_s': r_s, # [T, 512]
             'audio': audio, # [T*sr/25]
@@ -201,6 +212,8 @@ class HDTFDataset(BaseDataset):
             'is_speaking': True,
             'metadata': {
                 'num_frame': r_s.shape[0],
+                'ref_video_path': ref_video_path,
+                'start_frame_idx': start_frame_idx,
             }
         }
         if self.use_speaking_scores:
