@@ -58,6 +58,7 @@ def build_dataset(
     dataset_names,
     transform,
     window_size=60,
+    curr_window_size=50,
     split='train',
     audio_transform=None,
     audio_sample_rate=16000,
@@ -81,6 +82,7 @@ def build_dataset(
         dataset_names (str or list): Dataset name(s) to use
         transform (callable): Transform to apply to video frames
         window_size (int): Number of frames to sample in each window
+        curr_window_size (int): Number of frames to sample in the current window
         split (str): 'train' or 'val' to specify which split to use
         audio_transform (callable): Transform to apply to audio
         audio_sample_rate (int): Sample rate for audio
@@ -137,6 +139,7 @@ def build_dataset(
         'root_dir': root_dir,
         'transform': transform,
         'window_size': window_size,
+        'curr_window_size': curr_window_size,
         'split': split,
         'audio_transform': audio_transform,
         'audio_sample_rate': audio_sample_rate,

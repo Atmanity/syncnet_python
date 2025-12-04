@@ -32,6 +32,8 @@ def setup_logging(checkpoint_dir):
 
 def setup_datasets_and_dataloaders(opt, transform):
     """Setup training and validation datasets and dataloaders."""
+
+    curr_window_size = int(opt.wav2vec_sec * opt.fps)
     window_size = int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames)
     logger.info(f"window_size: {window_size}")
 
@@ -41,6 +43,7 @@ def setup_datasets_and_dataloaders(opt, transform):
         dataset_names=opt.datasets,
         transform=transform,
         window_size=window_size,
+        curr_window_size=curr_window_size,
         split='train',
         audio_transform=None,
         audio_sample_rate=16000,
@@ -69,6 +72,7 @@ def setup_datasets_and_dataloaders(opt, transform):
         dataset_names=opt.datasets,
         transform=transform,
         window_size=window_size,
+        curr_window_size=curr_window_size,
         split='val',
         audio_transform=None,
         audio_sample_rate=16000,
