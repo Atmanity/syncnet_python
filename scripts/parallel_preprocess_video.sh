@@ -19,6 +19,12 @@
 # Example: bash ./scripts/parallel_preprocess_video.sh 2,3 SeamlessV2 listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/SeamlessV2_listening.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 2,3 RealTalk listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/RealTalk_listening.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 0,1,2,3 Seamless_v3 listening 32 /mnt/667A81BA54BECACE/models/LIA/lia_v4.pth LIA_v4 video_list/Seamless_v3_listening.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 2,3 Interview_v2 listening 32 data/checkpoints/lia_v4.pth LIA_v4 video_list/Interview_v2_listening.txt
+### motion transfer
+# Example: bash ./scripts/parallel_preprocess_video.sh 0,1,2,3 Seamless_v3 listening 32 checkpoints/lia-x.pt LIA_X video_list/Seamless_v3_listening.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 0,1,2,3 phil_hellmuth listening 32 checkpoints/lia-x.pt LIA_X video_list/PhilHellmuth_listening_video_paths.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 0,1,2,3 all_no_smile listening 32 checkpoints/lia-x.pt LIA_X video_list/AllNoSmile_listening_video_paths.txt
+# Example: bash ./scripts/parallel_preprocess_video.sh 0,1,2,3 SeamlessV3SmallToSamAltman listening 32 checkpoints/float.pth highres video_list/SeamlessV3SmallToSamAltman_listening.txt
 
 
 # Default values
@@ -67,6 +73,14 @@ pascal_to_folder_name() {
 #     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/JamieHess/cropped_highres"
 # elif [ "$DATASET_NAME" == "JessicaWeiss" ]; then
 #     DATASET_ROOT_DIR="/mnt/disk/video_data/influencers/JessicaWeiss/cropped_highres"
+# elif [ "$DATASET_NAME" == "phil_hellmuth" ]; then
+#     DATASET_ROOT_DIR="/mnt/ext-hdd/video_data/clean_influencer_data/phil_interview_2_clean"
+# elif [ "$DATASET_NAME" == "all_no_smile" ]; then
+#     DATASET_ROOT_DIR="/mnt/ext-hdd/video_data/clean_influencer_data"
+# elif [ "$DATASET_NAME" == "SeamlessV3SmallToSamAltman" ]; then
+#     DATASET_ROOT_DIR="/home/ysuh/code/float/data/motion_transfer/SeamlessV3SmallListening/v1/SamAltman/"
+# elif [ "$DATASET_NAME" == "Interview_v2" ]; then
+#     DATASET_ROOT_DIR="/mnt/ext-hdd/video_data/preprocessed_data/"
 # else
 #     echo "Dataset $DATASET_NAME not available in A1"
 # fi
@@ -83,6 +97,10 @@ pascal_to_folder_name() {
 #     DATASET_ROOT_DIR="/data/Seamless/v3/"
 # elif [ "$DATASET_NAME" == "Seamless_v3_talking" ]; then
 #     DATASET_ROOT_DIR="/data/Seamless/v3_talking/"
+# elif [ "$DATASET_NAME" == "phil_hellmuth" ]; then
+#     DATASET_ROOT_DIR="/data/clean_influencer_data/phil_interview_2_clean/"
+# elif [ "$DATASET_NAME" == "all_no_smile" ]; then
+#     DATASET_ROOT_DIR="/data/clean_influencer_data"
 # else
 #     echo "Dataset $DATASET_NAME not available in A2"
 # fi
