@@ -26,6 +26,7 @@
 # Example: bash ./scripts/parallel_preprocess_video.sh 0,1,2,3 all_no_smile listening 32 checkpoints/lia-x.pt LIA_X video_list/AllNoSmile_listening_video_paths.txt
 # Example: bash ./scripts/parallel_preprocess_video.sh 0,1,2,3 SeamlessV3SmallToSamAltman listening 32 checkpoints/float.pth highres video_list/SeamlessV3SmallToSamAltman_listening.txt
 
+# Example: bash ./scripts/parallel_preprocess_video.sh 0,1 Interview_v3 talking 32 checkpoints/float.pth highres video_list/Interview_v3_talking.txt
 
 # Default values
 GPU_LIST=${1:-"0,1,2,3"}
@@ -81,6 +82,8 @@ pascal_to_folder_name() {
 #     DATASET_ROOT_DIR="/home/ysuh/code/float/data/motion_transfer/SeamlessV3SmallListening/v1/SamAltman/"
 # elif [ "$DATASET_NAME" == "Interview_v2" ]; then
 #     DATASET_ROOT_DIR="/mnt/ext-hdd/video_data/preprocessed_data/"
+# elif [ "$DATASET_NAME" == "Interview_v3" ]; then
+#     DATASET_ROOT_DIR="/mnt/ext-hdd/video_data/preprocessed_data/"
 # else
 #     echo "Dataset $DATASET_NAME not available in A1"
 # fi
@@ -124,7 +127,7 @@ fi
 mkdir -p "./data/latents_${LIA_VERSION}"
 mkdir -p "./data/hdf5_${LIA_VERSION}"
 
-LATENTS_PATH="./data/latents_${LIA_VERSION}/${DATASET_NAME}_latents.pth"
+LATENTS_PATH="./data/latents_${LIA_VERSION}/${DATASET_NAME}_${MODE}_latents.pth"
 H5_PATH="./data/hdf5_${LIA_VERSION}/${DATASET_NAME}_${MODE}_preprocessed.h5"
 
 # Parse GPU list into array
