@@ -56,6 +56,15 @@ if __name__ == "__main__":
 # Max number of frames per clip above 4.0 seconds: 12480
 # Average number of frames per clip above 4.0 seconds: 3457.30
 # Median number of frames per clip above 4.0 seconds: 2460
+#
+# Ratio of #clips above 10.0 seconds: 415 / 423 = 0.98
+# Ratio of duration above 10.0 seconds: 16.23 hours / 16.25 hours = 1.00
+# Number of clips above 10.0 seconds: 415
+# Total duration of clips above 10.0 seconds: 16.23 hours
+# Min number of frames per clip above 10.0 seconds: 300
+# Max number of frames per clip above 10.0 seconds: 12480
+# Average number of frames per clip above 10.0 seconds: 3519.33
+# Median number of frames per clip above 10.0 seconds: 2460
 
 ### RAVDESS
 # Ratio of #clips above 4.0 seconds: 324 / 2452 = 0.13
@@ -76,3 +85,21 @@ if __name__ == "__main__":
 # Max number of frames per clip above 4.0 seconds: 480
 # Average number of frames per clip above 4.0 seconds: 230.45
 # Median number of frames per clip above 4.0 seconds: 180.0
+# 
+# Ratio of #clips above 5.0 seconds: 15842 / 76800 = 0.21
+# Ratio of duration above 5.0 seconds: 52.44 hours / 99.53 hours = 0.53
+# Number of clips above 5.0 seconds: 15842
+# Total duration of clips above 5.0 seconds: 52.44 hours
+# Min number of frames per clip above 5.0 seconds: 180
+# Max number of frames per clip above 5.0 seconds: 480
+# Average number of frames per clip above 5.0 seconds: 297.90
+# Median number of frames per clip above 5.0 seconds: 300.0
+#
+# Ratio of #clips above 6.0 seconds: 15842 / 76800 = 0.21
+# Ratio of duration above 6.0 seconds: 52.44 hours / 99.53 hours = 0.53
+# Number of clips above 6.0 seconds: 15842
+# Total duration of clips above 6.0 seconds: 52.44 hours
+# Min number of frames per clip above 6.0 seconds: 180
+# Max number of frames per clip above 6.0 seconds: 480
+# Average number of frames per clip above 6.0 seconds: 297.90
+# Median number of frames per clip above 6.0 seconds: 300.0
