@@ -296,11 +296,15 @@ class FLOAT(BaseModel):
             sample = []
             T_prev = 0
         print(f"T: {T}. T_prev: {T_prev}. self.num_frames_for_clip: {self.num_frames_for_clip}")
-
+                
+        # FMT timing measurement
+        start_event = torch.cuda.Event(enable_timing=True)
+        end_event = torch.cuda.Event(enable_timing=True)
         # sampleing chunk by chunk
         for t in range(0, int(math.ceil(T / self.num_frames_for_clip))):
             torch.cuda.synchronize()
             start_time = time_.time()
+            start_event.record()
             if self.opt.fix_noise_seed:
                 seed = self.opt.seed if seed is None else seed
                 g = torch.Generator(self.opt.rank)
@@ -326,6 +330,7 @@ class FLOAT(BaseModel):
                 wa_t = F.pad(wa_t, (0, 0, 0, self.num_frames_for_clip - wa_t.shape[1]), mode='replicate')
 
             def sample_chunk(tt, zt):
+                
                 out = self.fmt.forward_with_cfv(
                         t             = tt.unsqueeze(0),
                         x             = zt,
@@ -340,7 +345,6 @@ class FLOAT(BaseModel):
                         s_cfg_scale = s_cfg_scale,
                         alpha_dict = alpha_dict
                         )
-
                 out_current = out[:, self.num_prev_frames:]
                 return out_current
 
@@ -348,8 +352,12 @@ class FLOAT(BaseModel):
             trajectory_t = odeint(sample_chunk, x0, time, **self.odeint_kwargs)
             sample_t = trajectory_t[-1]
             sample.append(sample_t / self.opt.r_s_scale) # Scale the motion latent back to the original scale
+            
+            end_event.record()
             torch.cuda.synchronize()
-            print(f"{t}-th chunk inference took: {time_.time() - start_time} sec")
+            elapsed_ms = start_event.elapsed_time(end_event)
+            total_time = time_.time() - start_time
+            print(f"{t}-th chunk [FMT] {elapsed_ms:.2f} ms (total: {total_time:.3f}s)", flush=True)
         sample = torch.cat(sample, dim=1)[:, :T + T_prev]
         return sample
 
