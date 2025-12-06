@@ -290,10 +290,10 @@ class FLOAT(BaseModel):
             prev_a = data['prev_a'].to(self.opt.rank)
             T_prev = int(prev_a.shape[-1] * self.opt.fps / self.opt.sampling_rate)
             prev_wa = self.audio_encoder.inference(prev_a.to(self.opt.rank), seq_len=T_prev)
-            sample = [prev_r_s] # Keep the original scale of the motion latent
+            sample = prev_r_s # Keep the original scale of the motion latent
             prev_r_s = prev_r_s * self.opt.r_s_scale
         else:
-            sample = []
+            sample = torch.zeros(B, 0, self.opt.dim_w, device = self.opt.rank)
             T_prev = 0
         print(f"T: {T}. T_prev: {T_prev}. self.num_frames_for_clip: {self.num_frames_for_clip}")
                 
@@ -321,8 +321,13 @@ class FLOAT(BaseModel):
                     prev_x_t = torch.zeros(B, self.num_prev_frames, self.opt.dim_w).to(self.opt.rank)
                     prev_wa_t = torch.zeros(B, self.num_prev_frames, self.opt.dim_a).to(self.opt.rank)
             else:
-                prev_x_t = sample_t[:, -self.num_prev_frames:]
-                prev_wa_t = wa_t[:, -self.num_prev_frames:]
+                prev_x_t = sample[:, -self.num_prev_frames:]
+                prev_wa_t = wa[:, t * self.num_frames_for_clip - self.num_prev_frames : t * self.num_frames_for_clip]
+                if prev_x_t.shape[1] != self.num_prev_frames:
+                    prev_x_t = F.pad(prev_x_t, (0, 0, self.num_prev_frames - prev_x_t.shape[1], 0), mode='constant', value=0)
+                if prev_wa_t.shape[1] != self.num_prev_frames:
+                    prev_wa_t = F.pad(prev_wa_t, (0, 0, self.num_prev_frames - prev_wa_t.shape[1], 0), mode='constant', value=0)
+            logger.info(f"{t}-th chunk, prev_x_t: {prev_x_t.shape}, prev_wa_t: {prev_wa_t.shape}, x0: {x0.shape}")
 
             wa_t = wa[:, t * self.num_frames_for_clip: (t+1)*self.num_frames_for_clip]
 
@@ -351,14 +356,15 @@ class FLOAT(BaseModel):
             # solve ODE
             trajectory_t = odeint(sample_chunk, x0, time, **self.odeint_kwargs)
             sample_t = trajectory_t[-1]
-            sample.append(sample_t / self.opt.r_s_scale) # Scale the motion latent back to the original scale
+            sample = torch.cat([sample, sample_t / self.opt.r_s_scale], dim=1) # Scale the motion latent back to the original scale
+            logger.info(f"{t}-th chunk, sample_t: {sample_t.shape}, sample: {sample.shape}")
             
             end_event.record()
             torch.cuda.synchronize()
             elapsed_ms = start_event.elapsed_time(end_event)
             total_time = time_.time() - start_time
             print(f"{t}-th chunk [FMT] {elapsed_ms:.2f} ms (total: {total_time:.3f}s)", flush=True)
-        sample = torch.cat(sample, dim=1)[:, :T + T_prev]
+        sample =sample[:, :T + T_prev]
         return sample
 
     @torch.no_grad()
