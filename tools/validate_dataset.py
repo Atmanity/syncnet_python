@@ -126,6 +126,7 @@ def main(args):
         dataset_names=args.dataset,
         transform=transform,
         window_size=args.window_size,
+        curr_window_size=args.curr_window_size,
         split=args.split,
         lia_version=args.lia_version,
     )
@@ -250,23 +251,24 @@ def main(args):
         # Sort by start_frame_idx for temporal order
         samples_with_metadata.sort(key=lambda x: x[1])
 
-        # Verify chunks are consecutive
-        has_gap = False
-        for i in range(len(samples_with_metadata) - 1):
-            curr_idx, curr_start, curr_sample = samples_with_metadata[i]
-            next_idx, next_start, next_sample = samples_with_metadata[i + 1]
-            curr_end = curr_start + curr_sample['r_s'].shape[0]
+        if args.selection_method == "all":
+            # Verify chunks are consecutive
+            has_gap = False
+            for i in range(len(samples_with_metadata) - 1):
+                curr_idx, curr_start, curr_sample = samples_with_metadata[i]
+                next_idx, next_start, next_sample = samples_with_metadata[i + 1]
+                curr_end = curr_start + curr_sample['r_s'].shape[0]
 
-            if curr_end != next_start:
-                print(f"  ⚠️  WARNING: Gap detected between chunks!")
-                print(f"      Chunk {curr_idx}: frames {curr_start}-{curr_end}")
-                print(f"      Chunk {next_idx}: frames {next_start}-{next_start + next_sample['r_s'].shape[0]}")
-                print(f"      Gap size: {next_start - curr_end} frames")
-                has_gap = True
+                if curr_end != next_start:
+                    print(f"  ⚠️  WARNING: Gap detected between chunks!")
+                    print(f"      Chunk {curr_idx}: frames {curr_start}-{curr_end}")
+                    print(f"      Chunk {next_idx}: frames {next_start}-{next_start + next_sample['r_s'].shape[0]}")
+                    print(f"      Gap size: {next_start - curr_end} frames")
+                    has_gap = True
 
-        if has_gap:
-            print(f"  ⏭️  Skipping group {group_idx} due to non-consecutive chunks")
-            continue
+            if has_gap:
+                print(f"  ⏭️  Skipping group {group_idx} due to non-consecutive chunks")
+                continue
 
         all_frames = []
         all_audio = []
@@ -326,31 +328,35 @@ def main(args):
 
             # Concatenate all batches and frames from this sample and move to CPU immediately
             vid_tensor_sample = torch.cat(img_recon, dim=0).detach().clamp(-1, 1).cpu()
-            all_frames.append(vid_tensor_sample)
-            all_audio.append(audio)
+            if args.selection_method == "all":
+                all_frames.append(vid_tensor_sample)
+                all_audio.append(audio)
+            else:
+                save_queue.put((vid_tensor_sample, audio, save_video_path_now.replace('.mp4', f'_{idx:05d}.mp4'), opt.fps, opt.sampling_rate))
 
             # Clean up GPU memory
             del img_recon
 
-        # Concatenate all frames from all samples in this group
-        vid_tensor = torch.cat(all_frames, dim=0)
+        if args.selection_method == "all":
+            # Concatenate all frames from all samples in this group
+            vid_tensor = torch.cat(all_frames, dim=0)
 
-        # Check audio dimension and concatenate appropriately
-        if all_audio[0].dim() == 1:
-            # 1D audio: (time,)
-            audio_combined = torch.cat(all_audio, dim=0)
-        else:
-            # 2D audio: (channels, time) or (batch, time)
-            audio_combined = torch.cat(all_audio, dim=1)
+            # Check audio dimension and concatenate appropriately
+            if all_audio[0].dim() == 1:
+                # 1D audio: (time,)
+                audio_combined = torch.cat(all_audio, dim=0)
+            else:
+                # 2D audio: (channels, time) or (batch, time)
+                audio_combined = torch.cat(all_audio, dim=1)
 
-        print(f"  Combined video shape: {vid_tensor.shape}, audio shape: {audio_combined.shape}")
+            print(f"  Combined video shape: {vid_tensor.shape}, audio shape: {audio_combined.shape}")
 
-        # Enqueue for background saving (tensors already on CPU)
-        save_queue.put((vid_tensor, audio_combined, save_video_path_now, opt.fps, opt.sampling_rate))
-        print(f"📤 Enqueued {save_video_path_now} for saving (GPU can continue...)")
+            # Enqueue for background saving (tensors already on CPU)
+            save_queue.put((vid_tensor, audio_combined, save_video_path_now, opt.fps, opt.sampling_rate))
+            print(f"📤 Enqueued {save_video_path_now} for saving (GPU can continue...)")
 
-        # Clean up
-        del vid_tensor, audio_combined, all_frames, all_audio
+            # Clean up
+            del vid_tensor, audio_combined, all_frames, all_audio
         torch.cuda.empty_cache()
 
         # If ref_video_dir is provided, copy the reference video to the output directory
@@ -396,7 +402,7 @@ if __name__ == "__main__":
                                'PsychologyIsListening', 'PsychologyIsTalking',
                                'AmplifyMeHubListening', 'AmplifyMeHubTalking',
                                'TheWellnessTheoryListening', 'TheWellnessTheoryTalking',
-                               'InterviewV1Talking', 'InterviewV1Listening',
+                               'InterviewV1Talking', 'InterviewV3Talking', 'InterviewV1Listening',
                                'SeamlessV1Listening', 'SeamlessV2Listening', 
                                'SeamlessV1Talking', 'SeamlessV3Talking',
                                'SeamlessV3Listening', 'SeamlessV3TinyListening', 'SeamlessV3SmallListening',
@@ -411,7 +417,7 @@ if __name__ == "__main__":
                             'TheSkinDeepTalking, PsychologyIsListening, PsychologyIsTalking, '
                             'AmplifyMeHubListening, AmplifyMeHubTalking, '
                             'TheWellnessTheoryListening, TheWellnessTheoryTalking, '
-                            'InterviewV1Talking, InterviewV1Listening, '
+                            'InterviewV1Talking, InterviewV3Talking, InterviewV1Listening, '
                             'SeamlessV1Listening, SeamlessV2Listening, '
                             'SeamlessV1Talking, SeamlessV3Talking, '
                             'SeamlessV3Listening, SeamlessV3TinyListening, SeamlessV3SmallListening, '
@@ -428,6 +434,8 @@ if __name__ == "__main__":
                        help='Output video path (default: ./dataset_validation/)')
     parser.add_argument('--window_size', type=int, default=60,
                        help='Number of frames in each sample (default: 60)')
+    parser.add_argument('--curr_window_size', type=int, default=50,
+                       help='Number of frames in the current window (default: 50)')
     parser.add_argument('--split', type=str, choices=['train', 'val'], default='train',
                        help='Dataset split to use (default: train)')
     parser.add_argument('--root_dir', type=str, default='./data',

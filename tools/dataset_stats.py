@@ -85,7 +85,7 @@ if __name__ == "__main__":
 # Max number of frames per clip above 4.0 seconds: 480
 # Average number of frames per clip above 4.0 seconds: 230.45
 # Median number of frames per clip above 4.0 seconds: 180.0
-# 
+#
 # Ratio of #clips above 5.0 seconds: 15842 / 76800 = 0.21
 # Ratio of duration above 5.0 seconds: 52.44 hours / 99.53 hours = 0.53
 # Number of clips above 5.0 seconds: 15842
@@ -103,3 +103,13 @@ if __name__ == "__main__":
 # Max number of frames per clip above 6.0 seconds: 480
 # Average number of frames per clip above 6.0 seconds: 297.90
 # Median number of frames per clip above 6.0 seconds: 300.0
+
+### Interview v3 talking
+# Ratio of #clips above 5.0 seconds: 10429 / 18304 = 0.57
+# Ratio of duration above 5.0 seconds: 25.96 hours / 33.74 hours = 0.77
+# Number of clips above 5.0 seconds: 10429
+# Total duration of clips above 5.0 seconds: 25.96 hours
+# Min number of frames per clip above 5.0 seconds: 180
+# Max number of frames per clip above 5.0 seconds: 240
+# Average number of frames per clip above 5.0 seconds: 224.00
+# Median number of frames per clip above 5.0 seconds: 240

@@ -21,6 +21,7 @@ class VideoDataset(BaseDataset):
         root_dir,
         window_size=60,
         curr_window_size=50,
+        hdf5_window_size=60,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -43,6 +44,8 @@ class VideoDataset(BaseDataset):
         Args:
             root_dir (str): Root directory of the dataset
             window_size (int): Number of frames to sample in each window
+            curr_window_size (int): Number of frames in the current window
+            hdf5_window_size (int): Number of frames per chunk in the HDF5 file (default: 60)
             transform (callable, optional): Optional transform to be applied on video frames
             audio_transform (callable, optional): Optional transform to be applied on audio
             audio_sample_rate (int): Sample rate for audio
@@ -65,6 +68,7 @@ class VideoDataset(BaseDataset):
             root_dir,
             window_size,
             curr_window_size,
+            hdf5_window_size,
             transform,
             audio_transform,
             audio_sample_rate,
@@ -110,22 +114,31 @@ class VideoDataset(BaseDataset):
             # Parse chunk_path like "video_id_000/chunk_000"
             for video_id in f['r_s'].keys():
                 if f"{video_id}" not in self.video_ids:
-                    # logger.debug(f"video_id: {video_id} not in self.video_ids")
+                    logger.debug(f"video_id: {video_id} not in self.video_ids")
                     continue
-                for chunk_id in f['r_s'][video_id].keys():
+                chunks = sorted(list(f['r_s'][video_id].keys()))
+                num_curr_chunks = len(chunks)
+                if num_curr_chunks < self.min_num_chunks:
+                    # logger.debug(f"video_id: {video_id} has less than {self.min_num_chunks} chunks, skipping")
+                    continue
+                for i, chunk_id in enumerate(chunks):
+                    # Requires at least min_num_chunks chunks
+                    # index of the last chunk to include >= num_curr_chunks
+                    if i + self.min_num_chunks - 1 >= num_curr_chunks:
+                        # logger.debug(f"video_id: {video_id} has more than {self.min_num_chunks} chunks, skipping")
+                        continue
                     chunk_path = f"{video_id}/{chunk_id}"
                     if f'scores/{chunk_path}' in f:
-                        if f[f'scores/{chunk_path}'][:].shape[0] != 60:
+                        if f[f'scores/{chunk_path}'][:].shape[0] != self.hdf5_window_size:
                             print(f"Warning: Scores too short for {chunk_path} (expected 60, got {f[f'scores/{chunk_path}'][:].shape[0]})")
                             continue
                     all_subdirs.append(chunk_path)
                 all_videos.append(f"{video_id}")
 
                 # Count chunks per batch/video pair
-                video_key = f"{video_id}"
-                if video_key not in video_chunk_num:
-                    video_chunk_num[video_key] = 0
-                video_chunk_num[video_key] += 1
+                if video_id not in video_chunk_num:
+                    video_chunk_num[video_id] = 0
+                video_chunk_num[video_id] += 1
 
         all_videos = sorted(list(set(all_videos))) # List of video_ids
         self.video_chunk_num = video_chunk_num
@@ -162,55 +175,69 @@ class VideoDataset(BaseDataset):
         video_id = chunk_path.split('/')[0]
         chunk_id = int(chunk_path.split('/')[-1].split('_')[1])
 
-        if chunk_id + 1 >= self.video_chunk_num[f"{video_id}"] - 1:
-            # Use single chunk
+        if chunk_id + self.min_num_chunks - 1 >= self.video_chunk_num[f"{video_id}"] - 1:
+            # When the index of the last chunk to include >= index of the last possible chunk
             with h5py.File(self.hdf5_path, 'r') as f:
-                audio = f[f'audio/{chunk_path}'][:]
-                audio = torch.from_numpy(audio).float().squeeze(0)
-                r_s = f[f'r_s/{chunk_path}'][:]
-                r_s = torch.from_numpy(r_s).float()
+                audio = []
+                r_s = []
+                for idx_chunk in range(self.min_num_chunks):
+                    chunk_path = f"{video_id}/chunk_{chunk_id + idx_chunk:03d}"
+                    if idx_chunk == 0:
+                        start_chunk_path = chunk_path
+                    audio_now = f[f'audio/{chunk_path}'][:]
+                    audio_now = torch.from_numpy(audio_now).float().squeeze(0)
+                    r_s_now = f[f'r_s/{chunk_path}'][:]
+                    r_s_now = torch.from_numpy(r_s_now).float()
+                    audio.append(audio_now)
+                    r_s.append(r_s_now)
+
+                audio = torch.cat(audio, dim=0)
+                r_s = torch.cat(r_s, dim=0)
+                audio = audio[:self.window_size * self.audio_sample_rate // self.fps]
+                r_s = r_s[:self.window_size, :]
+                # logger.info(f"From start. audio.shape: {audio.shape}, r_s.shape: {r_s.shape}")
                 #
                 if f'scores/{chunk_path}' in f:
                     speak_scores = f[f'scores/{chunk_path}'][:]
                     speak_scores = torch.from_numpy(speak_scores).float()
         else:
-            # Use two consecutive chunks
-            next_chunk_path = f"{video_id}/chunk_{chunk_id + 1:03d}"
+            # When the index of the last chunk to include < index of the last possible chunk
             with h5py.File(self.hdf5_path, 'r') as f:
-                # 1st chunk
-                audio1 = f[f'audio/{chunk_path}'][:]
-                audio1 = torch.from_numpy(audio1).float().squeeze(0)
-                r_s1 = f[f'r_s/{chunk_path}'][:]
-                r_s1 = torch.from_numpy(r_s1).float()
-                if f'scores/{chunk_path}' in f:
-                    speak_scores1 = f[f'scores/{chunk_path}'][:]
-                    speak_scores1 = torch.from_numpy(speak_scores1).float()
+                audio = []
+                r_s = []
+                speak_scores = []
+                # Add the next chunk to allow the random start frame within the first chunk
+                for idx_chunk in range(self.min_num_chunks + 1):
+                    chunk_path = f"{video_id}/chunk_{chunk_id + idx_chunk:03d}"
+                    if idx_chunk == 0:
+                        start_chunk_path = chunk_path
+                    audio_now = f[f'audio/{chunk_path}'][:]
+                    audio_now = torch.from_numpy(audio_now).float().squeeze(0)
+                    r_s_now = f[f'r_s/{chunk_path}'][:]
+                    r_s_now = torch.from_numpy(r_s_now).float()
+                    audio.append(audio_now)
+                    r_s.append(r_s_now)
+                    if f'scores/{chunk_path}' in f:
+                        speak_scores_now = f[f'scores/{chunk_path}'][:]
+                        speak_scores_now = torch.from_numpy(speak_scores_now).float()
+                        speak_scores.append(speak_scores_now)
 
-                # 2nd chunk
-                audio2 = f[f'audio/{next_chunk_path}'][:]
-                audio2 = torch.from_numpy(audio2).float().squeeze(0)
-                r_s2 = f[f'r_s/{next_chunk_path}'][:]
-                r_s2 = torch.from_numpy(r_s2).float()
-                if f'scores/{next_chunk_path}' in f:
-                    speak_scores2 = f[f'scores/{next_chunk_path}'][:]
-                    speak_scores2 = torch.from_numpy(speak_scores2).float()
-
-                # concat
-                audio = torch.cat([audio1, audio2], dim=0)
-                r_s = torch.cat([r_s1, r_s2], dim=0)
-                if f'scores/{chunk_path}' in f and f'scores/{next_chunk_path}' in f:
-                    speak_scores = torch.cat([speak_scores1, speak_scores2], dim=0)
+                audio = torch.cat(audio, dim=0)
+                r_s = torch.cat(r_s, dim=0)
+                if f'scores/{chunk_path}':
+                    speak_scores = torch.cat(speak_scores, dim=0)
 
                 # sample window
                 start_frame = random.randint(0, r_s.shape[0] - self.window_size)
                 end_frame = start_frame + self.window_size
                 r_s = r_s[start_frame:end_frame, :] # [T, 512]
-                if f'scores/{chunk_path}' in f and f'scores/{next_chunk_path}' in f:
+                if f'scores/{chunk_path}':
                     speak_scores = speak_scores[start_frame:end_frame]
 
                 audio_start = start_frame * self.audio_sample_rate // self.fps
                 audio_end = audio_start + self.window_size * self.audio_sample_rate // self.fps
                 audio = audio[audio_start:audio_end]
+                # logger.info(f"From middle. audio.shape: {audio.shape}, r_s.shape: {r_s.shape}")
 
         # compute alpha
         alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
@@ -229,7 +256,7 @@ class VideoDataset(BaseDataset):
 
         assert audio.shape[0] == int(self.set_audio_length), f"video_id: {video_id}, chunk_name: {chunk_path}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
-        ref_video_path, start_frame_idx = self.chunk_path_to_ref_video_path(chunk_path)
+        ref_video_path, start_frame_idx = self.chunk_path_to_ref_video_path(start_chunk_path)
         item = {
             'r_s': r_s, # [T, 512]
             'alpha_dict': alpha_dict,
@@ -460,6 +487,27 @@ class InterviewV1TalkingDataset(VideoDataset):
         item['is_speaking'] = True
         if self.use_speaking_scores and item['speak_scores'] is None:
             logger.info(f"speak_scores is None for InterviewV1TalkingDataset {index}!!!!")
+            item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
+        return item
+
+class InterviewV3TalkingDataset(VideoDataset):
+    def __init__(self, *args, **kwargs):
+        root_dir = kwargs.get("root_dir")
+        self.hdf5_path = Path(root_dir) / f'hdf5_{kwargs.get("lia_version")}' / 'Interview_v3_talking_preprocessed.h5'
+        with h5py.File(self.hdf5_path, 'r') as f:
+            self.video_ids = list(f['r_s'].keys())
+        ### Filter out videos with low visual quality
+        selected_video_ids = set(pd.read_csv(Path(root_dir) / 'csvs_iqa50' / 'Interview_v3_talking_visual_quality.csv')['video_id'].tolist())
+        self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
+        logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
+        logger.info(f"InterviewV3TalkingDataset: {len(self.video_ids)} videos")
+        super().__init__(*args, **kwargs)
+
+    def __getitem__(self, index):
+        item = super().__getitem__(index)
+        item['is_speaking'] = True
+        if self.use_speaking_scores and item['speak_scores'] is None:
+            logger.info(f"speak_scores is None for InterviewV3TalkingDataset {index}!!!!")
             item['speak_scores'] = torch.ones_like(item['r_s'][:, :1])
         return item
 

@@ -18,6 +18,7 @@ class RAVDESSDataset(BaseDataset):
         root_dir,
         window_size=60,
         curr_window_size=50,
+        hdf5_window_size=60,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -40,6 +41,8 @@ class RAVDESSDataset(BaseDataset):
         Args:
             root_dir (str): Root directory of the dataset
             window_size (int): Number of frames to sample in each window
+            curr_window_size (int): Number of frames in the current window
+            hdf5_window_size (int): Number of frames per chunk in the HDF5 file (default: 60)
             transform (callable, optional): Optional transform to be applied on video frames
             audio_transform (callable, optional): Optional transform to be applied on audio
             audio_sample_rate (int): Sample rate for audio
@@ -63,6 +66,7 @@ class RAVDESSDataset(BaseDataset):
             root_dir,
             window_size,
             curr_window_size,
+            hdf5_window_size,
             transform,
             audio_transform,
             audio_sample_rate,
@@ -82,6 +86,7 @@ class RAVDESSDataset(BaseDataset):
             use_accel_std=use_accel_std,
         )
         self.set_audio_length = self.window_size * self.audio_sample_rate // self.fps  # 38400
+        assert self.hdf5_window_size == self.window_size, f"RAVDESS supports only hdf5_window_size == window_size == 60"
         ###
         # neutral_pose_path = Path(root_dir) / "neutral_pose" / "RAVDESS" / "v1" / f'latents_{lia_version}.pth'
         # if os.path.isfile(neutral_pose_path):

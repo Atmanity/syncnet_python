@@ -321,6 +321,14 @@ PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py TheWellnes
 --output dataset_validation_LIA_v3/TheWellnessTheoryListening
 ```
 
+Example for different sample durations:
+```bash
+PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py HDTF \
+--window_size 125 \
+--curr_window_size 75 \
+--output dataset_validation_highres/HDTF_5sec
+```
+
 Example for LIA-X:
 ```bash
 PYTHONPATH=./ CUDA_VISIBLE_DEVICES=1 python tools/validate_dataset.py RAVDESS \

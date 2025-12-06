@@ -10,6 +10,7 @@ class BaseDataset(Dataset):
         root_dir,
         window_size=60,
         curr_window_size=50,
+        hdf5_window_size=60,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -32,6 +33,7 @@ class BaseDataset(Dataset):
         Args:
             root_dir (str): Root directory of the dataset
             window_size (int): Number of frames to sample in each window
+            hdf5_window_size (int): Number of frames per chunk in the HDF5 file (default: 60)
             transform (callable, optional): Optional transform to be applied on video frames
             audio_transform (callable, optional): Optional transform to be applied on audio
             audio_sample_rate (int): Sample rate for audio
@@ -53,6 +55,7 @@ class BaseDataset(Dataset):
         self.root_dir = Path(root_dir)
         self.window_size = window_size
         self.curr_window_size = curr_window_size
+        self.hdf5_window_size = hdf5_window_size
         self.transform = transform
         self.audio_transform = audio_transform
         self.audio_sample_rate = audio_sample_rate
@@ -63,6 +66,8 @@ class BaseDataset(Dataset):
         self.use_speaking_scores = use_speaking_scores
         self.lia_version = lia_version
         self.lia_path = lia_path
+        self.min_num_chunks = (self.window_size - 1) // self.hdf5_window_size + 1
+        logger.info(f"In BaseDataset: min_num_chunks: {self.min_num_chunks}")
         # Load wav2vec preprocessor with error handling
         try:
             self.wav2vec_preprocessor = Wav2Vec2FeatureExtractor.from_pretrained(

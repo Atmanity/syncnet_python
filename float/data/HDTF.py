@@ -14,6 +14,7 @@ class HDTFDataset(BaseDataset):
         root_dir,
         window_size=60,
         curr_window_size=50,
+        hdf5_window_size=60,
         transform=None,
         audio_transform=None,
         audio_sample_rate=16000,
@@ -36,6 +37,8 @@ class HDTFDataset(BaseDataset):
         Args:
             root_dir (str): Root directory of the dataset
             window_size (int): Number of frames to sample in each window
+            curr_window_size (int): Number of frames in the current window
+            hdf5_window_size (int): Number of frames per chunk in the HDF5 file (default: 60)
             transform (callable, optional): Optional transform to be applied on video frames
             audio_transform (callable, optional): Optional transform to be applied on audio
             audio_sample_rate (int): Sample rate for audio
@@ -66,6 +69,7 @@ class HDTFDataset(BaseDataset):
             root_dir,
             window_size,
             curr_window_size,
+            hdf5_window_size,
             transform,
             audio_transform,
             audio_sample_rate,
@@ -122,11 +126,18 @@ class HDTFDataset(BaseDataset):
                 if actor_id not in self.video_ids:
                     continue
                 all_identities.append(actor_id)
-                chunks = f[f'r_s/{actor_id}'].keys()
-                identities_chunk_num[actor_id] = len(chunks)
+                chunks = sorted(list(f[f'r_s/{actor_id}'].keys()))
+                num_curr_chunks = len(chunks)
+                identities_chunk_num[actor_id] = num_curr_chunks
+                if num_curr_chunks < self.min_num_chunks:
+                    continue
                 for i, chunk in enumerate(chunks):
-                    if f[f'r_s/{actor_id}/{chunk}'][()].shape[0] != 60:
+                    # Requires at least min_num_chunks chunks
+                    # index of the last chunk to include >= num_curr_chunks
+                    if i + self.min_num_chunks - 1 >= num_curr_chunks:
                         continue
+                    if f[f'r_s/{actor_id}/{chunk}'][()].shape[0] != self.hdf5_window_size:
+                        raise ValueError(f"Chunk {chunk} has shape {f[f'r_s/{actor_id}/{chunk}'][()].shape[0]} != 60")
                     all_subdirs.append(f"{actor_id}/{chunk}")
         self.identities_chunk_num = identities_chunk_num
 
@@ -155,30 +166,45 @@ class HDTFDataset(BaseDataset):
         chunk_name = chunk_path.split('/')[1]
         chunk_id = int(chunk_name.split('_')[1])
 
-        if chunk_id + 1 >= self.identities_chunk_num[actor_id] - 1:
-            # chunk_id = 0
+        if chunk_id + self.min_num_chunks - 1 >= self.identities_chunk_num[actor_id] - 1:
+            # When the index of the last chunk to include >= index of the last possible chunk
             with h5py.File(self.hdf5_path, 'r') as f:
-                audio = f[f'audio/{chunk_path}'][:]
-                audio = torch.from_numpy(audio).float().squeeze(0)
-                r_s = f[f'r_s/{chunk_path}'][:]
-                r_s = torch.from_numpy(r_s).float()
+                audio = []
+                r_s = []
+                for idx_chunk in range(self.min_num_chunks):
+                    chunk_path = f"{actor_id}/chunk_{chunk_id + idx_chunk:03d}"
+                    if idx_chunk == 0:
+                        start_chunk_path = chunk_path
+                    audio_now = f[f'audio/{chunk_path}'][:]
+                    audio_now = torch.from_numpy(audio_now).float().squeeze(0)
+                    r_s_now = f[f'r_s/{chunk_path}'][:]
+                    r_s_now = torch.from_numpy(r_s_now).float()
+                    audio.append(audio_now)
+                    r_s.append(r_s_now)
+
+                audio = torch.cat(audio, dim=0)
+                r_s = torch.cat(r_s, dim=0)
+                audio = audio[:self.window_size * self.audio_sample_rate // self.fps]
+                r_s = r_s[:self.window_size, :]
         else:
-            next_chunk_path = f"{actor_id}/chunk_{chunk_id + 1:03d}"
+            # When the index of the last chunk to include < index of the last possible chunk
             with h5py.File(self.hdf5_path, 'r') as f:
-                # 1st chunk
-                audio1 = f[f'audio/{chunk_path}'][:]
-                audio1 = torch.from_numpy(audio1).float().squeeze(0)
-                r_s1 = f[f'r_s/{chunk_path}'][:]
-                r_s1 = torch.from_numpy(r_s1).float()
+                audio = []
+                r_s = []
+                # Add the next chunk to allow the random start frame within the first chunk
+                for idx_chunk in range(self.min_num_chunks + 1):
+                    chunk_path = f"{actor_id}/chunk_{chunk_id + idx_chunk:03d}"
+                    if idx_chunk == 0:
+                        start_chunk_path = chunk_path
+                    audio_now = f[f'audio/{chunk_path}'][:]
+                    audio_now = torch.from_numpy(audio_now).float().squeeze(0)
+                    r_s_now = f[f'r_s/{chunk_path}'][:]
+                    r_s_now = torch.from_numpy(r_s_now).float()
+                    audio.append(audio_now)
+                    r_s.append(r_s_now)
 
-                # 2nd chunk
-                audio2 = f[f'audio/{next_chunk_path}'][:]
-                audio2 = torch.from_numpy(audio2).float().squeeze(0)
-                r_s2 = f[f'r_s/{next_chunk_path}'][:]
-                r_s2 = torch.from_numpy(r_s2).float()
-
-                audio = torch.cat([audio1, audio2], dim=0)
-                r_s = torch.cat([r_s1, r_s2], dim=0)
+                audio = torch.cat(audio, dim=0)
+                r_s = torch.cat(r_s, dim=0)
 
                 start_frame = random.randint(0, r_s.shape[0] - self.window_size)
                 end_frame = start_frame + self.window_size
@@ -204,7 +230,7 @@ class HDTFDataset(BaseDataset):
 
         assert audio.shape[0] == int(self.set_audio_length), f"actor_id: {actor_id}, chunk_name: {chunk_name}, audio.shape: {audio.shape}, sr: {self.audio_sample_rate}, window_size: {self.window_size}, fps: {self.fps}"
 
-        ref_video_path, start_frame_idx = self.chunk_path_to_ref_video_path(chunk_path)
+        ref_video_path, start_frame_idx = self.chunk_path_to_ref_video_path(start_chunk_path)
         item = {
             'r_s': r_s, # [T, 512]
             'audio': audio, # [T*sr/25]
