@@ -22,6 +22,8 @@ class FLOAT(BaseModel):
 
         self.num_frames_for_clip = int(self.opt.wav2vec_sec * self.opt.fps)
         self.num_prev_frames = int(self.opt.num_prev_frames)
+        self.num_ref_frames = int(self.opt.num_ref_frames)
+        self.num_total_frames = self.num_prev_frames + self.num_frames_for_clip + self.num_ref_frames
 
         # motion latent auto-encoder
         if opt.lia_version == "LIA_X":
@@ -133,7 +135,7 @@ class FLOAT(BaseModel):
         assert num_frame_orig >= self.num_frames_for_clip
 
         # 1. Randomly select start frame number
-        start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames) + self.num_prev_frames
+        start_frame_num = random.randint(0, num_frame_orig - self.num_frames_for_clip - self.num_prev_frames - self.num_ref_frames) + self.num_prev_frames
         prev_audio = audio[:, int((start_frame_num - self.num_prev_frames) / self.opt.fps * self.opt.sampling_rate) : int(start_frame_num / self.opt.fps * self.opt.sampling_rate)]
         prev_r_s = r_s[:, start_frame_num - self.num_prev_frames : start_frame_num]
 
@@ -141,6 +143,9 @@ class FLOAT(BaseModel):
         # audio: (B, L / 25 * 16000)
         r_s_current = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
         audio = audio[:, int(start_frame_num / self.opt.fps * self.opt.sampling_rate) : int((start_frame_num + self.num_frames_for_clip) / self.opt.fps * self.opt.sampling_rate)]
+
+        ref_r_s = r_s[:, start_frame_num + self.num_frames_for_clip: start_frame_num + self.num_frames_for_clip + self.num_ref_frames]
+        assert ref_r_s.shape[1] == self.num_ref_frames, f"ref_r_s: {ref_r_s.shape}, self.num_ref_frames: {self.num_ref_frames}"
 
         # r_s: (B, L' + L, 512) motion latent
         # audio: (B, (L' + L) / 25 * 16000)
@@ -193,20 +198,19 @@ class FLOAT(BaseModel):
                 alpha_dict = {k: v.unsqueeze(1) for k, v in alpha_dict.items()}
             else:
                 alpha_dict = self.fmt.get_null_alpha_statistics(B)
+        
+        if self.num_ref_frames > 0:
+            if random.random() < 0.1:
+                ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w, device = self.opt.rank)
 
         if random.random() < 0.9:
             dx1_pred = self.fmt.forward(
-                t, x_t, wa_t, r_s_0, we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, train=True
+                t, x_t, wa_t, r_s_0, we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, ref_x=ref_r_s, train=True
             )
         else:
-            if self.opt.disable_audio_condition:
-                dx1_pred = self.fmt.forward(
-                    t, x_t, wa_t, r_s_0, null_we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, train=True
-                )
-            else:
-                dx1_pred = self.fmt.forward(
-                    t, x_t, null_wa, r_s_0, null_we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, train=True
-                )
+            dx1_pred = self.fmt.forward(
+                t, x_t, null_wa, r_s_0, null_we, alpha_dict=alpha_dict, prev_x=prev_x, prev_wa=prev_wa, ref_x=ref_r_s, train=True
+            )
 
         # print(f"dx_t: {dx_t.shape}, dx1_pred: {dx1_pred.shape}")
         loss_ot = nn.L1Loss()(dx_t, dx1_pred[:, -self.num_frames_for_clip:, :])
@@ -295,7 +299,17 @@ class FLOAT(BaseModel):
         else:
             sample = torch.zeros(B, 0, self.opt.dim_w, device = self.opt.rank)
             T_prev = 0
-        print(f"T: {T}. T_prev: {T_prev}. self.num_frames_for_clip: {self.num_frames_for_clip}")
+        
+        if self.num_ref_frames > 0:
+            if 'ref_r_s' in data and data['ref_r_s'] is not None:
+                ref_r_s = data['ref_r_s'].to(self.opt.rank)
+                ref_r_s = ref_r_s * self.opt.r_s_scale
+            else:
+                ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w, device = self.opt.rank)
+                logger.warning("Warning: ref_r_s is not provided. Using zeros.")
+        else:
+            ref_r_s = None
+        print(f"T: {T}. T_prev: {T_prev}. self.num_frames_for_clip: {self.num_frames_for_clip}. ref_r_s: {ref_r_s.shape if ref_r_s is not None else None}")
                 
         # FMT timing measurement
         start_event = torch.cuda.Event(enable_timing=True)
@@ -323,10 +337,10 @@ class FLOAT(BaseModel):
             else:
                 prev_x_t = sample[:, -self.num_prev_frames:]
                 prev_wa_t = wa[:, t * self.num_frames_for_clip - self.num_prev_frames : t * self.num_frames_for_clip]
-                if prev_x_t.shape[1] != self.num_prev_frames:
-                    prev_x_t = F.pad(prev_x_t, (0, 0, self.num_prev_frames - prev_x_t.shape[1], 0), mode='constant', value=0)
-                if prev_wa_t.shape[1] != self.num_prev_frames:
-                    prev_wa_t = F.pad(prev_wa_t, (0, 0, self.num_prev_frames - prev_wa_t.shape[1], 0), mode='constant', value=0)
+            if prev_x_t.shape[1] != self.num_prev_frames:
+                prev_x_t = F.pad(prev_x_t, (0, 0, self.num_prev_frames - prev_x_t.shape[1], 0), mode='constant', value=0)
+            if prev_wa_t.shape[1] != self.num_prev_frames:
+                prev_wa_t = F.pad(prev_wa_t, (0, 0, self.num_prev_frames - prev_wa_t.shape[1], 0), mode='constant', value=0)
             logger.info(f"{t}-th chunk, prev_x_t: {prev_x_t.shape}, prev_wa_t: {prev_wa_t.shape}, x0: {x0.shape}")
 
             wa_t = wa[:, t * self.num_frames_for_clip: (t+1)*self.num_frames_for_clip]
@@ -344,6 +358,7 @@ class FLOAT(BaseModel):
                         we             = we,
                         prev_x         = prev_x_t,
                         prev_wa     = prev_wa_t,
+                        ref_x        = ref_r_s,
                         a_cfg_scale = a_cfg_scale,
                         r_cfg_scale = r_cfg_scale,
                         e_cfg_scale = e_cfg_scale,

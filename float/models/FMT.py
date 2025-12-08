@@ -10,10 +10,13 @@ from timm.layers import use_fused_attn
 from timm.models.vision_transformer import Mlp
 
 
-def enc_dec_mask(T, S, frame_width = 1, expansion = 2):
+def enc_dec_mask(T, S, frame_width = 1, expansion = 2, num_ref_frames = 0):
 	mask = torch.ones(T, S)
 	for i in range(T):
 		mask[i, max(0, (i - expansion) * frame_width):(i + expansion + 1) * frame_width] = 0
+		mask[i, :num_ref_frames] = 0
+		if i < num_ref_frames:
+			mask[i, :] = 0
 	return mask == 1
 
 
@@ -203,8 +206,9 @@ class FlowMatchingTransformer(BaseModel):
 		self.num_null_cond = int(self.opt.num_null_cond)
 
 		self.num_frames_for_clip = int(self.opt.wav2vec_sec * self.opt.fps)
+		self.num_ref_frames = int(opt.num_ref_frames)
 		self.num_prev_frames = int(opt.num_prev_frames)
-		self.num_total_frames = self.num_prev_frames + self.num_frames_for_clip
+		self.num_total_frames = self.num_prev_frames + self.num_frames_for_clip + self.num_ref_frames
 
 		self.hidden_size = opt.dim_h
 		self.mlp_ratio = opt.mlp_ratio
@@ -257,7 +261,7 @@ class FlowMatchingTransformer(BaseModel):
 		self.initialize_weights()
 
 		# define alignment mask
-		alignment_mask = enc_dec_mask(self.num_total_frames, self.num_total_frames, 1, expansion=opt.attention_window).to(opt.rank)
+		alignment_mask = enc_dec_mask(self.num_total_frames, self.num_total_frames, 1, expansion=opt.attention_window, num_ref_frames=self.num_ref_frames).to(opt.rank)
 		self.register_buffer('alignment_mask', alignment_mask)
 
 		if self.num_stat_cond + self.num_null_cond > 0:
@@ -354,6 +358,7 @@ class FlowMatchingTransformer(BaseModel):
 		alpha_dict,
 		prev_x = None,
 		prev_wa = None,
+		ref_x = None,
 		train = True,
 		**kwargs
 	) -> torch.Tensor:
@@ -372,6 +377,8 @@ class FlowMatchingTransformer(BaseModel):
 
 			prev_x:  (B, L', 512) / previous x for auto-regressive generation
 			prev_wa: (B, L', 512) / previous audio for auto-regressive generation
+
+			ref_x:  (B, self.num_ref_frames, 512) / tensor of reference motion latent
 
 		Returns:
 			velocity: (B, L, 512) / tensor of velocity of motion latent
@@ -396,6 +403,9 @@ class FlowMatchingTransformer(BaseModel):
 			x = torch.cat([prev_x, x], dim=1)
 			wa = torch.cat([prev_wa, wa], dim=1)
 
+		if self.num_ref_frames > 0:
+			assert ref_x is not None, "ref_x is required when num_ref_frames > 0"
+			x = torch.cat([ref_x, x], dim=1)
 		x = self.x_embedder(x)
 
 		# Add control condition to the input
@@ -432,6 +442,10 @@ class FlowMatchingTransformer(BaseModel):
 		c = self.c_embedder(c)
 		c = t + c
 
+		if self.num_ref_frames > 0:
+			zero_c = torch.zeros(c.shape[0], self.num_ref_frames, c.shape[2], device=c.device, dtype=c.dtype) # (B, self.num_ref_frames, D)
+			c = torch.cat([zero_c, c], dim=1)  # (B, self.num_ref_frames + L + L', D)
+
 		# Add more dimensions to c for std embedding w/o t
 		if self.num_stat_cond + self.num_null_cond > 0:
 			# TODO: it could be better to use a learned embedding for std
@@ -446,6 +460,10 @@ class FlowMatchingTransformer(BaseModel):
 		if self.num_stat_cond + self.num_null_cond > 0:
 			x = x[:, :-self.num_stat_cond - self.num_null_cond, :]  # remove the last dimension which is std embedding
 			c = c[:, :-self.num_stat_cond - self.num_null_cond, :]  # remove the last dimension which is std embedding
+		
+		if self.num_ref_frames > 0:
+			x = x[:, self.num_ref_frames:, :] # remove the first dimension which is reference frames
+			c = c[:, self.num_ref_frames:, :] # remove the first dimension which is reference frames
 
 		return self.decoder(x, c)
 
@@ -460,6 +478,7 @@ class FlowMatchingTransformer(BaseModel):
 		alpha_dict,
 		prev_x,
 		prev_wa,
+		ref_x=None,
 		a_cfg_scale=1.0,
 		r_cfg_scale=1.0,
 		e_cfg_scale=1.0,
@@ -478,60 +497,18 @@ class FlowMatchingTransformer(BaseModel):
 			null_wr = torch.zeros_like(wr)
 
 			alpha_dict_cat = {}
-			if self.opt.disable_audio_condition and self.num_stat_cond == 0:
-				# logger.info("disable_audio_condition and num_stat_cond == 0")
-				audio_cat 	= torch.cat([wa, wa], dim=0) 			# concat along batch
-				ref_cat  	= torch.cat([wr, wr], dim=0)				# concat along batch
-				emotion_cat = torch.cat([we, null_we], dim=0)		# concat along batch
-				x 			= torch.cat([x, x], dim=0)					# concat along batch
-
-				prev_x_cat  = torch.cat([prev_x, prev_x], dim=0)
-				prev_wa_cat = torch.cat([prev_wa, prev_wa], dim=0)
-
-				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, train=False)
-				all_cond, uncond = torch.chunk(model_output, chunks=2, dim=0)
-
-				# Classifier-free vector field (cfv) incremental manner
-				return uncond + e_cfg_scale * (all_cond - uncond)
-			elif self.opt.disable_audio_condition and self.num_stat_cond > 0:
-				# logger.info("disable_audio_condition and num_stat_cond > 0")
-				audio_cat 	= torch.cat([wa, wa, wa], dim=0) 			# concat along batch
-				ref_cat  	= torch.cat([wr, wr, wr], dim=0)				# concat along batch
-				emotion_cat = torch.cat([we, null_we, we], dim=0)		# concat along batch
-				x 			= torch.cat([x, x, x], dim=0)					# concat along batch
-
-				prev_x_cat  = torch.cat([prev_x, prev_x, prev_x], dim=0)
-				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa], dim=0)
-
-				if self.opt.use_alpha_mean:
-					alpha_dict_cat['alpha_mean'] = torch.stack([alpha_dict['alpha_mean'], self.null_alpha_mean, self.null_alpha_mean, alpha_dict['alpha_mean']], dim=0) # (4, 1, 20)
-				if self.opt.use_alpha_std:
-					alpha_dict_cat['alpha_std'] = torch.stack([alpha_dict['alpha_std'], self.null_alpha_std, self.null_alpha_std, alpha_dict['alpha_std']], dim=0) # (4, 1, 20)
-				if self.opt.use_speed_mean:
-					alpha_dict_cat['speed_mean'] = torch.stack([alpha_dict['speed_mean'], self.null_speed_mean, self.null_speed_mean, alpha_dict['speed_mean']], dim=0) # (4, 1, 20)
-				if self.opt.use_speed_std:
-					alpha_dict_cat['speed_std'] = torch.stack([alpha_dict['speed_std'], self.null_speed_std, self.null_speed_std, alpha_dict['speed_std']], dim=0) # (4, 1, 20)
-				if self.opt.use_accel_mean:
-					alpha_dict_cat['accel_mean'] = torch.stack([alpha_dict['accel_mean'], self.null_accel_mean, self.null_accel_mean, alpha_dict['accel_mean']], dim=0) # (4, 1, 20)
-				if self.opt.use_accel_std:
-					alpha_dict_cat['accel_std'] = torch.stack([alpha_dict['accel_std'], self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0) # (4, 1, 20)
-
-				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, train=False)
-				all_cond, uncond, emotion_uncond_stat = torch.chunk(model_output, chunks=3, dim=0)
-
-				# Classifier-free vector field (cfv) incremental manner
-				return uncond + e_cfg_scale * (emotion_uncond_stat - uncond) + (1 - t) * s_cfg_scale * (all_cond - emotion_uncond_stat)
-			elif (not self.opt.disable_audio_condition) and self.num_stat_cond == 0:
+			if self.num_stat_cond == 0:
 				# logger.info("use_audio_condition and num_stat_cond == 0")
 				audio_cat 	= torch.cat([wa, null_wa, wa], dim=0) 			# concat along batch
 				ref_cat  	= torch.cat([wr, wr, wr], dim=0)				# concat along batch
 				emotion_cat = torch.cat([we, null_we, null_we], dim=0)		# concat along batch
 				x 			= torch.cat([x, x, x], dim=0)					# concat along batch
+				ref_x_cat   = torch.cat([ref_x, ref_x, ref_x], dim=0)		# concat along batch
 
 				prev_x_cat  = torch.cat([prev_x, prev_x, prev_x], dim=0)
 				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa], dim=0)
 
-				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, train=False)
+				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, ref_x=ref_x_cat, train=False)
 				all_cond, uncond, audio_uncond_emotion = torch.chunk(model_output, chunks=3, dim=0)
 
 				# Classifier-free vector field (cfv) incremental manner
@@ -542,6 +519,7 @@ class FlowMatchingTransformer(BaseModel):
 				ref_cat  	= torch.cat([wr, wr, wr, wr], dim=0)				# concat along batch
 				emotion_cat = torch.cat([we, null_we, null_we, we], dim=0)		# concat along batch
 				x 			= torch.cat([x, x, x, x], dim=0)					# concat along batch
+				ref_x_cat   = torch.cat([ref_x, ref_x, ref_x, ref_x], dim=0)	# concat along batch
 
 				prev_x_cat  = torch.cat([prev_x, prev_x, prev_x, prev_x], dim=0)
 				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa, prev_wa], dim=0)
@@ -559,7 +537,7 @@ class FlowMatchingTransformer(BaseModel):
 				if self.opt.use_accel_std:
 					alpha_dict_cat['accel_std'] = torch.stack([self.null_accel_std, self.null_accel_std, self.null_accel_std, alpha_dict['accel_std']], dim=0) # (4, 1, 20)
 
-				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, train=False)
+				model_output = self.forward(t, x, audio_cat, ref_cat, emotion_cat, alpha_dict_cat, prev_x_cat, prev_wa_cat, ref_x=ref_x_cat, train=False)
 				all_cond, uncond, audio_uncond_emotion, std_cond = torch.chunk(model_output, chunks=4, dim=0)
 
 				# Classifier-free vector field (cfv) incremental manner
@@ -567,4 +545,4 @@ class FlowMatchingTransformer(BaseModel):
 				# return uncond + a_cfg_scale * (audio_uncond_all - uncond) + (1 - t) * s_cfg_scale * (all_uncond_emotion - audio_uncond_all) + e_cfg_scale * (all_cond - all_uncond_emotion)
 		else:
 			logger.info("no cfg")
-			return self.forward(t, x, wa, wr, we, alpha_dict, prev_x, prev_wa, train = False)
+			return self.forward(t, x, wa, wr, we, alpha_dict, prev_x, prev_wa, ref_x=ref_x, train = False)

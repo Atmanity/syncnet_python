@@ -34,7 +34,7 @@ def setup_datasets_and_dataloaders(opt, transform):
     """Setup training and validation datasets and dataloaders."""
 
     curr_window_size = int(opt.wav2vec_sec * opt.fps)
-    window_size = int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames)
+    window_size = int(opt.wav2vec_sec * opt.fps + opt.num_prev_frames + opt.num_ref_frames)
     logger.info(f"window_size: {window_size}")
 
     # Training dataset
