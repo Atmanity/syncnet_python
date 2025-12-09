@@ -23,21 +23,21 @@ ACTORS=(
 )
 
 REF_PATHS=(
-    "/home/ysuh/code/float_in-context/data/in-context/test_assets/chloe_ting_talking_40_f249.png"
-    "/models/avatar_float/jessica/input_512x512_v1.png"
-    "data/in-context/test_assets/phil_asym_background.png"
+    "data/in-context/test_assets/ChloeTing/chloe_ting_talking_40_f249.png"
+    "data/in-context/test_assets/JessicaWeiss/input_512x512_v1.png"
+    "data/in-context/test_assets/PhilHellmuth/phil_asym_background.png"
 )
 
 AUD_PATHS=(
-    "data/in-context/test_assets/chloe_ting_talking_40.wav"
-    "data/in-context/test_assets/jessica_weiss_upscaled_talking_11.wav"
-    "data/in-context/test_assets/phil_meeting_4_shot_001_016_face0_spk1_seg000_talking.wav"
+    "data/in-context/test_assets/ChloeTing/chloe_ting_talking_40.wav"
+    "data/in-context/test_assets/JessicaWeiss/jessica_weiss_upscaled_talking_11.wav"
+    "data/in-context/test_assets/PhilHellmuth/phil_meeting_4_shot_001_016_face0_spk1_seg000_talking.wav"
 )
 
 REF_R_S_PATHS=(
-    "data/in-context/test_assets/chloe_puckering_lip.pth"
-    "data/in-context/test_assets/jessica.pth"
-    "data/in-context/test_assets/phil_asym.pth"
+    "data/in-context/test_assets/ChloeTing/chloe_puckering_lip.pth"
+    "data/in-context/test_assets/JessicaWeiss/jessica.pth"
+    "data/in-context/test_assets/PhilHellmuth/phil_asym.pth"
     # "data/in-context/test_assets/phil_happy.pth"
 )
 
