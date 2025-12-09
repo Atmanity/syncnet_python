@@ -277,6 +277,7 @@ class DataProcessor:
         self,
         ref_path:str,
         audio_path:str,
+        ref_r_s_path:str = None,
         prev_r_s_path:str = None,
         prev_video_path:str = None,
         no_crop:bool = False,
@@ -287,10 +288,21 @@ class DataProcessor:
             # s = self.process_img_insightface(s, use_padding=False)  # same as training data
         s = self.transform(image=s)['image'].unsqueeze(0)
         a = self.default_aud_loader(audio_path).unsqueeze(0)
+        if ref_r_s_path is not None:
+            ref_r_s = torch.load(ref_r_s_path)
+            if len(ref_r_s.shape) == 2:
+                ref_r_s = ref_r_s.unsqueeze(0)
+            ref_r_s = ref_r_s[:, :self.opt.num_ref_frames]
+        else:
+            ref_r_s = None
+
         if prev_r_s_path is not None:
             assert prev_video_path is not None, "prev_video_path is required when prev_r_s_path is provided"
             print(f"prev_r_s_path: {prev_r_s_path}")
             prev_r_s = torch.load(prev_r_s_path)
+            if len(prev_r_s.shape) == 2:
+                prev_r_s = prev_r_s.unsqueeze(0)
+            # prev_r_s: (1, T, 512)
             prev_a = self.default_aud_loader(prev_video_path).unsqueeze(0)
             num_frame = min(prev_r_s.shape[1], 60000)
             start_frame = max(0, prev_r_s.shape[1] - num_frame)
@@ -302,7 +314,7 @@ class DataProcessor:
                 prev_a = torch.cat([prev_a, torch.zeros(1, T - prev_a.shape[1])], dim=1)
             elif prev_a.shape[1] > T:
                 prev_a = prev_a[:, :T]
-            
+
             # Save padded/trimmed prev_a to temporary file
             prev_a_temp_path = None
             if prev_a is not None:
@@ -328,7 +340,7 @@ class DataProcessor:
             print(f"prev_a.shape: {prev_a.shape}")
             print(f"prev_a.min(): {prev_a.min()}, prev_a.max(): {prev_a.max()}")
             print(f"prev_a.mean(): {prev_a.mean()}, prev_a.std(): {prev_a.std()}")
-        return {'s': s, 'a': a, 'p': None, 'e': None, 'prev_r_s': prev_r_s, 'prev_a': prev_a}, prev_a_temp_path
+        return {'s': s, 'a': a, 'p': None, 'e': None, 'prev_r_s': prev_r_s, 'prev_a': prev_a, 'ref_r_s': ref_r_s}, prev_a_temp_path
 
 
 class InferenceAgent:
@@ -423,6 +435,7 @@ class InferenceAgent:
         res_video_path: str,
         ref_path: str,
         audio_path: str,
+        ref_r_s_path: str = None,
         prev_r_s_path: str = None,
         prev_video_path: str = None,
         a_cfg_scale: float    = 2.0,
@@ -438,7 +451,7 @@ class InferenceAgent:
     ) -> str:
 
         data, prev_a_temp_path = self.data_processor.preprocess(
-            ref_path, audio_path, prev_r_s_path = prev_r_s_path, prev_video_path = prev_video_path, no_crop = no_crop
+            ref_path, audio_path, ref_r_s_path = ref_r_s_path, prev_r_s_path = prev_r_s_path, prev_video_path = prev_video_path, no_crop = no_crop
         )
         if verbose: print(f"> [Done] Preprocess.")
 
@@ -487,6 +500,8 @@ class InferenceOptions(BaseOptions):
                 default=None, type=str,help='ref')
         parser.add_argument('--aud_path',
                 default=None, type=str, help='audio')
+        parser.add_argument('--ref_r_s_path',
+                default=None, type=str, help='ref r_s')
         parser.add_argument('--prev_r_s_path',
                 default=None, type=str, help='prev r_s')
         parser.add_argument('--prev_video_path',
@@ -532,6 +547,7 @@ if __name__ == '__main__':
         res_video_path,
         ref_path,
         aud_path,
+        ref_r_s_path = opt.ref_r_s_path,
         prev_r_s_path = opt.prev_r_s_path,
         prev_video_path = opt.prev_video_path,
         a_cfg_scale = opt.a_cfg_scale,

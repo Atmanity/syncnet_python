@@ -1,30 +1,30 @@
 #!/bin/bash
 
 # Training configuration
-gpus=4,5 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
+gpus=2,3 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
 epoch=600
 batch_size=128 # batch_size per GPU (total effective batch_size = batch_size * num_gpus * gradient_accumulation_steps)
-# datasets="HDTF RAVDESS Hallo3" #"HDTF RAVDESS" # "TheSkinDeep"
-# mode="talking"
-datasets="RealTalkListening PsychologyIsListening AmplifyMeHubListening SeamlessV2Listening" #"HDTF RAVDESS" # "TheSkinDeep"
-mode="listening"
+datasets="HDTF InterviewV3Talking Hallo3" #"HDTF RAVDESS" # "TheSkinDeep"
+mode="talking"
 lr=5e-4 #1e-3 # 5e-4
 gc=1.0 # gradient clipping
-dim_w=512 # 1024 for LIA-X
-dim_m=20 # 40 for LIA-X
+dim_w=512
+dim_m=20
 vel_loss_weight=1.0
 gradient_accumulation_steps=1 # gradient accumulation steps (1 = no accumulation)
-lia_version='LIA_v3' # highres | LIA_v3 | LIA_X
-# lia_path="./checkpoints/float.pth" # highres
-lia_path="./checkpoints/latent_extractor_ft_lia_hdtf_ravdess_hallo3_vfhq_realtalk_amplifymehub_psychologyis.pth" # LIA_v3
-# lia_path="./checkpoints/lia-x.pt" # LIA_X
+lia_version='highres' # highres | LIA_v3 | LIA_v4
+lia_path="./checkpoints/float.pth" # highres
+# lia_path="./data/checkpoints/lia_v4.pth"
 data_root_dir="./data/"
 r_s_scale=1.0 # 10.0 for LIA-X
+num_prev_frames=10
+num_ref_frames=125
+wav2vec_sec=3
 num_processes=$(echo $gpus | tr ',' '\n' | wc -l)
 
 datasets_str=$(echo $datasets | tr ' ' '_')
 total_batch_size=$((batch_size * num_processes * gradient_accumulation_steps))
-exp_name="BL024_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}"
+exp_name="IC010_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}_num-prev-frames_${num_prev_frames}_${wav2vec_sec}sec"
 
 netstat -tulpn | grep 29500
 
@@ -60,7 +60,9 @@ if [ $num_processes -eq 1 ]; then
         --gradient_accumulation_steps $gradient_accumulation_steps \
         --save_intermediate_video \
         --mode $mode \
-        # --disable_motion_latent_condition
+        --num_ref_frames $num_ref_frames \
+        --num_prev_frames $num_prev_frames \
+        --wav2vec_sec $wav2vec_sec
 else
     accelerate launch \
         --num_processes $num_processes \
@@ -84,11 +86,8 @@ else
         --r_s_scale $r_s_scale \
         --gradient_accumulation_steps $gradient_accumulation_steps \
         --save_intermediate_video \
-        --use_alpha_std \
-        --use_speed_mean \
-        --speed_mean_scale 10.0 \
         --mode $mode \
-        --num_null_cond 2
-        # --save_intermediate_video \
-        # --disable_motion_latent_condition
+        --num_ref_frames $num_ref_frames \
+        --num_prev_frames $num_prev_frames \
+        --wav2vec_sec $wav2vec_sec
 fi

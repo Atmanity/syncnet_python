@@ -503,7 +503,10 @@ class FlowMatchingTransformer(BaseModel):
 				ref_cat  	= torch.cat([wr, wr, wr], dim=0)				# concat along batch
 				emotion_cat = torch.cat([we, null_we, null_we], dim=0)		# concat along batch
 				x 			= torch.cat([x, x, x], dim=0)					# concat along batch
-				ref_x_cat   = torch.cat([ref_x, ref_x, ref_x], dim=0)		# concat along batch
+				if self.num_ref_frames > 0:
+					ref_x_cat   = torch.cat([ref_x, ref_x, ref_x], dim=0)		# concat along batch
+				else:
+					ref_x_cat = None
 
 				prev_x_cat  = torch.cat([prev_x, prev_x, prev_x], dim=0)
 				prev_wa_cat = torch.cat([prev_wa, prev_wa, prev_wa], dim=0)
