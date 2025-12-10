@@ -7,9 +7,9 @@ exp_name="IC010_epoch_600_lr_5e-4_bs_256_highres_talking_HDTF_InterviewV3Talking
 
 # Test configuration
 actor="PhilHellmuth"
-REF_PATH="data/in-context/test_assets/phil_asym_background.png"
-AUD_PATH="data/in-context/test_assets/phil_meeting_4_shot_001_016_face0_spk1_seg000_talking.wav"
-REF_R_S_PATH="data/in-context/test_assets/phil_happy.pth"
+REF_PATH="data/in-context/test_assets/PhilHellmuth/phil_asym_background.png"
+AUD_PATH="data/in-context/test_assets/PhilHellmuth/phil_meeting_4_shot_001_016_face0_spk1_seg000_talking.wav"
+REF_R_S_PATH="data/in-context/test_assets/PhilHellmuth/phil_happy.pth"
 
 # Generation parameters
 num_prev_frames=10
