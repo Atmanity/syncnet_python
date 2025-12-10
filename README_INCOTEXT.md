@@ -52,7 +52,7 @@ Location: `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/in-context/test_
 Each subfolder corresponds to one identity and contains relevant assets including reference images, reference videos, and audio files:
 
 ```bash
-data/in-context/test_assets/
+in-context/test_assets/
     ├── PhilHellmuth
     ├── JessicaWeiss
     └── ChloeTing
