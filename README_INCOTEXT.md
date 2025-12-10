@@ -47,7 +47,7 @@ See `scripts/generate.sh` and `scripts/generate_incontext_influencers.sh` for co
 
 ## Test Assets Zoo
 
-Location: `data/in-context/test_assets/` (on a1 server)
+Location: `/mnt/ad6b38c5-ac65-46ee-a3e5-b50cb369797d/data/FLOAT/in-context/test_assets/` (on a1 server)
 
 Each subfolder corresponds to one identity and contains relevant assets including reference images, reference videos, and audio files:
 
