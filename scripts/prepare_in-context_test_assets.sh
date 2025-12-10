@@ -1,10 +1,16 @@
 #!/bin/bash
 # 
 # Prepare in-context test assets
-# Usage: ./scripts/prepare_in-context_test_assets.sh [video_path]
+# Usage: ./scripts/prepare_in-context_test_assets.sh <video_path>
 # Example: ./scripts/prepare_in-context_test_assets.sh "data/in-context/test_assets/chloe_puckering_lip.mp4"
 
-video_path=${1:-"data/in-context/test_assets/chloe_puckering_lip.mp4"}
+if [ $# -ne 1 ]; then
+    echo "Error: Exactly one argument required"
+    echo "Usage: $0 <video_path>"
+    exit 1
+fi
+
+video_path=$1
 
 video_root=$(dirname "$video_path")
 video_name=$(basename "$video_path" .mp4)
