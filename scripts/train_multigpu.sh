@@ -15,7 +15,7 @@ gradient_accumulation_steps=1 # gradient accumulation steps (1 = no accumulation
 lia_version='highres' # highres | LIA_v3 | LIA_v4
 lia_path="./checkpoints/float.pth" # highres
 # lia_path="./data/checkpoints/lia_v4.pth"
-data_root_dir="./data/"
+data_root_dir="/mnt/667A81BA54BECACE/float/data/"
 r_s_scale=1.0 # 10.0 for LIA-X
 num_prev_frames=10
 num_ref_frames=125
@@ -35,6 +35,8 @@ for port in {29500..29510}; do
         break
     fi
 done
+
+export NCCL_P2P_DISABLE=1
 
 # Set environment variables for proper GPU mode detection
 export CUDA_VISIBLE_DEVICES=$gpus
@@ -62,7 +64,9 @@ if [ $num_processes -eq 1 ]; then
         --mode $mode \
         --num_ref_frames $num_ref_frames \
         --num_prev_frames $num_prev_frames \
-        --wav2vec_sec $wav2vec_sec
+        --wav2vec_sec $wav2vec_sec \
+        --use_3d_feats \
+        --norm_3d_feats
 else
     accelerate launch \
         --num_processes $num_processes \
@@ -89,5 +93,7 @@ else
         --mode $mode \
         --num_ref_frames $num_ref_frames \
         --num_prev_frames $num_prev_frames \
-        --wav2vec_sec $wav2vec_sec
+        --wav2vec_sec $wav2vec_sec \
+        --use_3d_feats \
+        --norm_3d_feats
 fi
