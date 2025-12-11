@@ -319,17 +319,25 @@ class DataProcessor:
             # s = self.process_img_insightface(s, use_padding=False)  # same as training data
         s = self.transform(image=s)['image'].unsqueeze(0)
         a = self.default_aud_loader(audio_path).unsqueeze(0)
-        if ref_r_s_path is not None:
-            if self.use_3d_feats:
-                ref_r_s = self.process_3d_feats(ref_video_3d_path)
-                if ref_r_s.ndim == 2:
-                    ref_r_s = ref_r_s.unsqueeze(0)
-                ref_r_s = ref_r_s[:, :self.opt.num_ref_frames]  # (1, 189, 56) -> (1, 125, 56)
+        if ref_r_s_path is not None and ref_video_3d_path is not None:
+            ref_r_s_lia = torch.load(ref_r_s_path)
+            if len(ref_r_s_lia.shape) == 2:
+                ref_r_s_lia = ref_r_s_lia.unsqueeze(0)
+            ref_r_s_lia = ref_r_s_lia[:, :self.opt.num_ref_frames]  # (1, 189, 512) -> (1, 125, 512)
+
+            ref_r_s_3d = self.process_3d_feats(ref_video_3d_path)
+            if ref_r_s_3d.ndim == 2:
+                ref_r_s_3d = ref_r_s_3d.unsqueeze(0)
+            ref_r_s_3d = ref_r_s_3d[:, :self.opt.num_ref_frames]  # (1, 189, 56) -> (1, 125, 56)
+
+            if self.use_3d_feats == 'none':
+                ref_r_s = ref_r_s_lia
+            elif self.use_3d_feats == 'replace':
+                ref_r_s = ref_r_s_3d
+            elif self.use_3d_feats == 'concat':
+                ref_r_s = torch.cat([ref_r_s_lia, ref_r_s_3d], dim=-1)
             else:
-                ref_r_s = torch.load(ref_r_s_path)
-                if len(ref_r_s.shape) == 2:
-                    ref_r_s = ref_r_s.unsqueeze(0)
-                ref_r_s = ref_r_s[:, :self.opt.num_ref_frames]  # (1, 189, 512) -> (1, 125, 512)
+                raise ValueError(f"Invalid use_3d_feats: {self.use_3d_feats}")
         else:
             ref_r_s = None
 

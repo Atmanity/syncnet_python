@@ -56,5 +56,5 @@ CUDA_VISIBLE_DEVICES=7 python generate.py \
     --wav2vec_sec $wav2vec_sec \
     --ref_r_s_path $REF_R_S_PATH \
     --ref_video_3d_path $REF_VIDEO_3D_PATH \
-    --use_3d_feats \
+    --use_3d_feats replace \
     --norm_3d_feats

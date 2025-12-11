@@ -166,10 +166,14 @@ class FLOAT(BaseModel):
         r_s_current = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
         audio = audio[:, int(start_frame_num / self.opt.fps * self.opt.sampling_rate) : int((start_frame_num + self.num_frames_for_clip) / self.opt.fps * self.opt.sampling_rate)]
 
-        if self.use_3d_feats:
+        if self.use_3d_feats == 'replace':
             ref_r_s = threeD_feats[:, start_frame_num + self.num_frames_for_clip: start_frame_num + self.num_frames_for_clip + self.num_ref_frames]
-        else:
+        elif self.use_3d_feats == 'none':
             ref_r_s = r_s[:, start_frame_num + self.num_frames_for_clip: start_frame_num + self.num_frames_for_clip + self.num_ref_frames]
+        elif self.use_3d_feats == 'concat':
+            ref_r_s_lia = r_s[:, start_frame_num + self.num_frames_for_clip: start_frame_num + self.num_frames_for_clip + self.num_ref_frames]
+            ref_r_s_3d = threeD_feats[:, start_frame_num + self.num_frames_for_clip: start_frame_num + self.num_frames_for_clip + self.num_ref_frames]
+            ref_r_s = torch.cat([ref_r_s_lia, ref_r_s_3d], dim=-1)
         assert ref_r_s.shape[1] == self.num_ref_frames, f"ref_r_s: {ref_r_s.shape}, self.num_ref_frames: {self.num_ref_frames}"
 
         # r_s: (B, L' + L, 512) motion latent
@@ -226,10 +230,12 @@ class FLOAT(BaseModel):
         
         if self.num_ref_frames > 0:
             if random.random() < 0.1:
-                if self.use_3d_feats:
+                if self.use_3d_feats == 'replace':
                     ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_3d_feat, device = self.opt.rank)
-                else:
+                elif self.use_3d_feats == 'none':
                     ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w, device = self.opt.rank)
+                elif self.use_3d_feats == 'concat':
+                    ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w + self.opt.dim_3d_feat, device = self.opt.rank)
 
         if random.random() < 0.9:
             dx1_pred = self.fmt.forward(
@@ -333,10 +339,12 @@ class FLOAT(BaseModel):
                 ref_r_s = data['ref_r_s'].to(self.opt.rank)
                 ref_r_s = ref_r_s * self.opt.r_s_scale
             else:
-                if self.use_3d_feats:
+                if self.use_3d_feats == 'replace':
                     ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_3d_feat, device = self.opt.rank)
-                else:
+                elif self.use_3d_feats == 'none':
                     ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w, device = self.opt.rank)
+                elif self.use_3d_feats == 'concat':
+                    ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w + self.opt.dim_3d_feat, device = self.opt.rank)
                 logger.warning("Warning: ref_r_s is not provided. Using zeros.")
         else:
             ref_r_s = None

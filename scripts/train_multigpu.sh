@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # Training configuration
-gpus=2,3 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
+gpus=6,7 # A1: (0,1) or (3,4). A2: (0,1) or (2,3)
 epoch=600
 batch_size=128 # batch_size per GPU (total effective batch_size = batch_size * num_gpus * gradient_accumulation_steps)
-datasets="HDTF InterviewV3Talking Hallo3" #"HDTF RAVDESS" # "TheSkinDeep"
+datasets="HDTF InterviewV3Talking Hallo3"  # "HDTF InterviewV3Talking Hallo3"
 mode="talking"
 lr=5e-4 #1e-3 # 5e-4
 gc=1.0 # gradient clipping
@@ -24,7 +24,7 @@ num_processes=$(echo $gpus | tr ',' '\n' | wc -l)
 
 datasets_str=$(echo $datasets | tr ' ' '_')
 total_batch_size=$((batch_size * num_processes * gradient_accumulation_steps))
-exp_name="IC010_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}_num-prev-frames_${num_prev_frames}_${wav2vec_sec}sec"
+exp_name="IC011_epoch_${epoch}_lr_${lr}_bs_${total_batch_size}_${lia_version}_${mode}_${datasets_str}_num-prev-frames_${num_prev_frames}_${wav2vec_sec}sec"
 
 netstat -tulpn | grep 29500
 
@@ -65,7 +65,7 @@ if [ $num_processes -eq 1 ]; then
         --num_ref_frames $num_ref_frames \
         --num_prev_frames $num_prev_frames \
         --wav2vec_sec $wav2vec_sec \
-        --use_3d_feats \
+        --use_3d_feats concat \
         --norm_3d_feats
 else
     accelerate launch \
@@ -94,6 +94,6 @@ else
         --num_ref_frames $num_ref_frames \
         --num_prev_frames $num_prev_frames \
         --wav2vec_sec $wav2vec_sec \
-        --use_3d_feats \
+        --use_3d_feats concat \
         --norm_3d_feats
 fi

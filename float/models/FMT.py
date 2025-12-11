@@ -217,13 +217,16 @@ class FlowMatchingTransformer(BaseModel):
 
 		self.x_embedder = SequenceEmbed(opt.dim_w, self.hidden_size)
 
-		self.ref_vid_embedder = nn.Sequential(
-			nn.Linear(opt.dim_3d_feat, opt.dim_w),
-			nn.LayerNorm(opt.dim_w),
-			nn.SiLU(),
-			nn.Linear(opt.dim_w, opt.dim_w),
-			nn.LayerNorm(opt.dim_w)
-		)
+		self.use_3d_feats = opt.use_3d_feats
+		if self.use_3d_feats == 'replace' or self.use_3d_feats == 'concat':
+			hidden_dim = opt.dim_w + opt.dim_3d_feat if self.use_3d_feats == 'concat' else opt.dim_3d_feat
+			self.ref_vid_embedder = nn.Sequential(
+				nn.Linear(hidden_dim, opt.dim_w),
+				nn.LayerNorm(opt.dim_w),
+				nn.SiLU(),
+				nn.Linear(opt.dim_w, opt.dim_w),
+				nn.LayerNorm(opt.dim_w)
+			)
 
 		# video time position encoding
 		self.pos_embed = nn.Parameter(torch.zeros(1, self.num_total_frames, self.hidden_size), requires_grad=False)
@@ -395,7 +398,7 @@ class FlowMatchingTransformer(BaseModel):
 		B = x.shape[0]
 
 		# reference video encoding
-		if ref_x is not None:
+		if ref_x is not None and (self.use_3d_feats == 'replace' or self.use_3d_feats == 'concat'):
 			ref_x = self.ref_vid_embedder(ref_x)
 
 		# time encoding
