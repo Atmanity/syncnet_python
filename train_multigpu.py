@@ -1,6 +1,7 @@
 import os
 import glob
 import time
+import yaml
 from float.models.FLOAT import FLOAT
 from float.data import build_dataset
 from float.options.train_options import TrainOptions
@@ -28,6 +29,22 @@ def setup_logging(checkpoint_dir):
     logger.add(log_file, rotation="10 MB", retention="7 days", level="INFO")  # File handler
     logger.add(lambda msg: print(msg, end=""), level="INFO")  # Console handler
     logger.info(f"Logging to file: {log_file}")
+
+
+def save_args(opt, checkpoint_dir):
+    """Save args to a yaml file."""
+    if opt.rank == 0:
+        # Convert opt to dict and handle non-serializable objects
+        opt_dict = vars(opt).copy()
+        
+        # Convert torch objects to strings for YAML serialization
+        if 'device' in opt_dict:
+            opt_dict['device'] = str(opt_dict['device'])
+        if 'weight_dtype' in opt_dict:
+            opt_dict['weight_dtype'] = str(opt_dict['weight_dtype'])
+        
+        with open(f"{checkpoint_dir}/configs.yaml", "w") as f:
+            yaml.dump(opt_dict, f, default_flow_style=False)
 
 
 def setup_datasets_and_dataloaders(opt, transform):
@@ -447,6 +464,7 @@ def main():
     checkpoint_dir = f"checkpoints/{opt.exp_name}"
     os.makedirs(checkpoint_dir, exist_ok=True)
     setup_logging(checkpoint_dir)
+    save_args(opt, checkpoint_dir)
 
     # Setup data
     transform = transforms.Compose([
