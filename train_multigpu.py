@@ -300,7 +300,16 @@ def run_validation(accelerator, model, dataloader_val, opt, global_step):
     with torch.no_grad():
         for batch in dataloader_val:
             r_s, audio, alpha_dict, metadata = batch['r_s'], batch['audio'], batch['alpha_dict'], batch['metadata']
-            loss_dict = model(r_s=r_s, audio=audio, alpha_dict=alpha_dict)
+            # additional 3D features
+            pose_feats = batch['pose_feats']
+            expression_feats = batch['expression_feats']
+            jaw_feats = batch['jaw_feats']
+            loss_dict = model(
+                r_s=r_s, audio=audio, alpha_dict=alpha_dict,
+                pose_feats=pose_feats,
+                expression_feats=expression_feats,
+                jaw_feats=jaw_feats
+            )
             val_losses.append(loss_dict['loss'].item())
             val_losses_ot.append(loss_dict['loss_ot'].item())
             val_losses_vel.append(loss_dict['loss_vel'].item())
@@ -348,12 +357,21 @@ def train_one_epoch(accelerator, model, optimizer, scheduler, dataloader_train, 
         # Data loading
         data_load_start = time.perf_counter()
         r_s, audio, alpha_dict, metadata = batch['r_s'], batch['audio'], batch['alpha_dict'], batch['metadata']
+        # additional 3D features
+        pose_feats = batch['pose_feats']
+        expression_feats = batch['expression_feats']
+        jaw_feats = batch['jaw_feats']
         data_load_time = time.perf_counter() - data_load_start
 
         # Forward and backward pass with gradient accumulation
         forward_start = time.perf_counter()
         with accelerator.accumulate(model):
-            loss_dict = model(r_s=r_s, audio=audio, alpha_dict=alpha_dict)
+            loss_dict = model(
+                r_s=r_s, audio=audio, alpha_dict=alpha_dict,
+                pose_feats=pose_feats,
+                expression_feats=expression_feats,
+                jaw_feats=jaw_feats
+            )
             loss = loss_dict['loss']
             forward_time = time.perf_counter() - forward_start
 

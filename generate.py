@@ -53,6 +53,18 @@ class DataProcessor:
                 A_pytorch.ToTensorV2(),
             ])
 
+        # 3D feats
+        self.use_3d_feats = opt.use_3d_feats
+        self.norm_3d_feats = opt.norm_3d_feats
+        if opt.norm_3d_feats:
+            threeD_stats_dict = torch.load(opt.threeD_feat_stats_path)
+            self.pose_mean = threeD_stats_dict['pose_mean'].to(opt.device)
+            self.pose_std = threeD_stats_dict['pose_std'].to(opt.device)
+            self.expression_mean = threeD_stats_dict['expression_mean'].to(opt.device)
+            self.expression_std = threeD_stats_dict['expression_std'].to(opt.device)
+            self.jaw_mean = threeD_stats_dict['jaw_mean'].to(opt.device)
+            self.jaw_std = threeD_stats_dict['jaw_std'].to(opt.device)
+
     @torch.no_grad()
     def process_img(self, img:np.ndarray) -> np.ndarray:
         mult = 360. / img.shape[0]
@@ -273,11 +285,30 @@ class DataProcessor:
             return_tensors="pt"
         ).input_values[0]
 
+    def process_3d_feats(self, ref_video_3d_path:str) -> torch.Tensor:
+        ref_video_3d_feat_dict = torch.load(ref_video_3d_path)
+        pose_feats = ref_video_3d_feat_dict['pose_params'].to(self.opt.device)
+        expression_feats = ref_video_3d_feat_dict['expression_params'].to(self.opt.device)
+        jaw_feats = ref_video_3d_feat_dict['jaw_params'].to(self.opt.device)
+
+        pose_feats = pose_feats.unsqueeze(0)
+        expression_feats = expression_feats.unsqueeze(0)
+        jaw_feats = jaw_feats.unsqueeze(0)
+        if self.norm_3d_feats:
+            pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
+            expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
+            jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)
+        
+        threeD_feats = torch.cat([pose_feats, expression_feats, jaw_feats], dim=-1)
+
+        return threeD_feats
+
     def preprocess(
         self,
         ref_path:str,
         audio_path:str,
         ref_r_s_path:str = None,
+        ref_video_3d_path:str = None,
         prev_r_s_path:str = None,
         prev_video_path:str = None,
         no_crop:bool = False,
@@ -289,10 +320,16 @@ class DataProcessor:
         s = self.transform(image=s)['image'].unsqueeze(0)
         a = self.default_aud_loader(audio_path).unsqueeze(0)
         if ref_r_s_path is not None:
-            ref_r_s = torch.load(ref_r_s_path)
-            if len(ref_r_s.shape) == 2:
-                ref_r_s = ref_r_s.unsqueeze(0)
-            ref_r_s = ref_r_s[:, :self.opt.num_ref_frames]
+            if self.use_3d_feats:
+                ref_r_s = self.process_3d_feats(ref_video_3d_path)
+                if ref_r_s.ndim == 2:
+                    ref_r_s = ref_r_s.unsqueeze(0)
+                ref_r_s = ref_r_s[:, :self.opt.num_ref_frames]  # (1, 189, 56) -> (1, 125, 56)
+            else:
+                ref_r_s = torch.load(ref_r_s_path)
+                if len(ref_r_s.shape) == 2:
+                    ref_r_s = ref_r_s.unsqueeze(0)
+                ref_r_s = ref_r_s[:, :self.opt.num_ref_frames]  # (1, 189, 512) -> (1, 125, 512)
         else:
             ref_r_s = None
 
@@ -436,6 +473,7 @@ class InferenceAgent:
         ref_path: str,
         audio_path: str,
         ref_r_s_path: str = None,
+        ref_video_3d_path: str = None,
         prev_r_s_path: str = None,
         prev_video_path: str = None,
         a_cfg_scale: float    = 2.0,
@@ -451,7 +489,12 @@ class InferenceAgent:
     ) -> str:
 
         data, prev_a_temp_path = self.data_processor.preprocess(
-            ref_path, audio_path, ref_r_s_path = ref_r_s_path, prev_r_s_path = prev_r_s_path, prev_video_path = prev_video_path, no_crop = no_crop
+            ref_path, audio_path,
+            ref_r_s_path = ref_r_s_path,
+            ref_video_3d_path = ref_video_3d_path,
+            prev_r_s_path = prev_r_s_path,
+            prev_video_path = prev_video_path,
+            no_crop = no_crop
         )
         if verbose: print(f"> [Done] Preprocess.")
 
@@ -502,6 +545,8 @@ class InferenceOptions(BaseOptions):
                 default=None, type=str, help='audio')
         parser.add_argument('--ref_r_s_path',
                 default=None, type=str, help='ref r_s')
+        parser.add_argument('--ref_video_3d_path',
+                default=None, type=str, help='ref video 3d feats')
         parser.add_argument('--prev_r_s_path',
                 default=None, type=str, help='prev r_s')
         parser.add_argument('--prev_video_path',
@@ -526,6 +571,7 @@ class InferenceOptions(BaseOptions):
 if __name__ == '__main__':
     opt = InferenceOptions().parse()
     opt.rank, opt.ngpus  = 0,1
+    opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     agent = InferenceAgent(opt)
     os.makedirs(opt.res_dir, exist_ok = True)
 
@@ -548,6 +594,7 @@ if __name__ == '__main__':
         ref_path,
         aud_path,
         ref_r_s_path = opt.ref_r_s_path,
+        ref_video_3d_path = opt.ref_video_3d_path,
         prev_r_s_path = opt.prev_r_s_path,
         prev_video_path = opt.prev_video_path,
         a_cfg_scale = opt.a_cfg_scale,

@@ -62,6 +62,12 @@ class BaseOptions():
 		parser.add_argument('--accel_std_scale', type=float, default=1.0, help='scale of the accel std')
 		parser.add_argument('--mode', type=str, default='talking', choices=['talking', 'listening'])
 		parser.add_argument('--num_null_cond', default=0, type=int, help='number of null conditioning')
+
+		# 3DMM
+		parser.add_argument('--use_3d_feats', action='store_true', help='use 3dmm features')
+		parser.add_argument('--norm_3d_feats', action='store_true', help='normalize 3dmm features')
+		parser.add_argument('--threeD_feat_stats_path', type=str, default='data/HDTF_Hallo3_hq_Interview_v3_3d_stats.pth', help='path to 3dmm feature statistics')
+		parser.add_argument('--dim_3d_feat', type=int, default=56, help='dimension of 3dmm features')
 		
 		# option for FMT
 		parser.add_argument('--fmt_depth', default=8, type=int)

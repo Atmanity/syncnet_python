@@ -175,6 +175,8 @@ class VideoDataset(BaseDataset):
         video_id = chunk_path.split('/')[0]
         chunk_id = int(chunk_path.split('/')[-1].split('_')[1])
 
+        final_start_frame_idx = -1
+
         if chunk_id + self.min_num_chunks - 1 >= self.video_chunk_num[f"{video_id}"] - 1:
             # When the index of the last chunk to include >= index of the last possible chunk
             with h5py.File(self.hdf5_path, 'r') as f:
@@ -200,6 +202,8 @@ class VideoDataset(BaseDataset):
                 if f'scores/{chunk_path}' in f:
                     speak_scores = f[f'scores/{chunk_path}'][:]
                     speak_scores = torch.from_numpy(speak_scores).float()
+
+                final_start_frame_idx = chunk_id * self.hdf5_window_size
         else:
             # When the index of the last chunk to include < index of the last possible chunk
             with h5py.File(self.hdf5_path, 'r') as f:
@@ -239,6 +243,17 @@ class VideoDataset(BaseDataset):
                 audio = audio[audio_start:audio_end]
                 # logger.info(f"From middle. audio.shape: {audio.shape}, r_s.shape: {r_s.shape}")
 
+                final_start_frame_idx = chunk_id * self.hdf5_window_size + start_frame
+
+        final_end_frame_idx = final_start_frame_idx + self.window_size
+        with h5py.File(self.threeDmm_hdf5_path, 'r') as f:
+            pose_feats_np = f[f'pose_params/{video_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            pose_feats = torch.from_numpy(pose_feats_np).float()  # [T, 3]
+            expression_feats_np = f[f'expression_params/{video_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            expression_feats = torch.from_numpy(expression_feats_np).float()  # [T, 50]
+            jaw_feats_np = f[f'jaw_params/{video_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            jaw_feats = torch.from_numpy(jaw_feats_np).float()  # [T, 3]
+
         # compute alpha
         alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
         alpha_dict = compute_alpha_stats(
@@ -261,6 +276,9 @@ class VideoDataset(BaseDataset):
             'r_s': r_s, # [T, 512]
             'alpha_dict': alpha_dict,
             'audio': audio, # [T*sr/25]
+            'pose_feats': pose_feats, # [T, 3]
+            'expression_feats': expression_feats, # [T, 50]
+            'jaw_feats': jaw_feats, # [T, 3]
             'metadata': {
                 'num_frame': r_s.shape[0],
                 'ref_video_path': ref_video_path,
@@ -298,6 +316,9 @@ class Hallo3Dataset(VideoDataset):
         filtered_self_reconstruction = list(df_self_reconstruction_quality[df_self_reconstruction_quality["PSNR_dB"] > 23]["vid_name"]) # > 23dB
         self.video_ids = [v.replace(".mp4", "") for v in filtered_self_reconstruction]
         logger.info(f"Hallo3Dataset: {len(self.video_ids)} videos after filtering")
+
+        self.threeDmm_hdf5_path = Path(root_dir) / 'smirk_feats' / 'Hallo3_hq_3d_features_512x512.h5'
+
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):
@@ -501,6 +522,9 @@ class InterviewV3TalkingDataset(VideoDataset):
         self.video_ids = [video_id for video_id in self.video_ids if video_id in selected_video_ids]
         logger.info(f"Selected {len(self.video_ids)} video ids from {len(selected_video_ids)} selected video ids. {len(self.video_ids) / len(selected_video_ids) * 100:.2f}%")
         logger.info(f"InterviewV3TalkingDataset: {len(self.video_ids)} videos")
+        
+        self.threeDmm_hdf5_path = Path(root_dir) / 'smirk_feats' / 'Interview_v3_3d_features_512x512.h5'
+        
         super().__init__(*args, **kwargs)
 
     def __getitem__(self, index):

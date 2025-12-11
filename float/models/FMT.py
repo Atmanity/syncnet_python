@@ -217,6 +217,14 @@ class FlowMatchingTransformer(BaseModel):
 
 		self.x_embedder = SequenceEmbed(opt.dim_w, self.hidden_size)
 
+		self.ref_vid_embedder = nn.Sequential(
+			nn.Linear(opt.dim_3d_feat, opt.dim_w),
+			nn.LayerNorm(opt.dim_w),
+			nn.SiLU(),
+			nn.Linear(opt.dim_w, opt.dim_w),
+			nn.LayerNorm(opt.dim_w)
+		)
+
 		# video time position encoding
 		self.pos_embed = nn.Parameter(torch.zeros(1, self.num_total_frames, self.hidden_size), requires_grad=False)
 
@@ -378,13 +386,17 @@ class FlowMatchingTransformer(BaseModel):
 			prev_x:  (B, L', 512) / previous x for auto-regressive generation
 			prev_wa: (B, L', 512) / previous audio for auto-regressive generation
 
-			ref_x:  (B, self.num_ref_frames, 512) / tensor of reference motion latent
+			ref_x:  (B, self.num_ref_frames, dim_3d_feat or 512) / tensor of reference motion latent
 
 		Returns:
 			velocity: (B, L, 512) / tensor of velocity of motion latent
 		"""
 
 		B = x.shape[0]
+
+		# reference video encoding
+		if ref_x is not None:
+			ref_x = self.ref_vid_embedder(ref_x)
 
 		# time encoding
 		t = self.t_embedder(t).unsqueeze(1)  	# (N, D)

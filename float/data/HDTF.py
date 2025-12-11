@@ -7,6 +7,7 @@ import h5py
 import pandas as pd
 from loguru import logger
 import os
+import numpy as np
 
 class HDTFDataset(BaseDataset):
     def __init__(
@@ -64,6 +65,9 @@ class HDTFDataset(BaseDataset):
         filtered_self_reconstruction = list(df_self_reconstruction_quality[df_self_reconstruction_quality["PSNR_dB"] > 23]["vid_name"]) # > 23dB
         self.video_ids = [os.path.basename(v).replace(".mp4", "") for v in filtered_self_reconstruction]
         logger.info(f"HDTFDataset: {len(self.video_ids)} videos after filtering")
+
+        self.threeDmm_hdf5_path = Path(root_dir) / 'smirk_feats' / 'HDTF_3d_features_512x512.h5'
+
         ###
         super().__init__(
             root_dir,
@@ -166,6 +170,8 @@ class HDTFDataset(BaseDataset):
         chunk_name = chunk_path.split('/')[1]
         chunk_id = int(chunk_name.split('_')[1])
 
+        final_start_frame_idx = -1
+
         if chunk_id + self.min_num_chunks - 1 >= self.identities_chunk_num[actor_id] - 1:
             # When the index of the last chunk to include >= index of the last possible chunk
             with h5py.File(self.hdf5_path, 'r') as f:
@@ -186,6 +192,8 @@ class HDTFDataset(BaseDataset):
                 r_s = torch.cat(r_s, dim=0)
                 audio = audio[:self.window_size * self.audio_sample_rate // self.fps]
                 r_s = r_s[:self.window_size, :]
+
+                final_start_frame_idx = chunk_id * self.hdf5_window_size
         else:
             # When the index of the last chunk to include < index of the last possible chunk
             with h5py.File(self.hdf5_path, 'r') as f:
@@ -214,6 +222,17 @@ class HDTFDataset(BaseDataset):
                 audio_end = audio_start + self.window_size * self.audio_sample_rate // self.fps
                 audio = audio[audio_start:audio_end]
 
+                final_start_frame_idx = chunk_id * self.hdf5_window_size + start_frame
+
+        final_end_frame_idx = final_start_frame_idx + self.window_size
+        with h5py.File(self.threeDmm_hdf5_path, 'r') as f:
+            pose_feats_np = f[f'pose_params/{actor_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            pose_feats = torch.from_numpy(pose_feats_np).float()  # [T, 3]
+            expression_feats_np = f[f'expression_params/{actor_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            expression_feats = torch.from_numpy(expression_feats_np).float()  # [T, 50]
+            jaw_feats_np = f[f'jaw_params/{actor_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            jaw_feats = torch.from_numpy(jaw_feats_np).float()  # [T, 3]
+
         alpha = torch.matmul(r_s, self.lia_Q)
         alpha_dict = compute_alpha_stats(
             alpha[-self.curr_window_size:, :],
@@ -234,6 +253,9 @@ class HDTFDataset(BaseDataset):
         item = {
             'r_s': r_s, # [T, 512]
             'audio': audio, # [T*sr/25]
+            'pose_feats': pose_feats, # [T, 3]
+            'expression_feats': expression_feats, # [T, 50]
+            'jaw_feats': jaw_feats, # [T, 3]
             'alpha_dict': alpha_dict,
             'is_speaking': True,
             'metadata': {

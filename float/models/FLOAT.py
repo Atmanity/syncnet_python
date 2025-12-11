@@ -25,6 +25,17 @@ class FLOAT(BaseModel):
         self.num_ref_frames = int(self.opt.num_ref_frames)
         self.num_total_frames = self.num_prev_frames + self.num_frames_for_clip + self.num_ref_frames
 
+        self.use_3d_feats = opt.use_3d_feats
+        self.norm_3d_feats = opt.norm_3d_feats
+        if opt.norm_3d_feats:
+            threeD_stats_dict = torch.load(opt.threeD_feat_stats_path)
+            self.pose_mean = threeD_stats_dict['pose_mean'].to(opt.device)
+            self.pose_std = threeD_stats_dict['pose_std'].to(opt.device)
+            self.expression_mean = threeD_stats_dict['expression_mean'].to(opt.device)
+            self.expression_std = threeD_stats_dict['expression_std'].to(opt.device)
+            self.jaw_mean = threeD_stats_dict['jaw_mean'].to(opt.device)
+            self.jaw_std = threeD_stats_dict['jaw_std'].to(opt.device)
+
         # motion latent auto-encoder
         if opt.lia_version == "LIA_X":
             from float.models.LIA_X.generator import Generator
@@ -108,6 +119,9 @@ class FLOAT(BaseModel):
         self,
         r_s: torch.Tensor,
         audio: torch.Tensor,
+        pose_feats: torch.Tensor,
+        expression_feats: torch.Tensor,
+        jaw_feats: torch.Tensor,
         alpha_dict: dict,
         # metadata: dict,
     ) -> dict:
@@ -115,6 +129,9 @@ class FLOAT(BaseModel):
         Args:
             r_s: (B, T, 512) : motion latent
             alpha_dict: motion latent conefficient stats. (B, 20)
+            pose_feats: (B, T, 3) : 3DMM pose features
+            expression_feats: (B, T, 50) : 3DMM expression features
+            jaw_feats: (B, T, 3) : 3DMM jaw features
             audio: (B, T * 16000) : audio
         Returns:
             dict:
@@ -122,6 +139,11 @@ class FLOAT(BaseModel):
                 'loss_ot': loss of total variation
                 'loss_vel': loss of velocity
         """
+        if self.norm_3d_feats:
+            pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
+            expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
+            jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)
+        threeD_feats = torch.cat([pose_feats, expression_feats, jaw_feats], dim=-1) # (B, T, 56)
 
         # Scale the motion latent to match the LIA-X's expected scale
         r_s = r_s * self.opt.r_s_scale
@@ -144,7 +166,10 @@ class FLOAT(BaseModel):
         r_s_current = r_s[:, start_frame_num : start_frame_num + self.num_frames_for_clip]
         audio = audio[:, int(start_frame_num / self.opt.fps * self.opt.sampling_rate) : int((start_frame_num + self.num_frames_for_clip) / self.opt.fps * self.opt.sampling_rate)]
 
-        ref_r_s = r_s[:, start_frame_num + self.num_frames_for_clip: start_frame_num + self.num_frames_for_clip + self.num_ref_frames]
+        if self.use_3d_feats:
+            ref_r_s = threeD_feats[:, start_frame_num + self.num_frames_for_clip: start_frame_num + self.num_frames_for_clip + self.num_ref_frames]
+        else:
+            ref_r_s = r_s[:, start_frame_num + self.num_frames_for_clip: start_frame_num + self.num_frames_for_clip + self.num_ref_frames]
         assert ref_r_s.shape[1] == self.num_ref_frames, f"ref_r_s: {ref_r_s.shape}, self.num_ref_frames: {self.num_ref_frames}"
 
         # r_s: (B, L' + L, 512) motion latent
@@ -201,7 +226,10 @@ class FLOAT(BaseModel):
         
         if self.num_ref_frames > 0:
             if random.random() < 0.1:
-                ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w, device = self.opt.rank)
+                if self.use_3d_feats:
+                    ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_3d_feat, device = self.opt.rank)
+                else:
+                    ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w, device = self.opt.rank)
 
         if random.random() < 0.9:
             dx1_pred = self.fmt.forward(
@@ -305,7 +333,10 @@ class FLOAT(BaseModel):
                 ref_r_s = data['ref_r_s'].to(self.opt.rank)
                 ref_r_s = ref_r_s * self.opt.r_s_scale
             else:
-                ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w, device = self.opt.rank)
+                if self.use_3d_feats:
+                    ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_3d_feat, device = self.opt.rank)
+                else:
+                    ref_r_s = torch.zeros(B, self.num_ref_frames, self.opt.dim_w, device = self.opt.rank)
                 logger.warning("Warning: ref_r_s is not provided. Using zeros.")
         else:
             ref_r_s = None
