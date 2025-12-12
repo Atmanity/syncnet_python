@@ -58,12 +58,12 @@ class DataProcessor:
         self.norm_3d_feats = opt.norm_3d_feats
         if opt.norm_3d_feats:
             threeD_stats_dict = torch.load(opt.threeD_feat_stats_path)
-            self.pose_mean = threeD_stats_dict['pose_mean'].to(opt.device)
-            self.pose_std = threeD_stats_dict['pose_std'].to(opt.device)
-            self.expression_mean = threeD_stats_dict['expression_mean'].to(opt.device)
-            self.expression_std = threeD_stats_dict['expression_std'].to(opt.device)
-            self.jaw_mean = threeD_stats_dict['jaw_mean'].to(opt.device)
-            self.jaw_std = threeD_stats_dict['jaw_std'].to(opt.device)
+            self.pose_mean = threeD_stats_dict['pose_mean']
+            self.pose_std = threeD_stats_dict['pose_std']
+            self.expression_mean = threeD_stats_dict['expression_mean']
+            self.expression_std = threeD_stats_dict['expression_std']
+            self.jaw_mean = threeD_stats_dict['jaw_mean']
+            self.jaw_std = threeD_stats_dict['jaw_std']
 
     @torch.no_grad()
     def process_img(self, img:np.ndarray) -> np.ndarray:
@@ -287,9 +287,9 @@ class DataProcessor:
 
     def process_3d_feats(self, ref_video_3d_path:str) -> torch.Tensor:
         ref_video_3d_feat_dict = torch.load(ref_video_3d_path)
-        pose_feats = ref_video_3d_feat_dict['pose_params'].to(self.opt.device)
-        expression_feats = ref_video_3d_feat_dict['expression_params'].to(self.opt.device)
-        jaw_feats = ref_video_3d_feat_dict['jaw_params'].to(self.opt.device)
+        pose_feats = ref_video_3d_feat_dict['pose_params']
+        expression_feats = ref_video_3d_feat_dict['expression_params']
+        jaw_feats = ref_video_3d_feat_dict['jaw_params']
 
         pose_feats = pose_feats.unsqueeze(0)
         expression_feats = expression_feats.unsqueeze(0)
