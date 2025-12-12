@@ -8,6 +8,7 @@ from tqdm import tqdm
 from types import SimpleNamespace
 import cv2
 import time
+from pathlib import Path
 
 # Add root to path to import generate.py
 sys.path.append(os.getcwd())
@@ -27,6 +28,7 @@ class InfereAgentForEval(InferenceAgent):
         data_root: str,
         video_index: pd.DataFrame = None,
         all_latents: torch.Tensor = None,
+        smirk_feats_root: str = None,
         no_crop: bool = False,
     ) -> None:
         df = pd.read_csv(input_csv)
@@ -48,8 +50,23 @@ class InfereAgentForEval(InferenceAgent):
 
                 if self.opt.num_ref_frames > 0:
                     start_idx, end_idx = video_index[video_index['VideoPath'] == ref_vid_path]['StartIdx'].values[0], video_index[video_index['VideoPath'] == ref_vid_path]['EndIdx'].values[0]
-                    ref_r_s = all_latents[start_idx:end_idx]
-                    ref_r_s = ref_r_s[:self.opt.num_ref_frames, :].unsqueeze(0) # (1, num_ref_frames, 512)
+                    ref_r_s_lia = all_latents[start_idx:end_idx]
+                    ref_r_s_lia = ref_r_s_lia[:self.opt.num_ref_frames, :].unsqueeze(0) # (1, num_ref_frames, 512)
+
+                    smirk_feats_path = Path(smirk_feats_root) / (Path(ref_vid_path).stem + '_smirk_feats.pth')
+                    ref_r_s_3d = self.data_processor.process_3d_feats(smirk_feats_path)
+                    if ref_r_s_3d.ndim == 2:
+                        ref_r_s_3d = ref_r_s_3d.unsqueeze(0)
+                    ref_r_s_3d = ref_r_s_3d[:, :self.opt.num_ref_frames]  # (1, num_ref_frames, 56)
+
+                    if self.opt.use_3d_feats == 'none':
+                        ref_r_s = ref_r_s_lia
+                    elif self.opt.use_3d_feats == 'replace':
+                        ref_r_s = ref_r_s_3d
+                    elif self.opt.use_3d_feats == 'concat':
+                        ref_r_s = torch.cat([ref_r_s_lia, ref_r_s_3d], dim=-1)
+                    else:
+                        raise ValueError(f"Invalid use_3d_feats: {self.opt.use_3d_feats}")
                 else:
                     ref_r_s = None
                 
@@ -81,6 +98,9 @@ def main():
     parser.add_argument('--input_csv', type=str, required=True, help='Path to combination CSV')
     parser.add_argument('--latents_path', type=str, required=True, help='Path to consolidated latents .pth file')
     parser.add_argument('--latents_index_csv', type=str, required=True, help='Path to latents index CSV file')
+    parser.add_argument('--smirk_feats_root', type=str, help='Path to smirk feats root')
+    parser.add_argument('--use_3d_feats', type=str, default='none', choices=['replace', 'concat', 'none'], help='how to use 3dmm features')
+    parser.add_argument('--norm_3d_feats', action='store_true', help='normalize 3dmm features')
     parser.add_argument('--data_root', type=str, default=None, help='Root directory where data is stored')
     parser.add_argument('--ckpt_path', type=str, required=True, help='Path to model checkpoint')
     parser.add_argument('--model_config', type=str, default=None, help='Path to model config (optional)')
@@ -112,6 +132,9 @@ def main():
     opt.res_dir = args.output_dir
     opt.rank = args.gpu
     opt.no_crop = args.no_crop
+    opt.use_3d_feats = args.use_3d_feats
+    opt.norm_3d_feats = args.norm_3d_feats
+    opt.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
     # Initialize Agent
     print(f"Loading model from {opt.ckpt_path} on GPU {opt.rank}...")
@@ -128,7 +151,7 @@ def main():
         all_latents = None
         video_index = None
     # Run Inference
-    agent.run_inference_over_combinations(args.input_csv, args.data_root, video_index, all_latents, opt.no_crop)
+    agent.run_inference_over_combinations(args.input_csv, args.data_root, video_index, all_latents, args.smirk_feats_root, opt.no_crop)
     
 
 if __name__ == "__main__":

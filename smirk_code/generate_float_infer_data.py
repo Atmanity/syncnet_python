@@ -26,7 +26,7 @@ import mediapipe as mp
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
-base_options = python.BaseOptions(model_asset_path='assets/face_landmarker.task')
+base_options = python.BaseOptions(model_asset_path='smirk_code/assets/face_landmarker.task')
 options = vision.FaceLandmarkerOptions(base_options=base_options,
                                     output_face_blendshapes=True,
                                     output_facial_transformation_matrixes=True,
@@ -133,38 +133,31 @@ def transform_camera_params_to_original_resolution(cam_params, tform, target_siz
     return transformed_cam
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
+def index_dataset(root_dir, video_list_file):
+    if isinstance(root_dir, str):
+        root_dir = Path(root_dir)
+    if isinstance(video_list_file, str):
+        video_list_file = Path(video_list_file)
 
-    parser.add_argument('--input_path', type=str, help='Path to the input image/video')
-    parser.add_argument('--device', type=str, default='cuda', help='Device to run the model on')
-    parser.add_argument('--checkpoint', type=str, default='pretrained_models/SMIRK_em1.pt', help='Path to the checkpoint')
-    parser.add_argument('--crop', action='store_true', help='Crop the face using mediapipe')
-    parser.add_argument('--resize_height', type=int, default=512, help='Resize height')
-    parser.add_argument('--resize_width', type=int, default=512, help='Resize width')
-    parser.add_argument('--output_dir', type=str, default='float_ref_data/', help='Path to save the output (will be created if not exists)')
+    # Read video paths from text file
+    video_paths = []
+    with open(video_list_file, 'r') as f:
+        for line in f:
+            relative_path = line.strip()
+            if relative_path:  # Skip empty lines
+                video_path = root_dir / relative_path
+                if video_path.exists() and video_path.is_file():
+                    video_paths.append(video_path)
+                else:
+                    print(f"Warning: Video file not found: {video_path}")
+    
+    return video_paths
 
-    args = parser.parse_args()
 
-    device = torch.device(args.device) if torch.cuda.is_available() else torch.device('cpu')
-
-    # Set up models
-    smirk_encoder = SmirkEncoder().to(device)
-    checkpoint = torch.load(args.checkpoint)
-    checkpoint_encoder = {k.replace('smirk_encoder.', ''): v for k, v in checkpoint.items() if 'smirk_encoder' in k} # checkpoint includes both smirk_encoder and smirk_generator
-
-    smirk_encoder.load_state_dict(checkpoint_encoder)
-    smirk_encoder.eval()
-
-    # flame = FLAME().to(device)
-    # renderer = Renderer().to(args.device)
-
-    # Set up output path
-    output_path = Path(args.output_dir) / (Path(args.input_path).stem + '_smirk_feats.pth')
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
+@torch.inference_mode()
+def generate_smirk_feats_for_one_video(args, video_path, device, model, output_path):
     # Read the video
-    cap = cv2.VideoCapture(args.input_path)
+    cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         print('Error opening video file')
         exit()
@@ -177,10 +170,10 @@ if __name__ == '__main__':
 
     # Check if the video is valid
     if video_frame_count <= 0:
-        warnings.warn(f"Zero/unknown frame count for: {args.input_path}.", RuntimeWarning)
+        warnings.warn(f"Zero/unknown frame count for: {video_path}.", RuntimeWarning)
         exit()
     if video_fps != 25:
-        warnings.warn(f"FPS not 25 for: {args.input_path}.", RuntimeWarning)
+        warnings.warn(f"FPS not 25 for: {video_path}.", RuntimeWarning)
         exit()
 
     output_dict = {
@@ -197,9 +190,8 @@ if __name__ == '__main__':
             cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
             ret, frame = cap.read()
             if not ret:
-                warnings.warn(f"Failed to read frame {frame_idx} from video: {args.input_path}.", RuntimeWarning)
+                warnings.warn(f"Failed to read frame {frame_idx} from video: {video_path}.", RuntimeWarning)
                 continue
-        
             
             frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             frame = cv2.resize(frame, (args.resize_width, args.resize_height), interpolation=cv2.INTER_AREA)
@@ -230,7 +222,7 @@ if __name__ == '__main__':
             # cropped_image (float32): tensor, shape=(1, 3, 224, 224), values in [0, 1]
             cropped_image = cropped_image.to(device)
 
-            outputs = smirk_encoder(cropped_image)  # dict, keys: 'pose_params', 'cam', 'shape_params', 'expression_params', 'eyelid_params', 'jaw_params'
+            outputs = model(cropped_image)  # dict, keys: 'pose_params', 'cam', 'shape_params', 'expression_params', 'eyelid_params', 'jaw_params'
 
             # flame_output = flame.forward(outputs)  # dict, keys: 'vertices', 'landmarks_fan', 'landmarks_fan_3d', 'landmarks_mp'
 
@@ -253,5 +245,42 @@ if __name__ == '__main__':
     for key, value in output_dict.items():
         output_dict[key] = torch.cat(value, dim=0).cpu()
 
-    torch.save(output_dict, output_path)
-    print(f"\nSaved the SMIRK features to {output_path}")
+    return output_dict
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument('--root_dir', type=str, help='Root directory of the dataset')
+    parser.add_argument('--video_list_file', type=str, help='Path to text file containing video file paths relative to root_dir (one per line)')
+    parser.add_argument('--device', type=str, default='cuda', help='Device to run the model on')
+    parser.add_argument('--checkpoint', type=str, default='smirk_code/pretrained_models/SMIRK_em1.pt', help='Path to the checkpoint')
+    parser.add_argument('--crop', action='store_true', help='Crop the face using mediapipe')
+    parser.add_argument('--resize_height', type=int, default=512, help='Resize height')
+    parser.add_argument('--resize_width', type=int, default=512, help='Resize width')
+    parser.add_argument('--output_dir', type=str, default='float_ref_data/', help='Path to save the output (will be created if not exists)')
+
+    args = parser.parse_args()
+
+    device = torch.device(args.device) if torch.cuda.is_available() else torch.device('cpu')
+
+    # Set up models
+    smirk_encoder = SmirkEncoder().to(device)
+    checkpoint = torch.load(args.checkpoint)
+    checkpoint_encoder = {k.replace('smirk_encoder.', ''): v for k, v in checkpoint.items() if 'smirk_encoder' in k} # checkpoint includes both smirk_encoder and smirk_generator
+
+    smirk_encoder.load_state_dict(checkpoint_encoder)
+    smirk_encoder.eval()
+
+    # flame = FLAME().to(device)
+    # renderer = Renderer().to(args.device)
+
+    video_paths = index_dataset(args.root_dir, args.video_list_file)
+
+    for video_path in video_paths:
+        output_path = Path(args.output_dir) / (Path(video_path).stem + '_smirk_feats.pth')
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_dict = generate_smirk_feats_for_one_video(args, video_path, device, smirk_encoder, output_path)
+
+        torch.save(output_dict, output_path)
+        print(f"\nSaved the SMIRK features to {output_path}")

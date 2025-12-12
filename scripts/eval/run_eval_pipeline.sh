@@ -30,6 +30,7 @@ CROPPED_ROOT="$EVAL_ROOT/cropped" # Directory for storing cropped videos
 CROPPED_LIST="$EVAL_ROOT/cropped_video_list.txt" # List of cropped videos
 LATENT_BASE="$EVAL_ROOT/latents.pth" # Latent output name base (will produce intermediate _rank0.pth files and a final concatenated .pth file)
 LATENT_INDEX_CSV="$EVAL_ROOT/latent_index.csv" # Start and end indices of each video in the latent tensor
+SMIRK_FEATS_ROOT="$EVAL_ROOT/smirk_features" # Directory for storing SMIRK features
 
 echo "=================================================="
 echo "Step 1: Preparing CSV and Video List"
@@ -87,13 +88,24 @@ PYTHONPATH=. python tools/concatenate_latents.py \
     --index_csv "$LATENT_INDEX_CSV"
 
 echo "=================================================="
-echo "Step 5: Generating Evaluation Videos"
+echo "Step 5: Generating SMIRK Features"
+echo "=================================================="
+PYTHONPATH=. CUDA_VISIBLE_DEVICES=$GPU_ID python smirk_code/generate_float_infer_data.py \
+    --root_dir "$CROPPED_ROOT" \
+    --video_list_file "$CROPPED_LIST" \
+    --output_dir "$SMIRK_FEATS_ROOT"
+
+echo "=================================================="
+echo "Step 6: Generating Evaluation Videos"
 echo "=================================================="
 PYTHONPATH=. python scripts/eval/generate_eval_videos.py \
     --input_csv "$COMB_CSV" \
     --data_root "$DATA_ROOT" \
     --latents_path "$LATENT_BASE" \
     --latents_index_csv "$LATENT_INDEX_CSV" \
+    --smirk_feats_root "$SMIRK_FEATS_ROOT" \
+    --use_3d_feats "concat" \
+    --norm_3d_feats \
     --ckpt_path "$CKPT_PATH" \
     --wav2vec_sec 3.0 \
     --num_ref_frames 125 \

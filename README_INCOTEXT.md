@@ -67,6 +67,19 @@ This will extract and save the motion latents as `${video_root}/${video_name}.pt
 
 ## Evaluation & Visualization
 
+### Env Setup
+To run the SMIRK model, an compatible Conda env is needed, so create a Conda env first and use this new env for the rest of the steps.
+```bash
+conda create -n FLOAT_SMIRK python=3.11.13
+conda activate FLOAT_SMIRK
+pip install torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu126
+pip install -r requirements_FLOAT_SMIRK.txt
+```
+
+### Prepare SMIRK Checkpoints
+Download the pre-trained SMIRK model weight from this [link](https://drive.google.com/file/d/1T65uEd9dVLHgVw5KiUYL66NUee-MCzoE/view) provided by the official [SMIRK GitHub repo](https://github.com/georgeretsi/smirk) and put it in `smirk_code/pretrained_models/`.
+
+
 ### Configuration
 
 Create a YAML configuration file specifying avatars, reference images, reference videos, and audio files for evaluation:
@@ -99,7 +112,7 @@ avatars:
 The pipeline generates all combinations of `(ref_image, ref_video, audio)` for each avatar.
 
 ### Running the Evaluation Pipeline
-
+- **Note:** Change `--use_3d_feats` or remove `--norm_3d_feats` in Step 6 according to how 3DMM features are used in the trained model.
 ```bash
 # Usage: bash scripts/eval/run_eval_pipeline.sh <config_yaml> <ckpt_path> [gpu_id]
 bash scripts/eval/run_eval_pipeline.sh eval_config.yaml checkpoints/float_incontext.pth 0
@@ -123,10 +136,12 @@ Results are saved to:
 Launch a local Flask server to browse and compare results:
 
 ```bash
+# Change the paths to your own paths
 PYTHONPATH=./ python tools/vis_app/app.py \
-    --result_root eval_output \
-    --csv_path eval_output/test_combinations.csv \
-    --data_root /path/to/test_assets \
+    --result_root /home/yhlai/audio-to-avatar-v2/results/ \
+    --csv_path /home/yhlai/audio-to-avatar-v2/results/in-context/test_combinations.csv \
+    --baseline_csv_path /home/yhlai/audio-to-avatar-v2/results/in-context/test_combinations_baseline.csv \
+    --data_root /home/yhlai/audio-to-avatar-v2/data/in-context/test_assets \
     --port 5000
 ```
 
