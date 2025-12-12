@@ -7,7 +7,7 @@
     <style>
         body { font-family: sans-serif; margin: 20px; }
         .item { border: 1px solid #ccc; padding: 10px; margin-bottom: 20px; border-radius: 5px; }
-        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
         .media-container { text-align: center; }
         img, video { max-width: 100%; height: auto; max-height: 300px; }
         h3 { margin-top: 0; }
@@ -31,6 +31,14 @@
             <div class="media-container">
                 <h4>Generated Video</h4>
                 <video controls src="/file{{ item.generated }}"></video>
+            </div>
+            <div class="media-container">
+                <h4>Baseline</h4>
+                {% if item.baseline %}
+                <video controls src="/file{{ item.baseline }}"></video>
+                {% else %}
+                <p>N/A</p>
+                {% endif %}
             </div>
         </div>
     </div>
