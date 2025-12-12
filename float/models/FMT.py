@@ -483,6 +483,7 @@ class FlowMatchingTransformer(BaseModel):
 		r_cfg_scale=1.0,
 		e_cfg_scale=1.0,
 		s_cfg_scale=1.0,
+		ref_cfg_scale=1.0,
 		**kwargs
 	) -> torch.Tensor:
 		"""
@@ -491,10 +492,14 @@ class FlowMatchingTransformer(BaseModel):
 		if alpha_dict is not None:
 			alpha_dict = {k: v.unsqueeze(0) for k, v in alpha_dict.items()} # (20,) -> (1, 20)
 
-		if a_cfg_scale != 1.0 or r_cfg_scale != 1.0 or e_cfg_scale != 1.0 or s_cfg_scale != 1.0:
+		if a_cfg_scale != 1.0 or r_cfg_scale != 1.0 or e_cfg_scale != 1.0 or s_cfg_scale != 1.0 or ref_cfg_scale != 1.0:
 			null_wa = torch.zeros_like(wa)
 			null_we = torch.zeros_like(we)
 			null_wr = torch.zeros_like(wr)
+			if self.num_ref_frames > 0:
+				null_ref_x = torch.zeros_like(ref_x)
+			else:
+				null_ref_x = None
 
 			alpha_dict_cat = {}
 			if self.num_stat_cond == 0:

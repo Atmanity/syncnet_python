@@ -10,6 +10,7 @@ from float.utils import extract_latents
 import numpy as np
 import os
 import cv2
+import csv
 
 class VideoDatasetPreprocess(Dataset):
     def __init__(
@@ -18,6 +19,7 @@ class VideoDatasetPreprocess(Dataset):
         video_list_file,
         rank=0,
         world_size=1,
+        index_csv: str = None,
     ):
         """
         Args:
@@ -41,9 +43,9 @@ class VideoDatasetPreprocess(Dataset):
         self.current_video_cap = None
         self.current_video_frame_idx = -1
 
-        self.index_dataset()
+        self.index_dataset(index_csv)
 
-    def index_dataset(self):
+    def index_dataset(self, index_csv: str = None):
         # Read video paths from text file
         video_paths = []
         with open(self.video_list_file, 'r') as f:
@@ -58,6 +60,7 @@ class VideoDatasetPreprocess(Dataset):
 
         # Get all frames from all videos and collect frame indices
         all_frame_items = []  # Each item will be (video_path, frame_index, global_frame_index)
+        frame_indices_list = [] # Each item will be (relative_video_path, global_start_idx, global_end_idx)
         global_frame_idx = 0
 
         for video_path in video_paths:
@@ -71,6 +74,7 @@ class VideoDatasetPreprocess(Dataset):
                 for frame_idx in range(frame_count):
                     all_frame_items.append((video_path, frame_idx, global_frame_idx))
                     global_frame_idx += 1
+                frame_indices_list.append((os.path.relpath(video_path, self.root_dir), global_frame_idx - frame_count, global_frame_idx))
             else:
                 print(f"Warning: Could not open video: {video_path}")
 
@@ -85,6 +89,14 @@ class VideoDatasetPreprocess(Dataset):
             end_idx = start_idx + samples_per_rank
 
         self.frame_items = all_frame_items[start_idx:end_idx]
+        # save to index csv, within each rank
+        if index_csv is not None:
+            index_csv = index_csv.replace(".csv", f"_rank{self.rank}.csv")
+            with open(index_csv, 'w') as f:
+                writer = csv.writer(f)
+                writer.writerow(['VideoPath', 'StartIdx', 'EndIdx']) # header
+                for relative_video_path, global_start_idx, global_end_idx in frame_indices_list:
+                    writer.writerow([relative_video_path, global_start_idx, global_end_idx])
 
         print(f"Rank {self.rank}/{self.world_size}: Processing {len(self.frame_items)} samples from {len(video_paths)} videos (indices {start_idx}:{end_idx})")
 
@@ -219,6 +231,7 @@ def extract_latents_video(
         root_dir: str,
         video_list_file: str,
         output_path: str,
+        index_csv: str = None,
         batch_size: int = 128,
         rank: int = 0,
         world_size: int = 1,
@@ -226,7 +239,7 @@ def extract_latents_video(
         lia_version: str = "highres"
     ):
     """Wrapper function that creates TheSkinDeep dataset and calls the shared extract_latents function."""
-    dataset = VideoDatasetPreprocess(root_dir, video_list_file, rank=rank, world_size=world_size)
+    dataset = VideoDatasetPreprocess(root_dir, video_list_file, rank=rank, world_size=world_size, index_csv=index_csv)
     extract_latents(dataset, output_path, batch_size, rank, world_size, lia_path=lia_path, lia_version=lia_version)
 
 def extract_latents_image(
@@ -255,6 +268,8 @@ if __name__ == "__main__":
                         help='Path to text file containing image file paths relative to root_dir (one per line)')
     parser.add_argument('--output_path', type=str, default="the-skin-deep_latents.pth",
                         help='Output path for latents')
+    parser.add_argument('--index_csv', type=str, default=None,
+                        help='Path to index CSV file')
     parser.add_argument('--batch_size', type=int, default=128,
                         help='Batch size for processing')
     parser.add_argument('--rank', type=int, default=0,
@@ -271,6 +286,7 @@ if __name__ == "__main__":
         root_dir=args.root_dir,
         video_list_file=args.video_list_file,
         output_path=args.output_path,
+        index_csv=args.index_csv,
         batch_size=args.batch_size,
         rank=args.rank,
         world_size=args.world_size,

@@ -86,6 +86,8 @@ class BaseOptions():
 							help='reference classifier-free guidance (vector field) scale')
 		parser.add_argument('--s_cfg_scale', default=1.0, type=float,
 							help='alpha classifier-free guidance (vector field) scale')
+		parser.add_argument('--ref_cfg_scale', default=1.0, type=float,
+							help='reference classifier-free guidance (vector field) scale')
 
 		# option for Diffusion (ablation)
 		parser.add_argument('--n_diff_steps', type=int, default=500, help='number of diffusion steps')

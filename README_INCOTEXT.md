@@ -64,3 +64,83 @@ bash scripts/prepare_in-context_test_assets.sh [video_path]
 ```
 
 This will extract and save the motion latents as `${video_root}/${video_name}.pth`, which can be used as the `--ref_r_s_path` parameter during inference.
+
+## Evaluation & Visualization
+
+### Configuration
+
+Create a YAML configuration file specifying avatars, reference images, reference videos, and audio files for evaluation:
+
+```yaml
+# eval_config.yaml
+data_root: "/path/to/test_assets"
+eval_root: "/path/to/eval_output"
+
+avatars:
+  - name: "PhilHellmuth"
+    # Glob patterns and lists are supported
+    ref_images:
+      - "PhilHellmuth/phil_asym_background.png"
+      - "PhilHellmuth/phil_sym_background.jpg"
+    ref_videos:
+      - "PhilHellmuth/phil_asym.mp4"
+      - "PhilHellmuth/phil_happy.mp4"
+      - "PhilHellmuth/phil_smile.mp4"
+      - "PhilHellmuth/phil_neutral.mp4"
+      - "PhilHellmuth/phil_nodding.mp4"
+    audio_files: "PhilHellmuth/phil_meeting_4_*.wav"
+  
+  - name: "AnotherPerson"
+    ref_images: "AnotherPerson/images/*.png"  # Glob pattern
+    ref_videos: "AnotherPerson/videos/*.mp4"
+    audio_files: "AnotherPerson/audio/*.wav"
+```
+
+The pipeline generates all combinations of `(ref_image, ref_video, audio)` for each avatar.
+
+### Running the Evaluation Pipeline
+
+```bash
+# Usage: bash scripts/eval/run_eval_pipeline.sh <config_yaml> <ckpt_path> [gpu_id]
+bash scripts/eval/run_eval_pipeline.sh eval_config.yaml checkpoints/float_incontext.pth 0
+```
+
+The pipeline automatically:
+1. **Prepares test combinations** - Generates CSV with all `(ref_image, ref_video, audio)` combinations
+2. **Detects faces** - Runs face detection on reference videos
+3. **Crops videos** - Crops and resizes videos to 512x512
+4. **Extracts motion latents** - Extracts motion latent representations from cropped videos
+5. **Generates evaluation videos** - Runs inference for both in-context model and baseline
+
+Results are saved to:
+- `<eval_root>/results/` - In-context model outputs
+- `<eval_root>/baseline/results/` - Baseline model outputs (without motion conditioning)
+
+### Visualization
+
+#### Interactive Web App
+
+Launch a local Flask server to browse and compare results:
+
+```bash
+PYTHONPATH=./ python tools/vis_app/app.py \
+    --result_root eval_output \
+    --csv_path eval_output/test_combinations.csv \
+    --data_root /path/to/test_assets \
+    --port 5000
+```
+
+Then open `http://localhost:5000` in your browser, or `http://a2:5001` if running on the `a2` server.
+
+#### Export to Static HTML
+
+Export results to a self-contained HTML file (useful for sharing):
+
+```bash
+PYTHONPATH=./ python tools/vis_app/app.py \
+    --csv_path eval_output/test_combinations.csv \
+    --data_root /path/to/test_assets \
+    --export eval_results.html
+```
+
+This creates a single HTML file with all videos embedded as base64 data URIs.
