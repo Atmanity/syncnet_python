@@ -266,6 +266,7 @@ class FLOAT(BaseModel):
         r_cfg_scale: float = 1.0,
         e_cfg_scale: float = 1.0,
         s_cfg_scale: float = 1.0,
+        ref_cfg_scale: float = 1.0,
         emo: str = None,
         nfe: int = 10,
         seed: int = None,
@@ -402,6 +403,7 @@ class FLOAT(BaseModel):
                         r_cfg_scale = r_cfg_scale,
                         e_cfg_scale = e_cfg_scale,
                         s_cfg_scale = s_cfg_scale,
+                        ref_cfg_scale = ref_cfg_scale,
                         alpha_dict = alpha_dict
                         )
                 out_current = out[:, self.num_prev_frames:]
@@ -429,6 +431,7 @@ class FLOAT(BaseModel):
         r_cfg_scale = None,
         e_cfg_scale = None,
         s_cfg_scale = None,
+        ref_cfg_scale = None,
         emo            = None,
         nfe            = 10,
         seed        = None,
@@ -458,6 +461,7 @@ class FLOAT(BaseModel):
         if r_cfg_scale is None: r_cfg_scale = self.opt.r_cfg_scale
         if e_cfg_scale is None: e_cfg_scale = self.opt.e_cfg_scale
         if s_cfg_scale is None: s_cfg_scale = self.opt.s_cfg_scale
+        if ref_cfg_scale is None: ref_cfg_scale = self.opt.ref_cfg_scale
 
         sample = self.sample(
             data,
@@ -465,6 +469,7 @@ class FLOAT(BaseModel):
             r_cfg_scale = r_cfg_scale,
             e_cfg_scale = e_cfg_scale,
             s_cfg_scale = s_cfg_scale,
+            ref_cfg_scale = ref_cfg_scale,
             emo = emo,
             nfe = nfe,
             seed = seed,
@@ -488,6 +493,7 @@ class FLOAT(BaseModel):
         r_cfg_scale = None,
         e_cfg_scale = None,
         s_cfg_scale = None,
+        ref_cfg_scale = None,
         emo = None,
         nfe = 10,
         seed = None,
@@ -508,6 +514,7 @@ class FLOAT(BaseModel):
         if r_cfg_scale is None: r_cfg_scale = self.opt.r_cfg_scale
         if e_cfg_scale is None: e_cfg_scale = self.opt.e_cfg_scale
         if s_cfg_scale is None: s_cfg_scale = self.opt.s_cfg_scale
+        if ref_cfg_scale is None: ref_cfg_scale = self.opt.ref_cfg_scale
 
         sample = self.sample(
             data = data,
@@ -515,6 +522,7 @@ class FLOAT(BaseModel):
             r_cfg_scale = r_cfg_scale,
             e_cfg_scale = e_cfg_scale,
             s_cfg_scale = s_cfg_scale,
+            ref_cfg_scale = ref_cfg_scale,
             emo = emo,
             nfe = nfe,
             seed = seed,

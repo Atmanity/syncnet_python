@@ -4,14 +4,16 @@ import torch
 import argparse
 import os
 from pathlib import Path
+import pandas as pd
 
-def concatenate_latents(output_name: str, num_gpus: int, cleanup: bool = True):
+def concatenate_latents(output_name: str, index_csv: str, num_gpus: int, cleanup: bool = True):
     """
     Concatenate latent tensors from multiple GPU ranks in correct order.
 
     Args:
         output_name (str): Base output filename
         num_gpus (int): Number of GPUs used for processing
+        index_csv (str): Path to index CSV file
         cleanup (bool): Whether to delete individual rank files after concatenation
     """
 
@@ -53,6 +55,20 @@ def concatenate_latents(output_name: str, num_gpus: int, cleanup: bool = True):
         print(f"✓ Successfully saved concatenated latents to {output_name}")
     else:
         raise RuntimeError(f"Failed to save concatenated result to {output_name}")
+    
+    # Combine index csvs
+    if index_csv is not None:
+        rank_start_idx = 0
+        for rank in range(num_gpus):
+            index_csv_rank = index_csv.replace(".csv", f"_rank{rank}.csv")
+            if not os.path.exists(index_csv_rank):
+                raise FileNotFoundError(f"Index csv {index_csv_rank} not found!")
+            index_df = pd.read_csv(index_csv_rank)
+            index_df['StartIdx'] += rank_start_idx
+            index_df['EndIdx'] += rank_start_idx
+            rank_start_idx += index_df['EndIdx'].iloc[-1]
+        index_df.to_csv(index_csv, index=False)
+        print(f"✓ Successfully combined index csvs to {index_csv}")
 
     # Cleanup individual rank files if requested
     if cleanup:
@@ -82,12 +98,15 @@ def main():
                         help='Number of GPUs used for processing')
     parser.add_argument('--no_cleanup', action='store_true',
                         help='Keep individual rank files after concatenation')
+    parser.add_argument('--index_csv', type=str, required=True,
+                        help='Path to index CSV file')
 
     args = parser.parse_args()
 
     try:
         concatenate_latents(
             output_name=args.output_name,
+            index_csv=args.index_csv,
             num_gpus=args.num_gpus,
             cleanup=not args.no_cleanup
         )

@@ -10,6 +10,7 @@ import time
 import json
 import numpy as np
 from loguru import logger
+import glob
 
 def save_video(vid_target_recon: torch.Tensor, video_path: str, audio_path: str, fps: int = 25) -> str:
     with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as temp_video:
@@ -297,3 +298,31 @@ def compute_alpha_stats(
         alpha_dict = {k: v.to(device) for k, v in alpha_dict.items()}
 
     return alpha_dict
+
+def get_files(path_pattern, root=None, return_rel_path=False):
+    """
+    path_pattern: list of paths or a single path pattern
+    root: root directory. if root is provided, path_pattern *should* be relative to root
+    return_rel_path: if True, return relative paths to root
+    """
+    if return_rel_path:
+        assert root is not None, "root must be provided if return_rel_path is True"
+    
+    # Normalize to list
+    if isinstance(path_pattern, str):
+        path_pattern = [path_pattern]
+    
+    if root:
+        path_pattern = [os.path.join(root, p) for p in path_pattern]
+
+    files = []
+    for p in path_pattern:
+        files.extend(glob.glob(p))
+    
+    if return_rel_path:
+        files = [os.path.relpath(f, root) for f in files]
+    
+    if isinstance(files, list):
+        return sorted(files) if files else [] # Make sure the order is consistent
+    else:
+        raise ValueError(f"Unsupported files type: {type(files)}")
