@@ -130,7 +130,7 @@ PYTHONPATH=./ python tools/vis_app/app.py \
     --port 5000
 ```
 
-Then open `http://localhost:5000` in your browser, or `http://a2:5001` if running on the `a2` server.
+Then open `http://localhost:5000` in your browser, or `http://a2:5000` if running on the `a2` server.
 
 #### Export to Static HTML
 
