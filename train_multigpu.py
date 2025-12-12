@@ -479,7 +479,7 @@ def main():
         if behavior_control:
             inference_path = Path(opt.root_dir) / "behavior_control" / f"data_inference_{opt.mode}_{opt.lia_version}.pth"
         else:
-            inference_path = Path(opt.root_dir) / f"data_inference_{opt.lia_version}.pth"
+            inference_path = Path("./test_assets") / f"data_inference_{opt.lia_version}_w_3DMM.pth"
 
         if inference_path.is_file():
             data_inference = torch.load(inference_path, map_location=opt.device)

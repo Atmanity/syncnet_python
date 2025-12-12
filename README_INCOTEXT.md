@@ -31,6 +31,12 @@ The following parameters control the training behavior:
 
 See `scripts/train_multigpu.sh` for a complete training example.
 
+### Prepare for generating intermediate results
+
+1. [In smirk environment] Extract the 3DMM latent representation by running the `generate_float_infer_data.py` in `smirk_code` folder. Please see the `smirk_code/README_SMIRK.md` for more details. 
+2. [In FLOAT environment] Then modify the path in `prepare_inference_sample_w_refvid.py` and run it to get the `data_inference_*.pth` file for generating intermediate results.
+3. create `test_assets/` folder and put `data_inference_*.pth` created previously in it.
+
 ## Inference
 
 ### Key Parameters
