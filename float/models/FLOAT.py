@@ -357,7 +357,7 @@ class FLOAT(BaseModel):
                     elif self.use_3d_feats == 'concat':
                         ref_r_s = torch.cat([lia_r_s, threeD_feats], dim=-1)
                 else:
-                    ref_r_s = data['ref_r_s']
+                    ref_r_s = data['ref_r_s'].to(self.opt.rank)
 
                 if len(ref_r_s.size()) == 2:
                     ref_r_s = ref_r_s.unsqueeze(dim=0)

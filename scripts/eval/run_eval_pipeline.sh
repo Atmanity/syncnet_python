@@ -112,7 +112,7 @@ conda run -n FLOAT --no-capture-output \
     --latents_path "$LATENT_BASE" \
     --latents_index_csv "$LATENT_INDEX_CSV" \
     --smirk_feats_root "$SMIRK_FEATS_ROOT" \
-    --use_3d_feats "none" \
+    --use_3d_feats "concat" \
     --norm_3d_feats \
     --ckpt_path "$CKPT_PATH" \
     --wav2vec_sec 3.0 \
