@@ -139,11 +139,12 @@ class FLOAT(BaseModel):
                 'loss_ot': loss of total variation
                 'loss_vel': loss of velocity
         """
-        if self.norm_3d_feats:
-            pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
-            expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
-            jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)
-        threeD_feats = torch.cat([pose_feats, expression_feats, jaw_feats], dim=-1) # (B, T, 56)
+        if self.opt.use_3d_feats != 'none':
+            if self.norm_3d_feats:
+                pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
+                expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
+                jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)
+            threeD_feats = torch.cat([pose_feats, expression_feats, jaw_feats], dim=-1) # (B, T, 56)
 
         # Scale the motion latent to match the LIA-X's expected scale
         r_s = r_s * self.opt.r_s_scale
