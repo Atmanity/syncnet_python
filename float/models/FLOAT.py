@@ -228,7 +228,7 @@ class FLOAT(BaseModel):
                 alpha_dict = {k: v.unsqueeze(1) for k, v in alpha_dict.items()}
             else:
                 alpha_dict = self.fmt.get_null_alpha_statistics(B)
-        
+
         if self.num_ref_frames > 0:
             if random.random() < 0.1:
                 if self.use_3d_feats == 'replace':
@@ -335,12 +335,14 @@ class FLOAT(BaseModel):
         else:
             sample = torch.zeros(B, 0, self.opt.dim_w, device = self.opt.rank)
             T_prev = 0
-        
+
         if self.num_ref_frames > 0:
             if 'ref_r_s' in data and data['ref_r_s'] is not None:
                 # load from data
-                if data['ref_r_s'] is dict:
+                if isinstance(data['ref_r_s'], dict):
                     lia_r_s = data['ref_r_s']['lia']
+                    if len(lia_r_s.size()) == 2:
+                        lia_r_s = lia_r_s.unsqueeze(dim=0)
                     if self.use_3d_feats in ['replace', 'concat']:
                         pose_feats = data['ref_r_s']['3dmm']['pose_params']
                         expression_feats = data['ref_r_s']['3dmm']['expression_params']
@@ -378,7 +380,7 @@ class FLOAT(BaseModel):
         else:
             ref_r_s = None
         print(f"T: {T}. T_prev: {T_prev}. self.num_frames_for_clip: {self.num_frames_for_clip}. ref_r_s: {ref_r_s.shape if ref_r_s is not None else None}")
-                
+
         # FMT timing measurement
         start_event = torch.cuda.Event(enable_timing=True)
         end_event = torch.cuda.Event(enable_timing=True)
@@ -417,7 +419,7 @@ class FLOAT(BaseModel):
                 wa_t = F.pad(wa_t, (0, 0, 0, self.num_frames_for_clip - wa_t.shape[1]), mode='replicate')
 
             def sample_chunk(tt, zt):
-                
+
                 out = self.fmt.forward_with_cfv(
                         t             = tt.unsqueeze(0),
                         x             = zt,
@@ -442,7 +444,7 @@ class FLOAT(BaseModel):
             sample_t = trajectory_t[-1]
             sample = torch.cat([sample, sample_t / self.opt.r_s_scale], dim=1) # Scale the motion latent back to the original scale
             logger.info(f"{t}-th chunk, sample_t: {sample_t.shape}, sample: {sample.shape}")
-            
+
             end_event.record()
             torch.cuda.synchronize()
             elapsed_ms = start_event.elapsed_time(end_event)

@@ -36,13 +36,13 @@ def save_args(opt, checkpoint_dir):
     if opt.rank == 0:
         # Convert opt to dict and handle non-serializable objects
         opt_dict = vars(opt).copy()
-        
+
         # Convert torch objects to strings for YAML serialization
         if 'device' in opt_dict:
             opt_dict['device'] = str(opt_dict['device'])
         if 'weight_dtype' in opt_dict:
             opt_dict['weight_dtype'] = str(opt_dict['weight_dtype'])
-        
+
         with open(f"{checkpoint_dir}/configs.yaml", "w") as f:
             yaml.dump(opt_dict, f, default_flow_style=False)
 
@@ -197,7 +197,7 @@ def load_checkpoint_if_exists(accelerator, model, optimizer, scheduler, checkpoi
     logger.info(f"Found existing checkpoint: {latest_checkpoint}")
 
     # Load checkpoint
-    checkpoint = torch.load(latest_checkpoint, map_location=accelerator.device)
+    checkpoint = torch.load(latest_checkpoint, map_location=accelerator.device, weights_only=False)
     accelerator.unwrap_model(model).load_state_dict(checkpoint['model_state_dict'])
     optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
     start_epoch = checkpoint['epoch'] + 1
