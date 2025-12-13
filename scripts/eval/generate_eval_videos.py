@@ -90,6 +90,7 @@ class InfereAgentForEval(InferenceAgent):
                 torch.cuda.synchronize()
                 print(f"inference took: {time.time() - start_time} sec", flush=True)
 
+                os.makedirs(os.path.dirname(output_video_path), exist_ok=True)
                 res_video_path = self.save_video(d_hat, output_video_path, os.path.join(data_root, audio_path), None, None)
                 print(f"Saved video to {res_video_path}")
 

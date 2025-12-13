@@ -56,7 +56,7 @@ class DataProcessor:
         # 3D feats
         self.use_3d_feats = opt.use_3d_feats
         self.norm_3d_feats = opt.norm_3d_feats
-        if opt.norm_3d_feats:
+        if opt.use_3d_feats != 'none' and opt.norm_3d_feats:
             threeD_stats_dict = torch.load(opt.threeD_feat_stats_path)
             self.pose_mean = threeD_stats_dict['pose_mean']
             self.pose_std = threeD_stats_dict['pose_std']
@@ -294,7 +294,7 @@ class DataProcessor:
         pose_feats = pose_feats.unsqueeze(0)
         expression_feats = expression_feats.unsqueeze(0)
         jaw_feats = jaw_feats.unsqueeze(0)
-        if self.norm_3d_feats:
+        if self.use_3d_feats != 'none' and self.norm_3d_feats:
             pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
             expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
             jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)

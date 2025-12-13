@@ -27,7 +27,7 @@ class FLOAT(BaseModel):
 
         self.use_3d_feats = opt.use_3d_feats
         self.norm_3d_feats = opt.norm_3d_feats
-        if opt.norm_3d_feats:
+        if opt.use_3d_feats != 'none' and opt.norm_3d_feats:
             threeD_stats_dict = torch.load(opt.threeD_feat_stats_path)
             self.pose_mean = threeD_stats_dict['pose_mean'].to(opt.device)
             self.pose_std = threeD_stats_dict['pose_std'].to(opt.device)
@@ -338,22 +338,26 @@ class FLOAT(BaseModel):
         if self.num_ref_frames > 0:
             if 'ref_r_s' in data and data['ref_r_s'] is not None:
                 # load from data
-                lia_r_s = data['ref_r_s']['lia']
-                pose_feats = data['ref_r_s']['3dmm']['pose_params']
-                expression_feats = data['ref_r_s']['3dmm']['expression_params']
-                jaw_feats = data['ref_r_s']['3dmm']['jaw_params']
-                if self.norm_3d_feats:
-                    pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
-                    expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
-                    jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)
-                threeD_feats = torch.cat([pose_feats, expression_feats, jaw_feats], dim=-1) # (B, T, 56)
+                if data['ref_r_s'] is dict:
+                    lia_r_s = data['ref_r_s']['lia']
+                    if self.use_3d_feats in ['replace', 'concat']:
+                        pose_feats = data['ref_r_s']['3dmm']['pose_params']
+                        expression_feats = data['ref_r_s']['3dmm']['expression_params']
+                        jaw_feats = data['ref_r_s']['3dmm']['jaw_params']
+                        if self.norm_3d_feats:
+                            pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
+                            expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
+                            jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)
+                        threeD_feats = torch.cat([pose_feats, expression_feats, jaw_feats], dim=-1) # (B, T, 56)
 
-                if self.use_3d_feats == 'replace':
-                    ref_r_s = threeD_feats
-                elif self.use_3d_feats == 'none':
-                    ref_r_s = lia_r_s
-                elif self.use_3d_feats == 'concat':
-                    ref_r_s = torch.cat([lia_r_s, threeD_feats], dim=-1)
+                    if self.use_3d_feats == 'replace':
+                        ref_r_s = threeD_feats
+                    elif self.use_3d_feats == 'none':
+                        ref_r_s = lia_r_s
+                    elif self.use_3d_feats == 'concat':
+                        ref_r_s = torch.cat([lia_r_s, threeD_feats], dim=-1)
+                else:
+                    ref_r_s = data['ref_r_s']
 
                 if len(ref_r_s.size()) == 2:
                     ref_r_s = ref_r_s.unsqueeze(dim=0)

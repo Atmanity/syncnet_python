@@ -35,14 +35,16 @@ SMIRK_FEATS_ROOT="$EVAL_ROOT/smirk_features" # Directory for storing SMIRK featu
 echo "=================================================="
 echo "Step 1: Preparing CSV and Video List"
 echo "=================================================="
-PYTHONPATH=./ python scripts/eval/prepare_csv.py \
+conda run -n FLOAT_detect --no-capture-output \
+    env PYTHONPATH=. python scripts/eval/prepare_csv.py \
     --config "$CONFIG_YAML" \
     --output_csv "$COMB_CSV" \
     --eval_root "$EVAL_ROOT" \
     --output_video_list "$RAW_LIST"
 
 ### Paths for the baseline evaluation
-PYTHONPATH=./ python scripts/eval/prepare_csv.py \
+conda run -n FLOAT_detect --no-capture-output \
+    env PYTHONPATH=. python scripts/eval/prepare_csv.py \
     --config "$CONFIG_YAML" \
     --output_csv "$COMB_CSV_BASELINE" \
     --eval_root "$EVAL_ROOT_BASELINE" \
@@ -51,7 +53,8 @@ PYTHONPATH=./ python scripts/eval/prepare_csv.py \
 echo "=================================================="
 echo "Step 2: Detecting Faces"
 echo "=================================================="
-PYTHONPATH=. python tools/detect_faces_video.py \
+conda run -n FLOAT_detect --no-capture-output \
+    env PYTHONPATH=. python tools/detect_faces_video.py \
     --video_list "$RAW_LIST" \
     --video_dir "$DATA_ROOT" \
     --output_dir "$DETECTIONS_ROOT" \
@@ -60,7 +63,8 @@ PYTHONPATH=. python tools/detect_faces_video.py \
 echo "=================================================="
 echo "Step 3: Cropping Videos"
 echo "=================================================="
-PYTHONPATH=. python tools/crop_video.py \
+conda run -n FLOAT_detect --no-capture-output \
+    env PYTHONPATH=. python tools/crop_video.py \
     --json_dir "$DETECTIONS_ROOT" \
     --data_root "$DATA_ROOT" \
     --output_dir "$CROPPED_ROOT" \
@@ -74,7 +78,8 @@ PYTHONPATH=. python tools/crop_video.py \
 echo "=================================================="
 echo "Step 4: Extracting Latents"
 echo "=================================================="
-PYTHONPATH=. CUDA_VISIBLE_DEVICES=$GPU_ID python tools/extract_motion_latents_video.py \
+conda run -n FLOAT --no-capture-output \
+    env PYTHONPATH=. CUDA_VISIBLE_DEVICES=$GPU_ID python tools/extract_motion_latents_video.py \
     --root_dir "$CROPPED_ROOT" \
     --video_list_file "$CROPPED_LIST" \
     --output_path "$LATENT_BASE" \
@@ -82,7 +87,8 @@ PYTHONPATH=. CUDA_VISIBLE_DEVICES=$GPU_ID python tools/extract_motion_latents_vi
     --rank 0 \
     --world_size 1
 
-PYTHONPATH=. python tools/concatenate_latents.py \
+conda run -n FLOAT --no-capture-output \
+    env PYTHONPATH=. python tools/concatenate_latents.py \
     --output_name "$LATENT_BASE" \
     --num_gpus 1 \
     --index_csv "$LATENT_INDEX_CSV"
@@ -90,7 +96,8 @@ PYTHONPATH=. python tools/concatenate_latents.py \
 echo "=================================================="
 echo "Step 5: Generating SMIRK Features"
 echo "=================================================="
-PYTHONPATH=. CUDA_VISIBLE_DEVICES=$GPU_ID python smirk_code/generate_float_infer_data.py \
+conda run -n FLOAT_SMIRK --no-capture-output \
+    env PYTHONPATH=. CUDA_VISIBLE_DEVICES=$GPU_ID python smirk_code/generate_float_infer_data.py \
     --root_dir "$CROPPED_ROOT" \
     --video_list_file "$CROPPED_LIST" \
     --output_dir "$SMIRK_FEATS_ROOT"
@@ -98,13 +105,14 @@ PYTHONPATH=. CUDA_VISIBLE_DEVICES=$GPU_ID python smirk_code/generate_float_infer
 echo "=================================================="
 echo "Step 6: Generating Evaluation Videos"
 echo "=================================================="
-PYTHONPATH=. python scripts/eval/generate_eval_videos.py \
+conda run -n FLOAT --no-capture-output \
+    env PYTHONPATH=. python scripts/eval/generate_eval_videos.py \
     --input_csv "$COMB_CSV" \
     --data_root "$DATA_ROOT" \
     --latents_path "$LATENT_BASE" \
     --latents_index_csv "$LATENT_INDEX_CSV" \
     --smirk_feats_root "$SMIRK_FEATS_ROOT" \
-    --use_3d_feats "concat" \
+    --use_3d_feats "none" \
     --norm_3d_feats \
     --ckpt_path "$CKPT_PATH" \
     --wav2vec_sec 3.0 \
@@ -115,7 +123,8 @@ PYTHONPATH=. python scripts/eval/generate_eval_videos.py \
     --gpu "$GPU_ID"
 
 ### Generating Evaluation Videos (Baseline)
-PYTHONPATH=. python scripts/eval/generate_eval_videos.py \
+conda run -n FLOAT --no-capture-output \
+    env PYTHONPATH=. python scripts/eval/generate_eval_videos.py \
     --input_csv "$COMB_CSV_BASELINE" \
     --data_root "$DATA_ROOT" \
     --latents_path "$LATENT_BASE" \
