@@ -339,7 +339,7 @@ class FLOAT(BaseModel):
         if self.num_ref_frames > 0:
             if 'ref_r_s' in data and data['ref_r_s'] is not None:
                 # load from data
-                if data['ref_r_s'] is dict:
+                if isinstance(data['ref_r_s'], dict):
                     lia_r_s = data['ref_r_s']['lia']
                     if self.use_3d_feats in ['replace', 'concat']:
                         pose_feats = data['ref_r_s']['3dmm']['pose_params']
