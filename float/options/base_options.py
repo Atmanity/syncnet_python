@@ -65,6 +65,7 @@ class BaseOptions():
 
 		# 3DMM
 		parser.add_argument('--use_3d_feats', type=str, default='none', choices=['replace', 'concat', 'none'], help='how to use 3dmm features')
+		parser.add_argument('--threeD_feat_types', type=str, nargs='+', default=['pose', 'expression', 'jaw'], help='list of 3dmm features')
 		parser.add_argument('--norm_3d_feats', action='store_true', help='normalize 3dmm features')
 		parser.add_argument('--threeD_feat_stats_path', type=str, default='data/HDTF_Hallo3_hq_Interview_v3_3d_stats.pth', help='path to 3dmm feature statistics')
 		parser.add_argument('--dim_3d_feat', type=int, default=56, help='dimension of 3dmm features')

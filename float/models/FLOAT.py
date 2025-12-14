@@ -27,14 +27,9 @@ class FLOAT(BaseModel):
 
         self.use_3d_feats = opt.use_3d_feats
         self.norm_3d_feats = opt.norm_3d_feats
+        self.threeD_feat_types = opt.threeD_feat_types
         if opt.use_3d_feats != 'none' and opt.norm_3d_feats:
-            threeD_stats_dict = torch.load(opt.threeD_feat_stats_path)
-            self.pose_mean = threeD_stats_dict['pose_mean'].to(opt.device)
-            self.pose_std = threeD_stats_dict['pose_std'].to(opt.device)
-            self.expression_mean = threeD_stats_dict['expression_mean'].to(opt.device)
-            self.expression_std = threeD_stats_dict['expression_std'].to(opt.device)
-            self.jaw_mean = threeD_stats_dict['jaw_mean'].to(opt.device)
-            self.jaw_std = threeD_stats_dict['jaw_std'].to(opt.device)
+            self.threeD_stats_dict = torch.load(opt.threeD_feat_stats_path)
 
         # motion latent auto-encoder
         if opt.lia_version == "LIA_X":
@@ -140,11 +135,26 @@ class FLOAT(BaseModel):
                 'loss_vel': loss of velocity
         """
         if self.opt.use_3d_feats != 'none':
-            if self.norm_3d_feats:
-                pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
-                expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
-                jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)
-            threeD_feats = torch.cat([pose_feats, expression_feats, jaw_feats], dim=-1) # (B, T, 56)
+            threeD_feat_list = []
+            if 'pose' in self.threeD_feat_types:
+                if self.norm_3d_feats:
+                    pose_mean = self.threeD_stats_dict['pose_mean'].to(r_s.device).unsqueeze(0).unsqueeze(0)
+                    pose_std = self.threeD_stats_dict['pose_std'].to(r_s.device).unsqueeze(0).unsqueeze(0)
+                    pose_feats = (pose_feats - pose_mean) / pose_std
+                threeD_feat_list.append(pose_feats)
+            if 'expression' in self.threeD_feat_types:
+                if self.norm_3d_feats:
+                    expression_mean = self.threeD_stats_dict['expression_mean'].to(r_s.device).unsqueeze(0).unsqueeze(0)
+                    expression_std = self.threeD_stats_dict['expression_std'].to(r_s.device).unsqueeze(0).unsqueeze(0)
+                    expression_feats = (expression_feats - expression_mean) / expression_std
+                threeD_feat_list.append(expression_feats)
+            if 'jaw' in self.threeD_feat_types:
+                if self.norm_3d_feats:
+                    jaw_mean = self.threeD_stats_dict['jaw_mean'].to(r_s.device).unsqueeze(0).unsqueeze(0)
+                    jaw_std = self.threeD_stats_dict['jaw_std'].to(r_s.device).unsqueeze(0).unsqueeze(0)
+                    jaw_feats = (jaw_feats - jaw_mean) / jaw_std
+                threeD_feat_list.append(jaw_feats)
+            threeD_feats = torch.cat(threeD_feat_list, dim=-1) # (B, T, dim_3d_feat)
 
         # Scale the motion latent to match the LIA-X's expected scale
         r_s = r_s * self.opt.r_s_scale
@@ -343,15 +353,31 @@ class FLOAT(BaseModel):
                     lia_r_s = data['ref_r_s']['lia']
                     if len(lia_r_s.size()) == 2:
                         lia_r_s = lia_r_s.unsqueeze(dim=0)
+
+                    threeD_feat_list = []
                     if self.use_3d_feats in ['replace', 'concat']:
-                        pose_feats = data['ref_r_s']['3dmm']['pose_params']
-                        expression_feats = data['ref_r_s']['3dmm']['expression_params']
-                        jaw_feats = data['ref_r_s']['3dmm']['jaw_params']
-                        if self.norm_3d_feats:
-                            pose_feats = (pose_feats - self.pose_mean.unsqueeze(0).unsqueeze(0)) / self.pose_std.unsqueeze(0).unsqueeze(0)
-                            expression_feats = (expression_feats - self.expression_mean.unsqueeze(0).unsqueeze(0)) / self.expression_std.unsqueeze(0).unsqueeze(0)
-                            jaw_feats = (jaw_feats - self.jaw_mean.unsqueeze(0).unsqueeze(0)) / self.jaw_std.unsqueeze(0).unsqueeze(0)
-                        threeD_feats = torch.cat([pose_feats, expression_feats, jaw_feats], dim=-1) # (B, T, 56)
+                        if 'pose' in self.threeD_feat_types:
+                            pose_feats = data['ref_r_s']['3dmm']['pose_params']
+                            if self.norm_3d_feats:
+                                pose_mean = self.threeD_stats_dict['pose_mean'].to(lia_r_s.device).unsqueeze(0).unsqueeze(0)
+                                pose_std = self.threeD_stats_dict['pose_std'].to(lia_r_s.device).unsqueeze(0).unsqueeze(0)
+                                pose_feats = (pose_feats - pose_mean) / pose_std
+                            threeD_feat_list.append(pose_feats)
+                        if 'expression' in self.threeD_feat_types:
+                            expression_feats = data['ref_r_s']['3dmm']['expression_params']
+                            if self.norm_3d_feats:
+                                expression_mean = self.threeD_stats_dict['expression_mean'].to(lia_r_s.device).unsqueeze(0).unsqueeze(0)
+                                expression_std = self.threeD_stats_dict['expression_std'].to(lia_r_s.device).unsqueeze(0).unsqueeze(0)
+                                expression_feats = (expression_feats - expression_mean) / expression_std
+                            threeD_feat_list.append(expression_feats)
+                        if 'jaw' in self.threeD_feat_types:
+                            jaw_feats = data['ref_r_s']['3dmm']['jaw_params']
+                            if self.norm_3d_feats:
+                                jaw_mean = self.threeD_stats_dict['jaw_mean'].to(lia_r_s.device).unsqueeze(0).unsqueeze(0)
+                                jaw_std = self.threeD_stats_dict['jaw_std'].to(lia_r_s.device).unsqueeze(0).unsqueeze(0)
+                                jaw_feats = (jaw_feats - jaw_mean) / jaw_std
+                            threeD_feat_list.append(jaw_feats)
+                        threeD_feats = torch.cat(threeD_feat_list, dim=-1) # (B, T, dim_3d_feat)
 
                     if self.use_3d_feats == 'replace':
                         ref_r_s = threeD_feats
