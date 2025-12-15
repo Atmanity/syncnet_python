@@ -321,11 +321,15 @@ def run_validation(accelerator, model, dataloader_val, opt, global_step):
             pose_feats = batch['pose_feats']
             expression_feats = batch['expression_feats']
             jaw_feats = batch['jaw_feats']
+            eyelid_feats = batch['eyelid_feats']
+            shape_feats = batch['shape_feats']
             loss_dict = model(
                 r_s=r_s, audio=audio, alpha_dict=alpha_dict,
                 pose_feats=pose_feats,
                 expression_feats=expression_feats,
-                jaw_feats=jaw_feats
+                jaw_feats=jaw_feats,
+                eyelid_feats=eyelid_feats,
+                shape_feats=shape_feats
             )
             val_losses.append(loss_dict['loss'].item())
             val_losses_ot.append(loss_dict['loss_ot'].item())
@@ -378,6 +382,8 @@ def train_one_epoch(accelerator, model, optimizer, scheduler, dataloader_train, 
         pose_feats = batch['pose_feats']
         expression_feats = batch['expression_feats']
         jaw_feats = batch['jaw_feats']
+        eyelid_feats = batch['eyelid_feats']
+        shape_feats = batch['shape_feats']
         data_load_time = time.perf_counter() - data_load_start
 
         # Forward and backward pass with gradient accumulation
@@ -387,7 +393,9 @@ def train_one_epoch(accelerator, model, optimizer, scheduler, dataloader_train, 
                 r_s=r_s, audio=audio, alpha_dict=alpha_dict,
                 pose_feats=pose_feats,
                 expression_feats=expression_feats,
-                jaw_feats=jaw_feats
+                jaw_feats=jaw_feats,
+                eyelid_feats=eyelid_feats,
+                shape_feats=shape_feats
             )
             loss = loss_dict['loss']
             forward_time = time.perf_counter() - forward_start

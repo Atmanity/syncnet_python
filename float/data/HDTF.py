@@ -232,6 +232,10 @@ class HDTFDataset(BaseDataset):
             expression_feats = torch.from_numpy(expression_feats_np).float()  # [T, 50]
             jaw_feats_np = f[f'jaw_params/{actor_id}'][final_start_frame_idx:final_end_frame_idx, :]
             jaw_feats = torch.from_numpy(jaw_feats_np).float()  # [T, 3]
+            eyelid_feats_np = f[f'eyelid_params/{actor_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            eyelid_feats = torch.from_numpy(eyelid_feats_np).float()  # [T, 2]
+            shape_feats_np = f[f'shape_params/{actor_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            shape_feats = torch.from_numpy(shape_feats_np).float()  # [T, 300]
 
         alpha = torch.matmul(r_s, self.lia_Q)
         alpha_dict = compute_alpha_stats(
@@ -256,6 +260,8 @@ class HDTFDataset(BaseDataset):
             'pose_feats': pose_feats, # [T, 3]
             'expression_feats': expression_feats, # [T, 50]
             'jaw_feats': jaw_feats, # [T, 3]
+            'eyelid_feats': eyelid_feats, # [T, 2]
+            'shape_feats': shape_feats, # [T, 300]
             'alpha_dict': alpha_dict,
             'is_speaking': True,
             'metadata': {

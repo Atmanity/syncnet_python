@@ -304,7 +304,20 @@ class DataProcessor:
                 jaw_std = self.threeD_stats_dict['jaw_std'].unsqueeze(0).unsqueeze(0)
                 jaw_feats = (jaw_feats - jaw_mean) / jaw_std
             threeD_feat_list.append(jaw_feats)
-       
+        if 'eyelid' in self.threeD_feat_types:
+            eyelid_feats = ref_video_3d_feat_dict['eyelid_params'].unsqueeze(0)
+            if self.norm_3d_feats:
+                eyelid_mean = self.threeD_stats_dict['eyelid_mean'].unsqueeze(0).unsqueeze(0)
+                eyelid_std = self.threeD_stats_dict['eyelid_std'].unsqueeze(0).unsqueeze(0)
+                eyelid_feats = (eyelid_feats - eyelid_mean) / eyelid_std
+            threeD_feat_list.append(eyelid_feats)
+        if 'shape' in self.threeD_feat_types:
+            shape_feats = ref_video_3d_feat_dict['shape_params'].unsqueeze(0)
+            if self.norm_3d_feats:
+                shape_mean = self.threeD_stats_dict['shape_mean'].unsqueeze(0).unsqueeze(0)
+                shape_std = self.threeD_stats_dict['shape_std'].unsqueeze(0).unsqueeze(0)
+                shape_feats = (shape_feats - shape_mean) / shape_std
+            threeD_feat_list.append(shape_feats)
         threeD_feats = torch.cat(threeD_feat_list, dim=-1)
 
         return threeD_feats

@@ -253,6 +253,10 @@ class VideoDataset(BaseDataset):
             expression_feats = torch.from_numpy(expression_feats_np).float()  # [T, 50]
             jaw_feats_np = f[f'jaw_params/{video_id}'][final_start_frame_idx:final_end_frame_idx, :]
             jaw_feats = torch.from_numpy(jaw_feats_np).float()  # [T, 3]
+            eyelid_feats_np = f[f'eyelid_params/{video_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            eyelid_feats = torch.from_numpy(eyelid_feats_np).float()  # [T, 2]
+            shape_feats_np = f[f'shape_params/{video_id}'][final_start_frame_idx:final_end_frame_idx, :]
+            shape_feats = torch.from_numpy(shape_feats_np).float()  # [T, 300]
 
         # compute alpha
         alpha = torch.matmul(r_s, self.lia_Q) # [T, 20]
@@ -279,6 +283,8 @@ class VideoDataset(BaseDataset):
             'pose_feats': pose_feats, # [T, 3]
             'expression_feats': expression_feats, # [T, 50]
             'jaw_feats': jaw_feats, # [T, 3]
+            'eyelid_feats': eyelid_feats, # [T, 2]
+            'shape_feats': shape_feats, # [T, 300]
             'metadata': {
                 'num_frame': r_s.shape[0],
                 'ref_video_path': ref_video_path,
