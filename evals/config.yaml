@@ -1,0 +1,51 @@
+# Video Quality Evaluation Configuration
+general:
+  device: "cuda"
+  verbose: true
+  output_dir: "./eval_results"
+
+fid:
+  enabled: false
+  batch_size: 50
+  num_workers: 4
+  feature_extractor: "inception_v3"
+
+fvd:
+  enabled: false
+  num_frames: -1
+  resize_height: 224
+  resize_width: 224
+
+csim:
+  enabled: false
+  network: "r100"
+  weight_path: "./arcface_torch/backbone.pth"
+  max_frames: null
+  device: "cuda"
+
+lse:
+  enabled: true
+  model_path: "./lse/syncnet_python/data/syncnet_v2.model"
+  batch_size: 64
+  vshift: 15
+  preprocess_dir: "./syncnet_preprocess"
+  tmp_dir: "./tmp"
+  reference: ""
+  device: "cuda"
+
+  # Face preprocessing parameters
+  facedet_scale: 0.25      # Scale factor for face detection
+  crop_scale: 0.40         # Scale factor for bounding box expansion
+  min_track: 100           # Minimum face track duration in frames
+  frame_rate: 25           # Video frame rate
+  num_failed_det: 25       # Max missed detections before stopping track
+  min_face_size: 100       # Minimum face size in pixels
+  clean_tmp: true         # Clean temporary directory
+
+pixel_quality:
+  enabled: true
+  compute_real: true
+  save_annotated_video: false         # Save annotated video with scores on each frame
+
+motion:
+  enabled: true

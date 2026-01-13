@@ -25,7 +25,7 @@ def extract_frame_features(frame, model, device):
         # img = transform(frame).unsqueeze(0).float()
         img = torch.from_numpy(frame).unsqueeze(0).float().to(device)
         img.div_(255).sub_(0.5).div_(0.5)
-        
+
         # print(img.shape)
         features = model(img)
         return features.squeeze().cpu().numpy()  # shape: [512]
@@ -34,16 +34,16 @@ def extract_frame_features(frame, model, device):
 def get_args():
     parser = argparse.ArgumentParser(description='PyTorch ArcFace Training')
     parser.add_argument('--network',
-                        type=str, 
-                        default='r100', 
+                        type=str,
+                        default='r100',
                         help='backbone network')
-    parser.add_argument('--weight', 
-                        type=str, 
+    parser.add_argument('--weight',
+                        type=str,
                         default='./arcface_torch/backbone.pth')
-    parser.add_argument('--gen-vid',
+    parser.add_argument('--gen_vid',
                         type=str,
                         default='../../ng.mp4')
-    parser.add_argument('--gt-vid',
+    parser.add_argument('--gt_vid',
                         type=str,
                         default='../../g.mp4')
     parser.add_argument('--max_frames',
@@ -65,11 +65,11 @@ if __name__ == "__main__":
 
 
     '''Start processing'''
-    
-    gen_video = cv2.VideoCapture(args.gen_video)
+    gen_video = cv2.VideoCapture(args.gen_vid)
     gt_video = cv2.VideoCapture(args.gt_vid)
-    assert gen_video.get(cv2.CAP_PROP_FRAME_COUNT) == gt_video.get(cv2.CAP_PROP_FRAME_COUNT), "The number of frames in the two videos must be the same"
-    total_frames = int(gen_video.get(cv2.CAP_PROP_FRAME_COUNT))
+    total_frames = int(min(gen_video.get(cv2.CAP_PROP_FRAME_COUNT), gt_video.get(cv2.CAP_PROP_FRAME_COUNT)))
+    # assert gen_video.get(cv2.CAP_PROP_FRAME_COUNT) == gt_video.get(cv2.CAP_PROP_FRAME_COUNT), "The number of frames in the two videos must be the same"
+    # total_frames = int(gen_video.get(cv2.CAP_PROP_FRAME_COUNT))
 
     similarities: List[float] = []
     frame_count = 0
@@ -80,7 +80,7 @@ if __name__ == "__main__":
         ret2, frame2 = gt_video.read()
         if not ret1 or not ret2:
             break
-        
+
         frame1 = cv2.resize(frame1, (112, 112))
         frame2 = cv2.resize(frame2, (112, 112))
         frame1 = cv2.cvtColor(frame1, cv2.COLOR_BGR2RGB)
