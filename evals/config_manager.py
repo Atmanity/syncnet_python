@@ -60,6 +60,8 @@ class PixelQualityConfig:
 @dataclass
 class MotionConfig:
     enabled: bool = True
+    stride: int = 3
+    scale: float = 1.0
 
 @dataclass
 class Config:

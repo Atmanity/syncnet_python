@@ -49,3 +49,5 @@ pixel_quality:
 
 motion:
   enabled: true
+  stride: 3
+  scale: 1.0
