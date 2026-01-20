@@ -123,3 +123,18 @@ The result and metric are saved under ```{eval_root}/```
 - (Step 3) Existing feature directory is updated with new features
 - (Step 4) Evaluation uses absolute paths to avoid path issues
 
+
+## Metrics
+- Lipsync score is the av offset, the lower the more aligned.
+- Pixel quality includes Brisque and Sharpness
+    - Brisque estimates visual quality by measuring distortions like blur, noise, and compression artifacts. The lower the better.
+    - For the sharpeness, the higher the sharper the image is.
+- Head motion is measured by optical flow, the higher score represents more pixel motions, resulting in more lively avatat.
+
+| Metric | Baseline | Our Model |
+|--------|----------|-----------|
+| Lipsync (original) ↓ | -1.328 | -0.144 |
+| Lipsync (absolute) ↓ | computing | 1.003 |
+| Brisque ↓ | 38.450 | 44.903 |
+| Sharpness ↑ | 110.978 | 105.720 |
+| Motion ↑ | 1.764 | 1.208 |
