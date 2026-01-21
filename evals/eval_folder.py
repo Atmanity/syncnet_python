@@ -8,6 +8,25 @@ import numpy as np
 from video_evaluator import VideoEvaluator
 
 
+def to_json_safe(obj):
+    import numpy as np
+
+    if isinstance(obj, dict):
+        return {k: to_json_safe(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [to_json_safe(v) for v in obj]
+    elif isinstance(obj, tuple):
+        return [to_json_safe(v) for v in obj]
+    elif isinstance(obj, np.ndarray):
+        return obj.tolist()
+    elif isinstance(obj, (np.integer,)):
+        return int(obj)
+    elif isinstance(obj, (np.floating,)):
+        return float(obj)
+    else:
+        return obj
+
+
 def parse_video_csv_list(video_list_path: str, gt_folder_path: str = None, model_name: str = None) -> List[tuple]:
     """Parse a video list file.
 
@@ -102,27 +121,27 @@ def summarize_metrics(all_results: List[Dict[str, Any]]) -> Dict[str, Any]:
         if isinstance(values, list):
             # Simple metric (single value)
             summary['eval_metrics'][metric_name] = {
-                'mean': np.mean(values),
-                'std': np.std(values) if len(values) > 1 else 0.0,
-                'count': len(values)
+                'mean': float(np.mean(values)),
+                'std': float(np.std(values)) if len(values) > 1 else 0.0,
+                'count': int(len(values))
             }
         elif isinstance(values, dict):
             # Complex metric (multiple sub-metrics)
             summary['eval_metrics'][metric_name] = {}
             for sub_metric, sub_values in values.items():
                 summary['eval_metrics'][metric_name][sub_metric] = {
-                    'mean': np.mean(sub_values),
-                    'std': np.std(sub_values) if len(sub_values) > 1 else 0.0,
-                    'count': len(sub_values)
+                    'mean': float(np.mean(sub_values)),
+                    'std': float(np.std(sub_values)) if len(sub_values) > 1 else 0.0,
+                    'count': int(len(sub_values))
                 }
 
             # For LSE offset, also compute mean absolute offset
             if metric_name == 'lse' and 'offset' in values:
                 abs_values = [abs(v) for v in values['offset']]
                 summary['eval_metrics'][metric_name]['offset_abs_mean'] = {
-                    'mean': np.mean(abs_values),
-                    'std': np.std(abs_values) if len(abs_values) > 1 else 0.0,
-                    'count': len(abs_values)
+                    'mean': float(np.mean(abs_values)),
+                    'std': float(np.std(abs_values)) if len(abs_values) > 1 else 0.0,
+                    'count': int(len(abs_values))
                 }
     return summary
 
@@ -179,6 +198,7 @@ def evaluate_video_list(video_list_path: str, gt_folder_path: str = None, model_
     summary['model_name'] = model_name
     summary['failed_videos'] = failed_videos
     summary['individual_results'] = all_results
+    summary = to_json_safe(summary)
 
     # Save summary
     summary_path = os.path.join(batch_res_dir, "summary.json")
@@ -229,6 +249,7 @@ def main():
     print("lipsync (original & absolute): ", results["eval_metrics"]["lse"]["offset"]["mean"], results["eval_metrics"]["lse"]["offset_abs_mean"]["mean"])
     print("brisque: ", results["eval_metrics"]["pixel_quality"]["brisque_mean"]["mean"])
     print("sharpness: ", results["eval_metrics"]["pixel_quality"]["sharpness_mean"]["mean"])
+    print("hyper iqa: ", results["eval_metrics"]["pixel_quality"]["hyper_iqa_mean"]["mean"])
     print("motion: ", results["eval_metrics"]["head_motion"]["mean"])
     print("\n" + "="*70 + "\n")
 

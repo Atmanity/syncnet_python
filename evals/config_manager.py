@@ -64,6 +64,10 @@ class MotionConfig:
     scale: float = 1.0
 
 @dataclass
+class HyperIQAConfig:
+    enabled: bool = True
+
+@dataclass
 class Config:
     """Unified configuration for all evaluation metrics."""
     general: GeneralConfig = field(default_factory=GeneralConfig)
@@ -73,6 +77,7 @@ class Config:
     lse: LSEConfig = field(default_factory=LSEConfig)
     pixel_quality: PixelQualityConfig = field(default_factory=PixelQualityConfig)
     motion: MotionConfig = field(default_factory=MotionConfig)
+    hyper_iqa: HyperIQAConfig = field(default_factory=HyperIQAConfig)
 
 class ConfigManager:
     def __init__(self, config_path: str = "config.yaml"):
@@ -109,6 +114,9 @@ class ConfigManager:
             if 'motion' in yaml_config:
                 defaults.motion = MotionConfig(**yaml_config['motion'])
 
+            if 'hyper_iqa' in yaml_config:
+                defaults.hyper_iqa = HyperIQAConfig(**yaml_config['hyper_iqa'])
+
         return defaults
 
     def get_config(self) -> Config:
@@ -135,7 +143,8 @@ class ConfigManager:
             'csim': self.config.csim.__dict__,
             'lse': self.config.lse.__dict__,
             'pixel_quality': self.config.pixel_quality.__dict__,
-            'motion': self.config.motion.__dict__
+            'motion': self.config.motion.__dict__,
+            'hyper_iqa': self.config.hyper_iqa.__dict__
         }
 
         with open(self.config_path, 'w') as f:

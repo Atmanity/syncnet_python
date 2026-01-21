@@ -47,6 +47,9 @@ pixel_quality:
   compute_real: true
   save_annotated_video: false         # Save annotated video with scores on each frame
 
+hyper_iqa:
+  enabled: true
+
 motion:
   enabled: true
   stride: 3

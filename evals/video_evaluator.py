@@ -2,6 +2,7 @@ import os
 import datetime
 import shutil
 from typing import Dict, Any, Optional
+import torch
 
 from config_manager import ConfigManager
 
@@ -10,12 +11,14 @@ from lse.face_crop_module import FaceCropProcessor
 
 from pixel_quality.pixel_quality import compute_pixel_quality_frame, annotate_video_with_scores
 from head_motion import compute_optical_flow_motion
+from hyperiqa.filter_visual_quality import get_hyper_iqa_score
+from hyper_iqa import HyperNet, TargetNet
 
 
 class VideoEvaluator:
     """A modular video evaluation class for computing various metrics."""
 
-    def __init__(self, config_path: str = 'config.yaml', output_dir: Optional[str] = None, device: Optional[str] = None):
+    def __init__(self, config_path: str = 'config.yaml', output_dir: Optional[str] = None, device: Optional[str] = "cuda"):
         """Initialize the evaluator with configuration.
 
         Args:
@@ -31,6 +34,7 @@ class VideoEvaluator:
             self.config_manager.update_config('general', 'output_dir', output_dir)
         if device:
             self.config_manager.update_config('general', 'device', device)
+        self.device = self.config.general.device
 
         # Create output directory if it doesn't exist
         if not os.path.exists(self.config.general.output_dir):
@@ -38,7 +42,7 @@ class VideoEvaluator:
 
         # Initialize face crop processor
         self.face_processor = FaceCropProcessor(
-            device=self.config.lse.device,
+            device=self.device,
             facedet_scale=getattr(self.config.lse, 'facedet_scale', 0.25),
             crop_scale=getattr(self.config.lse, 'crop_scale', 0.40),
             min_track=getattr(self.config.lse, 'min_track', 100),
@@ -47,6 +51,16 @@ class VideoEvaluator:
             min_face_size=getattr(self.config.lse, 'min_face_size', 100),
             verbose=False
         )
+
+        # Initialize hyper IQA model
+        if self.config.hyper_iqa.enabled:
+            self.model_hyper = HyperNet(16, 112, 224, 112, 56, 28, 14, 7).to(self.device)
+            self.model_hyper.train(False)
+
+            # load the pre-trained model on the koniq-10k dataset
+            self.model_hyper.load_state_dict(
+                (torch.load("hyperiqa/checkpoints/auxiliary/koniq_pretrained.pkl", map_location=self.device, weights_only=True))
+            )
 
     def create_results_directory(self, parent_dir: str = None, model_name: str = None) -> str:
         """Create a timestamped results directory.
@@ -126,6 +140,9 @@ class VideoEvaluator:
             output_path = gen_vid.replace(".mp4", "_annotated.mp4")
             annotate_video_with_scores(gen_vid, per_frame_scores, output_path)
             print(f"Annotated video saved to {output_path}")
+
+        if self.config.hyper_iqa.enabled:
+            pixel_quality_metrics['hyper_iqa_mean'] = get_hyper_iqa_score(gen_vid, self.model_hyper, self.device)
 
         return pixel_quality_metrics
 

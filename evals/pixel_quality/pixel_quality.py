@@ -136,12 +136,17 @@ def compute_brisque_from_frames(
         else:
             score = float(val[0][0])
         scores.append(score)
+    
+    min_idx_val = np.argmin(scores), scores[np.argmin(scores)]
+    max_idx_val = np.argmax(scores), scores[np.argmax(scores)]
 
     return {
         "mean": float(np.mean(scores)) if scores else 0.0,
         "std": float(np.std(scores)) if scores else 0.0,
         "frames": len(scores),
         "per_frame": scores,
+        "min_idx_val": min_idx_val,
+        "max_idx_val": max_idx_val,
     }
 
 # -------------------------
@@ -164,11 +169,16 @@ def compute_sharpness_from_frames(frames):
         for f in frames
     ]
 
+    min_idx_val = np.argmin(scores), scores[np.argmin(scores)]
+    max_idx_val = np.argmax(scores), scores[np.argmax(scores)]
+
     return {
         "mean": float(np.mean(scores)) if scores else 0.0,
         "std": float(np.std(scores)) if scores else 0.0,
         "frames": len(scores),
         "per_frame": scores,
+        "min_idx_val": min_idx_val,
+        "max_idx_val": max_idx_val,
     }
 
 
@@ -276,8 +286,12 @@ def compute_pixel_quality_frame(video_path, gt_video_path=None, gt_image_path=No
     results = {
         "brisque_mean": brisque_results["mean"],
         "brisque_std": brisque_results["std"],
+        "brisque_min_idx_val": brisque_results["min_idx_val"],
+        "brisque_max_idx_val": brisque_results["max_idx_val"],
         "sharpness_mean": sharpness_results["mean"],
         "sharpness_std": sharpness_results["std"],
+        "sharpness_min_idx_val": sharpness_results["min_idx_val"],
+        "sharpness_max_idx_val": sharpness_results["max_idx_val"],
         "flicker_mean": flicker_results["mean"],
         "flicker_std": flicker_results["std"],
         "frames": len(frames),
