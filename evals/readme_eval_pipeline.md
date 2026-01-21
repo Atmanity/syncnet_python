@@ -56,7 +56,7 @@ bash scripts/eval/run_eval_metric_pipeline.sh <config_yaml> <checkpoint_path> [g
 **Example:**
 ```bash
 bash scripts/eval/run_eval_metric_pipeline.sh \
-    scripts/eval/configs/eval_pipeline_config.yaml \
+    scripts/eval/configs/eval_pipeline_config_dataset.yaml \
     checkpoints/model.pth \
     3
 ```
