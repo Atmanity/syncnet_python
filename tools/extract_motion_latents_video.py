@@ -74,7 +74,8 @@ class VideoDatasetPreprocess(Dataset):
                 for frame_idx in range(frame_count):
                     all_frame_items.append((video_path, frame_idx, global_frame_idx))
                     global_frame_idx += 1
-                frame_indices_list.append((os.path.relpath(video_path, self.root_dir), global_frame_idx - frame_count, global_frame_idx))
+                # frame_indices_list.append((os.path.relpath(video_path, self.root_dir), global_frame_idx - frame_count, global_frame_idx))
+                frame_indices_list.append((video_path, global_frame_idx - frame_count, global_frame_idx))
             else:
                 print(f"Warning: Could not open video: {video_path}")
 

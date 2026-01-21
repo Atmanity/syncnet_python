@@ -14,8 +14,8 @@ if [ -z "$CONFIG_YAML" ] || [ -z "$CKPT_PATH" ]; then
     exit 1
 fi
 
-DATA_ROOT=$(awk -F'"' '/^data_root:/ {print $2}' "$CONFIG_YAML")
-EVAL_ROOT=$(awk -F'"' '/^eval_root:/ {print $2}' "$CONFIG_YAML")
+DATA_ROOT=$(grep "^data_root:" "$CONFIG_YAML" | sed 's/^data_root:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/')
+EVAL_ROOT=$(grep "^eval_root:" "$CONFIG_YAML" | sed 's/^eval_root:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/')
 mkdir -p "$EVAL_ROOT"
 
 # Result files

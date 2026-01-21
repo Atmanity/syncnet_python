@@ -129,9 +129,9 @@ The result and metric are saved under ```{eval_root}/```
 - Pixel quality includes Brisque and Sharpness
     - Brisque estimates visual quality by measuring distortions like blur, noise, and compression artifacts. The lower the better.
     - For the sharpeness, the higher the sharper the image is.
-- Head motion is measured by optical flow, the higher score represents more pixel motions, resulting in more lively avatat.
+- Head motion is measured by optical flow, the higher score represents more pixel motions, resulting in more lively avatar.
 
-| Metric | Baseline | Our Model |
+| Metric | Baseline (FLOAT) | Our Model |
 |--------|----------|-----------|
 | Lipsync (original) ↓ | -1.328 | -0.144 |
 | Lipsync (absolute) ↓ | computing | 1.003 |
