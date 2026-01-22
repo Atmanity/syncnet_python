@@ -38,9 +38,10 @@ DATA_ROOT/
         ├── *.mp4                # Reference videos
         └── *.wav                # Audio files
 ```
-- To expand the database
+- To expand the database 
     - Preprocess the data (audio, cropped reference image, cropped reference video)
     - Put the additional data to the database in the same format
+    - See [Prepare test case](#prepare-test-case-optional-if-adding-new-test-data) for instructions
 
 ## Usage
 
@@ -129,6 +130,7 @@ The result and metric are saved under ```{eval_root}/```
 - Pixel quality includes Brisque and Sharpness
     - Brisque estimates visual quality by measuring distortions like blur, noise, and compression artifacts. The lower the better.
     - For the sharpeness, the higher the sharper the image is.
+    - HyperIQA, the higher the better.
 - Head motion is measured by optical flow, the higher score represents more pixel motions, resulting in more lively avatar.
 
 | Metric | Baseline (FLOAT) | Our Model |
@@ -138,3 +140,34 @@ The result and metric are saved under ```{eval_root}/```
 | Brisque ↓ | 38.450 | 44.903 |
 | Sharpness ↑ | 110.978 | 105.720 |
 | Motion ↑ | 1.764 | 1.208 |
+
+
+## Prepare test case (optional, if adding new test data)
+
+### Step 1: Prepare data
+```bash
+python prepare_data.py \
+  --list_file /path/to/test/list.txt \
+  --output_root /path/to/output/folder
+```
+### Step 2: Generate evaluation config
+```bash
+python generate_config.py \
+    --data_root /path/to/data/root \
+    --dataset dataset1 dataset2 dataset3 \ 
+    --output /path/to/output/config.yaml
+```
+### Example
+```bash
+cd scripts/eval
+
+# on a1
+python prepare_data.py \
+    --list_file test_data_list/InterviewV3TalkingDataset_seed42_ratio0.9_val_video_paths.txt \
+    --output_root /mnt/disk/avatar_evaluation_data/in_context_talking/InterviewV3
+
+python generate_config.py \
+    --data_root /mnt/disk/avatar_evaluation_data/in_context_talking \
+    --dataset test_assets_5 test_assets_7 HDTF Hallo3 Seamless InterviewV3 \
+    --output configs/eval_pipeline_config_dataset.yaml
+```
