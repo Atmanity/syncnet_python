@@ -1,3 +1,6 @@
 [submodule "evals/lse/syncnet_python"]
 	path = evals/lse/syncnet_python
 	url = git@github.com:Atmanity/syncnet_python.git
+[submodule "evals/lse/Wav2Lip"]
+	path = evals/lse/Wav2Lip
+	url = git@github.com:Atmanity/Wav2Lip.git
