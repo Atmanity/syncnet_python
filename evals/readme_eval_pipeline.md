@@ -15,6 +15,9 @@ pip install scenedetect==0.6.7.1 opencv-contrib-python==4.12.0.88 python_speech_
 # download the model for SyncNet
 cd evals/lse/syncnet_python
 sh download_model.sh
+
+cd /evals/hyperiqa
+python download.py
 ```
 
 **Environment setup details of the repo**
