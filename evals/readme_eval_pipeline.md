@@ -10,7 +10,7 @@ Automated pipeline for generating and evaluating avatar videos.
 - For metric evaluation, you can use `FLOAT` conda environment directly, but may need to install additional libraries
 ```bash
 # install libraries
-pip install scenedetect==0.6.7.1 opencv-contrib-python==4.12.0.88 python_speech_features==0.6
+pip install scenedetect==0.6.7.1 opencv-contrib-python==4.12.0.88 python_speech_features==0.6 decord einops
 
 # download the model for SyncNet
 cd evals/lse/syncnet_python
